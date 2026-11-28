@@ -1,5 +1,5 @@
 // Presentation-only URL contract. Never used to authorize or identify a record in a query.
-export const projectTabs = ["overview", "requirements", "controls", "evidence", "treatments", "audit"] as const;
+export const projectTabs = ["overview", "requirements", "controls", "evidence", "treatments", "audit", "security"] as const;
 const origins = {
   register: { path: "/roadmap", label: "سجل المشاريع السيبرانية" },
   roadmap: { path: "/roadmap/dashboard", label: "خارطة طريق المشاريع" },
