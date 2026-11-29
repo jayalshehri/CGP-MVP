@@ -1,4 +1,5 @@
 "use client";
+import { AssuranceSection, EvidenceUsage } from "@/components/Assurance";
 
 import { formatRiyadhDate } from "@/lib/dates";
 import Link from "next/link";
@@ -124,6 +125,8 @@ export default function EvidencePage() {
         });
         entries.sort((a, b) => parseDate(b.uploaded_at) - parseDate(a.uploaded_at) || b.id - a.id || (a.link_id ?? 0) - (b.link_id ?? 0));
         setRows(entries);
+        const deepLink=Number(new URLSearchParams(location.search).get("evidence"));
+        if (Number.isSafeInteger(deepLink)&&deepLink>0) setSelected(entries.find(x=>x.id===deepLink&&!x.link_id)??null);
       } catch { if (live) setError("تعذر تحميل سجل الأدلة."); }
       finally { if (live) setLoading(false); }
     })();
@@ -241,6 +244,7 @@ function EvidenceDrawer({ row, canReview, onClose }: { row: EvidenceRow; canRevi
       </dl>
       {row.file_name && row.file_name !== title && <section><h3>اسم الملف</h3><p><bdi dir="auto">{row.file_name}</bdi></p></section>}
       {row.description && <section><h3>وصف الدليل</h3><p dir="auto">{row.description}</p></section>}
+      {canReview&&<AssuranceSection label="أين استُخدم هذا الإصدار؟"><EvidenceUsage evidenceId={row.id}/></AssuranceSection>}
     </div>
     <footer>
       <EvidenceDownload path={row.file_path} name={row.file_name}/>

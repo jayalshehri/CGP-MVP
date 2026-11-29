@@ -1,4 +1,5 @@
 'use client';
+import { AssuranceSection, AuditObservations } from '@/components/Assurance';
 
 import AssessmentPortfolio from '@/components/AssessmentPortfolio';
 import Link from 'next/link';
@@ -202,6 +203,7 @@ function Schedule({ target }: { target: number | null }) {
 
   return <main className="workflow-page audit-schedule-page" dir="rtl">
     <WorkflowHeading title="جدول التدقيق الدوري" description="جدول مراجعات الضوابط، وتابع مواعيدها والمسؤول عن كل خطوة." />
+    {(canManage||identity?.role==="control_owner")&&<AssuranceSection label="ملاحظات التدقيق"><AuditObservations/></AssuranceSection>}
     {error && <p className="cgp-shell-error" role="alert">{error}</p>}
     {message && <p className="schedule-feedback" role="status">{message}</p>}
     {(!error || controls.length > 0) && <>
@@ -290,6 +292,9 @@ function Schedule({ target }: { target: number | null }) {
         {selectedRequestId && canManage && pendingEvidence?.request === selectedRequestId && pendingEvidence.ids.map(id =>
           <Link key={id} className="schedule-btn primary" href={evidenceReviewHref({ id, link_id: null })}>مراجعة الدليل #{id}</Link>)}
       </section>}
+      {selected.cycle&&(canManage||identity?.role==="control_owner")&&<AssuranceSection label="ملاحظات هذه الدورة">
+        <AuditObservations cycleId={selected.cycle.id} reviewer={selected.cycle.reviewer_id} closed={selected.cycle.status==="cancelled"}/>
+      </AssuranceSection>}
       <footer>
         <Link className="schedule-btn" href={`/controls/${selected.control.id}#control-review-cycle`}>فتح الضابط</Link>
         {canManage && <Link className="schedule-btn" href={`/audit?control=${selected.control.id}`}>سجل تغييرات الضابط</Link>}

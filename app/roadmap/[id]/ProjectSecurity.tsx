@@ -1,4 +1,5 @@
 "use client";
+import { AssuranceSection, ProjectApplied } from "@/components/Assurance";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
@@ -162,7 +163,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
    {!!history.length&&<details className={s.disclosure}><summary>البنود السابقة والمستبعدة ({history.length})</summary>
     <ItemTable items={history} docs={docs} people={people} user={user} selected={selected} onSelect={setSelected}/>
    </details>}
-   {selectedItem&&<Execution key={selectedItem.requirement_id} item={selectedItem}
+   {selectedItem&&<Execution key={selectedItem.requirement_id} projectId={id} item={selectedItem}
     docs={docs.filter(e=>e.project_requirement_id===selectedItem.requirement_id)} user={user} manager={manager}
     people={people} editable={!archived&&selectedItem.security_current} busy={busy} command={command} submitFile={submitFile} openFile={openFile}/>}
   </section>}
@@ -260,8 +261,8 @@ function LabeledForm({children,busy,label,save}:{children:ReactNode;busy:boolean
   <fieldset disabled={busy}>{children}</fieldset>
  </form>;
 }
-function Execution({item,docs,user,manager,people,editable,busy,command,submitFile,openFile}:{
- item:Item;docs:Evidence[];user:string;manager:boolean;people:Person[];editable:boolean;busy:boolean;command:Command;
+function Execution({projectId,item,docs,user,manager,people,editable,busy,command,submitFile,openFile}:{
+ projectId:number;item:Item;docs:Evidence[];user:string;manager:boolean;people:Person[];editable:boolean;busy:boolean;command:Command;
  submitFile:(item:Item,file:File,title:string)=>Promise<void>;openFile:(item:Evidence)=>Promise<void>;
 }){
  const a=item.cybersecurity_requirements.security_snapshot, id=item.requirement_id;
@@ -274,6 +275,8 @@ function Execution({item,docs,user,manager,people,editable,busy,command,submitFi
   <p>{a.description}</p><p><strong>معيار القبول</strong> {a.acceptance}</p><p><strong>الدليل المتوقع</strong> {a.expected_evidence}</p>
   {a.demo&&<p className={s.warn}>قالب تجريبي · لا يُعد مرجعًا تنظيميًا بحد ذاته.</p>}
   <References values={a.references}/>
+  {manager&&editable&&item.security_state==="verified"&&
+   <AssuranceSection label="ربط بضابط مطبّق"><ProjectApplied projectId={projectId} requirementId={id}/></AssuranceSection>}
   {item.security_note&&<p className={item.security_state==="returned"?s.alert:s.note}><strong>{item.security_state==="returned"?"سبب الإعادة":"ملاحظة المراجعة"}</strong> {item.security_note}</p>}
   {item.security_exception_reason&&<p className={s.note}>مبرر طلب الاستثناء · {item.security_exception_reason}</p>}
   {item.security_exception_decision&&<p className={s.note}>سبب قرار الاستثناء · {item.security_exception_decision}</p>}

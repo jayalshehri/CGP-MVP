@@ -1,4 +1,5 @@
 "use client";
+import { AssuranceSection, RiskAssurance } from "@/components/Assurance";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -128,6 +129,9 @@ function RiskRegister() {
         ["الخطوات التالية",chosen.next_steps],["آخر تقييم",<DateCell key="review" value={chosen.last_assessment_date}/>],
         ["مرجع القرار",chosen.decision_reference],["مبرر القرار",chosen.decision_reason],["مراجعة القبول",<DateCell key="decision" value={chosen.decision_review_date}/>],
       ]}/></div></Group>
+      <AssuranceSection label="الحماية القائمة والمعالجات المرتبطة">
+        <RiskAssurance riskId={chosen.id} currentLikelihood={chosen.residual_likelihood} currentImpact={chosen.residual_impact} nfcrm={chosen.risk_method===NFCRM_RISK}/>
+      </AssuranceSection>
       {register.manage&&<div className={ui.actions}>
         {!locked&&<><button className={ui.primary} onClick={()=>start("measure")}>تقييم الخطر</button><button className={ui.secondary} onClick={()=>start("edit")}>تعديل البيانات</button>
           {chosen.inherent_score!==null&&<button className={ui.secondary} onClick={()=>start("treatment")}>خطة المعالجة</button>}
