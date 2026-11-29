@@ -34,14 +34,20 @@ select pg_temp.as_actor(1);
 with p as (insert into public.cybersecurity_projects(project_code,name_ar,planned_year,planned_quarter)
  values('PS-SYNTHESIS-QA','منصة توقيع إلكتروني تجريبية',2027,'Q1') returning id)
 select set_config('test.ps.project',id::text,true) from p;
-with f as (insert into public.frameworks(code,name_ar,name_en,version) values('PS-FIXTURE','مرجع اختباري','Fixture reference','1') returning id),
- c as (insert into public.controls(framework_id,control_code,title_ar,domain_ar) select f.id,'QA-44','ضابط اختبار','مجال اختباري' from f returning id)
-select set_config('test.ps.control',id::text,true) from c;
+-- Use a read-only catalog reference on hosted databases. The fixture does not
+-- insert, edit, or activate regulatory controls.
+select set_config('test.ps.control',coalesce((
+ select c.id from public.controls c join public.frameworks f on f.id=c.framework_id and f.is_active
+ where c.evidence_status='not_uploaded' and c.verification_status='not_verified'
+  and not exists(select 1 from public.control_review_cycles cy where cy.control_id=c.id and cy.status='open')
+ order by case when f.code='ECC' then 0 else 1 end,c.id limit 1
+),0)::text,true);
+select pg_temp.assert(pg_temp.cfg('control')>0,'needs an active, untouched catalog reference, without writing the catalog');
 with r as (insert into public.cybersecurity_requirements(requirement_code,title_ar) values('REQ-PS-SYNTHESIS','مرجع قالب تجريبي') returning id)
 select set_config('test.ps.catalog',id::text,true) from r;
 insert into public.cybersecurity_requirement_controls(requirement_id,control_id,coverage_type,mapping_confidence,created_by)
 values(pg_temp.cfg('catalog'),pg_temp.cfg('control'),'supporting','confirmed',auth.uid());
--- Connect only the synthetic fixture to a synthetic control. Do not alter installed templates.
+-- Connect only the fixture template via a read-only catalog reference. Do not alter installed templates.
 insert into public.security_requirement_templates(code,version,title,description,conditions,due_stage,acceptance,expected_evidence,catalog_id)
 values('QA-PS-BASE',1,'متطلب اختباري مرتبط','نطاق التوقيع','{"kind":["esign"]}','design','اعتماد نطاق موثق','مرفق',pg_temp.cfg('catalog'));
 set local role authenticated;

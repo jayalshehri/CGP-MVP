@@ -36,6 +36,10 @@ export async function database(){
  await db.exec(`
  grant usage on schema private to authenticated;
  grant execute on function private.current_user_role(),private.is_cgp_admin() to authenticated;
+ with f as (insert into public.frameworks(code,name_ar,name_en,version)
+ values('PS-FIXTURE','مرجع اختباري','Fixture reference','1') returning id)
+ insert into public.controls(framework_id,control_code,title_ar,domain_ar)
+ select f.id,'QA-44','ضابط اختبار','مجال اختباري' from f;
  alter table public.cybersecurity_projects add column archived_at timestamptz;
  alter table public.cybersecurity_requirement_controls add column mapping_status text not null default 'active';
  `);
