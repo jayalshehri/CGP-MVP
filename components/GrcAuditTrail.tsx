@@ -21,8 +21,8 @@ const requirementId = (row: AuditEvent) => isRequirementLink(row) ? positiveId(f
 const coverageLabels: Record<string, string> = { full: 'تغطية كاملة', partial: 'تغطية جزئية', supporting: 'تغطية داعمة' };
 
 
-export default function GrcAuditTrail({ controlId, reliableRead = false, full = false, globalLink = false, compact = false, legacyEntries = [] }: {
-  controlId?: number; reliableRead?: boolean; full?: boolean; globalLink?: boolean; compact?: boolean; legacyEntries?: LegacyEntry[];
+export default function GrcAuditTrail({ controlId, projectId, reliableRead = false, full = false, globalLink = false, compact = false, legacyEntries = [] }: {
+  controlId?: number; projectId?: number; reliableRead?: boolean; full?: boolean; globalLink?: boolean; compact?: boolean; legacyEntries?: LegacyEntry[];
 }) {
   const pageSize = compact ? 10 : 30;
   const [rows, setRows] = useState<AuditRow[]>([]);
@@ -68,6 +68,7 @@ export default function GrcAuditTrail({ controlId, reliableRead = false, full = 
         .order('occurred_at', { ascending: false }).order('id', { ascending: false })
         .range(page * pageSize, (page + 1) * pageSize);
       if (controlId) query = query.eq('control_id', controlId);
+      if (projectId) query = query.eq('project_id',projectId);
       if (framework) query = query.eq('controls.framework_id', Number(framework));
       if (code) query = query.ilike('controls.control_code', escapeAuditLike(code));
       if (kind) query = query.eq('entity_type', kind);
@@ -108,7 +109,7 @@ export default function GrcAuditTrail({ controlId, reliableRead = false, full = 
     } finally {
       if (epoch.current.valid(ticket)) setLoading(false);
     }
-  }, [action, actor, compact, controlCode, controlId, dateError, framework, full, kind, page, pageSize, reliableRead, since, until]);
+  }, [action, actor, compact, controlCode, controlId, projectId, dateError, framework, full, kind, page, pageSize, reliableRead, since, until]);
 
   useEffect(() => {
     const current = epoch.current;

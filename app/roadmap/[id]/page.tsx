@@ -16,12 +16,15 @@ import "../roadmap.css";
 import "@/app/controls/[id]/detail.css";
 import styles from "./project-detail.module.css";
 import ProjectRequirementEditor from "./ProjectRequirementEditor";
+import ProjectSecurity from "./ProjectSecurity";
 
 // Canonical QA portfolio record (lib/project-portfolio.ts) plus detail-only fields.
 type Project = PortfolioProject & {
   target_outcome: string | null;
   updated_at: string | null;
   recommended_technologies: string | null;
+  actual_start_date?: string | null;
+  solution_scope?: string | null;
 };
 
 type GapTreatment = {
@@ -60,7 +63,7 @@ type RequirementControl = {
 };
 type LegacyLink = { project_id: number; control_id: number; controls: Pick<ControlRow, "id" | "control_code" | "title_ar"> | Pick<ControlRow, "id" | "control_code" | "title_ar">[] | null };
 
-const tabs = ["نظرة عامة", "المتطلبات", "الضوابط", "الأدلة", "المعالجات", "سجل التدقيق"];
+const tabs = ["نظرة عامة", "المتطلبات", "الضوابط", "الأدلة", "المعالجات", "سجل التدقيق", "متطلبات الأمن السيبراني"];
 const treatmentText: Record<string, string> = {
   technology: "تقنية",
   procedure: "إجراء",
@@ -92,6 +95,7 @@ function ProjectDetailContent({ id }: { id: string }) {
   const [requirementControls, setRequirementControls] = useState<RequirementControl[]>([]);
   const [legacyLinks, setLegacyLinks] = useState<LegacyLink[]>([]);
   const [treatments, setTreatments] = useState<GapTreatment[]>([]);
+  const [userId, setUserId] = useState("");
   const [role, setRole] = useState<UserRole>("control_owner");
   const [loading, setLoading] = useState(true);
   const [requirementEditorOpen, setRequirementEditorOpen] = useState(false);
@@ -134,9 +138,10 @@ function ProjectDetailContent({ id }: { id: string }) {
     const epoch = treatmentEpoch.current;
     (async () => {
       try {
-        const { profile } = await requireProfile();
+        const { user, profile } = await requireProfile();
         if (!active) return;
         setRole(profile.role);
+        setUserId(user.id);
         const projectId = projectIdFromPath(id);
         if (projectId === null) throw new Error("رقم المشروع غير صحيح.");
         const [p, pr, legacy] = await Promise.all([
@@ -144,7 +149,7 @@ function ProjectDetailContent({ id }: { id: string }) {
           readStrategyRows((from, to) => supabase
             .from("cybersecurity_project_requirements")
             .select("project_id,requirement_id,coverage_type,notes,cybersecurity_requirements(id,requirement_code,title_ar,status,project_scope_id)", { count: "exact" })
-            .eq("project_id", projectId).order("project_id").order("requirement_id").range(from, to),
+            .eq("project_id", projectId).or("security_current.is.null,security_current.eq.true").order("project_id").order("requirement_id").range(from, to),
             row => `${row.project_id}:${row.requirement_id}`),
           readStrategyRows((from, to) => supabase.from("cybersecurity_project_controls")
             .select("project_id,control_id,controls(id,control_code,title_ar)", { count: "exact" })
@@ -313,21 +318,18 @@ function ProjectDetailContent({ id }: { id: string }) {
   }, [derivedControls]);
 
   const view = projectView(params, controlFrameworks);
-  const tab = projectTabs.indexOf(view.tab);
+  const canSeeProjectSecurity = canManage || role === "control_owner";
+  const visibleTabs = tabs.map((_, index) => index).filter(index => index !== 6 || canSeeProjectSecurity);
+  const tab = view.tab === "security" && !canSeeProjectSecurity ? 0 : projectTabs.indexOf(view.tab);
   const { framework: frameworkFilter, coverage: coverageFilter, verification: verificationFilter } = view;
 
-  const filteredControlRows = useMemo(
-    () =>
-      derivedControls.filter((row) => {
-        const fw = single(row.control.frameworks)?.code;
-        return (
-          (frameworkFilter === "all" || fw === frameworkFilter) &&
-          (coverageFilter === "all" || row.coverage === coverageFilter) &&
-          (verificationFilter === "all" || goodVerification(row.control.verification_status) === (verificationFilter === "verified"))
-        );
-      }),
-    [derivedControls, frameworkFilter, coverageFilter, verificationFilter],
-  );
+  const filteredControlRows = derivedControls.filter(row => {
+    const framework = single(row.control.frameworks);
+    return (frameworkFilter === "all" || framework?.code === frameworkFilter)
+      && (coverageFilter === "all" || row.coverage === coverageFilter)
+      && (verificationFilter === "all"
+        || (verificationFilter === "verified" ? goodVerification(row.control.verification_status) : !goodVerification(row.control.verification_status)));
+  });
 
   const rollup = useMemo(() => {
     // Coverage and confidence describe each Requirement–Control mapping path.
@@ -379,27 +381,29 @@ function ProjectDetailContent({ id }: { id: string }) {
             <bdi className={styles.code}>{project.project_code}</bdi>
             <span className={`roadmap-status ${project.status}`}>{statusText[project.status] ?? project.status}</span>
             <span>التقدم <bdi>{clampedProgress}%</bdi></span>
+            {canManage && !project.archived_at && tab !== 6 && <button type="button" className="roadmap-secondary" onClick={() => setTab(6)}>تحديد المتطلبات</button>}
             {project.archived_at && <span>مؤرشف</span>}
           </div>
         </header>
 
         <div className={`detail-tabs ${styles.tabs}`} role="tablist" aria-label="تفاصيل المشروع" onKeyDown={event => {
-          const target = event.key === "ArrowLeft" ? (tab + 1) % tabs.length
-            : event.key === "ArrowRight" ? (tab + tabs.length - 1) % tabs.length
-              : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
+          const position = visibleTabs.indexOf(tab);
+          const target = event.key === "ArrowLeft" ? visibleTabs[(position + 1) % visibleTabs.length]
+            : event.key === "ArrowRight" ? visibleTabs[(position + visibleTabs.length - 1) % visibleTabs.length]
+              : event.key === "Home" ? visibleTabs[0] : event.key === "End" ? visibleTabs[visibleTabs.length - 1] : null;
           if (target === null) return;
           event.preventDefault();
           setTab(target);
           tabButtons.current[target]?.focus();
         }}>
-          {tabs.map((label, index) => (
-            <button key={label} id={`project-tab-${projectTabs[index]}`} type="button" role="tab" aria-controls="project-tab-panel" aria-selected={tab === index} tabIndex={tab === index ? 0 : -1} ref={element => { tabButtons.current[index] = element; }} onClick={() => setTab(index)}>
-              {label}
+          {visibleTabs.map(index => (
+            <button key={projectTabs[index]} id={`project-tab-${projectTabs[index]}`} type="button" role="tab" aria-controls="project-tab-panel" aria-selected={tab === index} tabIndex={tab === index ? 0 : -1} ref={element => { tabButtons.current[index] = element; }} onClick={() => setTab(index)}>
+              {tabs[index]}
             </button>
           ))}
         </div>
 
-        <div id="project-tab-panel" role="tabpanel" aria-labelledby={`project-tab-${view.tab}`} tabIndex={0} className={styles.panel}>
+        <div id="project-tab-panel" role="tabpanel" aria-labelledby={`project-tab-${projectTabs[tab]}`} tabIndex={0} className={styles.panel}>
             {tab === 0 && (
               <section className="detail-card">
                 <h2>بيانات المشروع</h2>
@@ -545,6 +549,7 @@ function ProjectDetailContent({ id }: { id: string }) {
               <p className={styles.muted}>الربط المباشر مستقل عن الربط عبر المتطلبات. الربط وقبول الدليل لا يساويان التحقق من الضابط، ولا يثبتان أن المشروع سبّب تحققه.</p>
             </details>}
 
+            {tab === 3 && canSeeProjectSecurity && <p className={styles.muted}>أدلة تنفيذ المشروع موجودة في <button type="button" className="roadmap-secondary" onClick={() => setTab(6)}>متطلبات الأمن السيبراني</button>.</p>}
             {tab === 3 && (<ReadSection available={controlsReady}>
               <section className="detail-card">
                 <h2>الأدلة</h2>
@@ -614,6 +619,7 @@ function ProjectDetailContent({ id }: { id: string }) {
               </section>
             )}
 
+            {tab === 5 && canManage && <details className={styles.disclosure} open><summary>نشاط متطلبات المشروع</summary><GrcAuditTrail projectId={project.id} reliableRead compact /></details>}
             {tab === 5 && (<ReadSection available={controlsReady}>
               <section>
                 {!uniqueControls.length && <p className={styles.empty}>لا توجد أحداث تدقيق مرتبطة عبر المتطلبات لعرضها هنا.</p>}
@@ -629,6 +635,9 @@ function ProjectDetailContent({ id }: { id: string }) {
                 })}
               </section></ReadSection>
             )}
+            {tab === 6 && canSeeProjectSecurity && <ProjectSecurity id={project.id} project={project}
+              manager={canManage} user={userId} archived={Boolean(project.archived_at)}
+              onApproved={() => setRequirementRevision(value => value + 1)} />}
         </div>
       </section>
       {requirementEditorOpen && canManage && !project.archived_at && <ProjectRequirementEditor projectId={project.id} linkedIds={projectRequirements.map(row => row.requirement_id)} onClose={() => setRequirementEditorOpen(false)} onSaved={() => {
