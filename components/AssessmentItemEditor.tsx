@@ -1,4 +1,5 @@
 'use client';
+import { AssessmentAssurance } from '@/components/Assurance';
 import {useState} from 'react';
 import Link from 'next/link';
 import {AssessmentCycle,AssessmentFinding,AssessmentItem,assessmentLabels,Person,reviewLabels} from '@/lib/assessment';
@@ -36,6 +37,7 @@ export default function AssessmentItemEditor({item,cycle,people,projects,evidenc
  <label>مشروع معالجة — اختياري<select disabled={!team} value={gap.project_id} onChange={e=>setGap({...gap,project_id:e.target.value})}><option value="">إجراء تشغيلي دون مشروع</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name_ar}</option>)}</select></label>
  <label>دليل التحقق من المعالجة<select value={gap.evidence_id} onChange={e=>setGap({...gap,evidence_id:e.target.value})}><option value="">اختر دليلًا مقبولًا</option>{evidence.filter(e=>e.is_current&&['accepted','approved'].includes(e.status)).map(e=><option key={e.id} value={e.id}>{e.file_name} · v{e.version_number}</option>)}</select></label>
  </div><button type="submit">حفظ متابعة الفجوة</button></fieldset></form>{finding.verified_at&&<p>تم التحقق: {finding.verified_at} · {finding.verification_reason}</p>}</details>}
+ <AssessmentAssurance itemId={item.id} controlId={item.control_id} cycle={cycle} actor={actor} role={role}/>
  {item.legacy_source!=null&&<p className="ae-muted">نتيجة موروثة محفوظة؛ لا تمثل اعتمادًا سابقًا.</p>}
  </div>;
 }

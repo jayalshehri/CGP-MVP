@@ -14,6 +14,7 @@ const navigation = [
   { href: "/executive", label: "اللوحة التنفيذية", group: "", team: true },
   { href: "/reports", label: "التقارير", group: "", team: true },
   { href: "/controls", label: "الضوابط", group: "الامتثال", auditor: true },
+  { href: "/applied-controls", label: "الضوابط المطبّقة", group: "الامتثال" },
   { href: "/data-governance/nudee-dashboard", label: "الرئيسية", group: "", data: true },
   { href: "/data-governance/nudee-indicator", label: "مؤشر نُضيء", group: "", data: true },
   { href: "/data-governance/nudee", label: "مركز الأدلة", group: "", data: true },

@@ -1,4 +1,5 @@
 "use client";
+import { AssuranceSection, AssetAssurance } from "@/components/Assurance";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -97,6 +98,7 @@ export default function AssetsPage() {
         <div className={ui.wide}><Facts entries={[["المالك الفني",detail.technical_owner],["البيئة",label(environments,detail.environment)],["تصنيف البيانات",label(classifications,detail.data_classification)],["الموقع",detail.location],["الخدمة المدعومة",detail.business_service],["المعرّف الفني",detail.technical_identifier],["المصنّع والطراز",detail.make_model],["التبعيات",detail.dependencies],["النطاق التنظيمي",detail.regulatory_scope],["آخر مراجعة",<DateCell key="last" value={detail.last_review_date}/>]]}/></div>
       </Group>
       <section><h3>السجلات المرتبطة</h3><div className={ui.actions}><Link className={ui.secondary} href={`/risks?asset=${detail.id}`}>مخاطر الأصل</Link><Link className={ui.secondary} href={`/vulnerabilities?asset=${detail.id}`}>ثغرات الأصل</Link></div></section>
+      {register.manage&&<AssuranceSection label="تغطية الضوابط المطبّقة"><AssetAssurance assetId={detail.id}/></AssuranceSection>}
       {register.manage && <div><button className={ui.primary} onClick={()=>begin(detail)}>تعديل الأصل</button></div>}
     </Drawer>}
   </RegisterScreen>;
