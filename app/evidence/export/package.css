@@ -1,0 +1,53 @@
+.audit-export { max-width:1160px;margin-inline:auto;--gx-accent:#08635c;--gx-border:#d8e4e7;--gx-muted:#486070;--gx-soft:#e8f5f1; }
+.audit-export header {margin:12px 0 18px}
+.audit-export header h1{font-size:clamp(24px,2.7vw,34px);margin:0;line-height:1.35}
+.audit-export header p,.export-help{color:var(--gx-muted);margin:5px 0;font-size:13px}
+.export-back{color:var(--gx-accent);font-weight:700;text-underline-offset:4px}
+.export-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.export-panel{background:#fff;border:1px solid var(--gx-border);border-radius:13px;padding:16px;min-width:0}
+.export-panel h2{display:flex;align-items:center;gap:9px;font-size:18px;margin:0 0 12px}
+.export-panel h2 span{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--gx-soft);color:var(--gx-accent)}
+.export-framework{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--gx-border);padding:8px 10px;margin:0 0 11px;border-radius:8px;font-size:13px}
+.export-framework bdi,.export-state{border-radius:20px;background:#e7eff1;color:#274554;padding:3px 8px;font-size:12px;font-weight:750}
+.export-panel label{display:grid;gap:4px;font-weight:650;font-size:13px;min-width:0}
+.export-panel select,.export-panel input:not([type=checkbox],[type=radio]){width:100%;border:1px solid #9eb5bd;border-radius:8px;min-height:41px;padding:7px;background:#fff;color:#142c3a;font:inherit;min-width:0}
+.export-panel input:is([type=checkbox],[type=radio]){accent-color:var(--gx-accent);width:16px;height:16px;flex:none}
+.export-dates{margin-top:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.export-sample{margin-top:9px;padding:9px;background:#f5f8f8;border-radius:8px}
+.export-sample p{margin:3px 0;color:var(--gx-muted);font-size:12px}
+.export-options{max-height:154px;overflow:auto}
+.export-options label,.export-panel fieldset label{display:flex;gap:9px;align-items:center;padding:6px;cursor:pointer;overflow-wrap:anywhere}
+.export-panel fieldset{border:0;border-top:1px solid var(--gx-border);padding:5px 0 0;margin:12px 0 0;min-width:0}
+.export-panel fieldset legend{font-weight:750;padding-inline-end:8px}
+.export-panel fieldset label{border:1px solid var(--gx-border);border-radius:8px;margin-top:5px}
+.export-panel fieldset label:has(input:checked){background:var(--gx-soft);border-color:#7baea7}
+.export-panel fieldset small{display:block;color:var(--gx-muted);font-weight:400}
+.export-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 9px;gap:5px}
+.export-metrics div{border-radius:8px;background:#f4f7f8;text-align:center;display:flex;flex-direction:column-reverse;padding:5px}
+.export-metrics dt{font-size:11px;color:var(--gx-muted)}
+.export-metrics dd{margin:0;font-weight:800;font-size:21px;line-height:1.4}
+.export-note{border-radius:8px;background:#fff3da;color:#744711;padding:7px 9px;font-size:13px;margin:0 0 9px}
+.export-error{color:#8b3028;background:#fff0eb;margin-top:12px}
+.export-error button{margin-inline-start:7px}
+.export-panel details{border-bottom:1px solid var(--gx-border);padding-block:7px}
+.export-panel summary{cursor:pointer;font-weight:750;color:var(--gx-accent)}
+.export-panel ul{list-style:none;padding:0;margin:4px 0;font-size:13px}
+.export-panel li{display:flex;gap:9px;align-items:center;padding:6px 0;border-bottom:1px solid #edf2f4;overflow-wrap:anywhere}
+.export-panel li:last-child{border-bottom:0}
+.export-issues{max-height:210px;overflow:auto}
+.export-issues li{flex-wrap:wrap}
+.export-issues li span{color:#744711;font-size:12px}
+.export-panel button{border-radius:8px;font:inherit;font-weight:750;font-size:13px;min-height:40px;padding:6px 12px;cursor:pointer}
+.export-primary{border:1px solid var(--gx-accent);background:var(--gx-accent);color:#fff}
+.export-secondary{border:1px solid #a7c8c2;background:#fff;color:var(--gx-accent)}
+.export-prepare{width:100%;margin-top:10px}
+.export-panel button:disabled{opacity:.6;cursor:not-allowed}
+.audit-export :is(a,button,select,input,summary):focus-visible{outline:3px solid #137b71;outline-offset:3px}
+.export-jobs{margin-top:14px}
+.export-job-header,.export-job,.export-job-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.export-job-header h2{margin:0}
+.export-job{border-top:1px solid var(--gx-border);padding-top:9px;margin-top:9px}
+.export-state.ready{background:var(--gx-soft);color:var(--gx-accent)}
+.export-state.incomplete{background:#fff0eb;color:#8b3028}
+@media(max-width:790px){.export-grid{grid-template-columns:minmax(0,1fr);gap:10px}.export-panel{padding:12px}}
+@media(max-width:370px){.export-dates{grid-template-columns:1fr}}

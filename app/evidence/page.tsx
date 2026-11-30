@@ -15,6 +15,7 @@ import { evidenceReviewHref } from "@/lib/evidence-review";
 import { getEccCatalogLabel } from "@/lib/ecc-catalog-labels";
 import { isExpired } from "@/lib/grc";
 import { supabase } from "@/lib/supabase";
+import EvidenceExportSharing from "./export/Sharing";
 import "./register.css";
 
 type Control = { id: number; control_code: string; title_ar: string; control_owner_id: string | null; frameworks: unknown };
@@ -148,7 +149,10 @@ export default function EvidencePage() {
   return <main className="workflow-page evidence-page" dir="rtl">
     <header className="evidence-header">
       <div><h1>سجل الأدلة</h1><p>استعرض الأدلة المرفوعة وإصداراتها، وتابع حالة كل دليل والضابط المرتبط به.</p></div>
-      <Link className="evidence-button" href="/controls">رفع دليل لضابط <span aria-hidden="true">←</span></Link>
+      <div className="evidence-header-actions">
+        {role==="admin"&&<Link className="evidence-button evidence-export-primary" href="/evidence/export">تنزيل حزمة أدلة التدقيق</Link>}
+        <Link className="evidence-button" href="/controls">رفع دليل لضابط <span aria-hidden="true">←</span></Link>
+      </div>
     </header>
 
     {role !== "nca_external_auditor" && <GrcAttention variant="summary"/>}
@@ -219,11 +223,11 @@ export default function EvidencePage() {
       </div>}
     </section>
 
-    {selected && <EvidenceDrawer key={rowKey(selected)} row={selected} canReview={["admin", "cybersecurity_team"].includes(role)} onClose={() => setSelected(null)}/>}
+    {selected && <EvidenceDrawer key={rowKey(selected)} row={selected} canExport={role==="admin"&&selected.framework==="ECC"} canReview={["admin", "cybersecurity_team"].includes(role)} onClose={() => setSelected(null)}/>}
   </main>;
 }
 
-function EvidenceDrawer({ row, canReview, onClose }: { row: EvidenceRow; canReview: boolean; onClose: () => void }) {
+function EvidenceDrawer({ row, canReview, canExport, onClose }: { row: EvidenceRow; canReview: boolean; canExport: boolean; onClose: () => void }) {
   const title = evidenceTitle(row);
   const expired = isExpired(row.valid_until);
   return <AccessibleDialog labelledBy="evidence-drawer-title" backdropClassName="evidence-drawer-shell" className="evidence-drawer" onClose={onClose}>
@@ -244,6 +248,7 @@ function EvidenceDrawer({ row, canReview, onClose }: { row: EvidenceRow; canRevi
       </dl>
       {row.file_name && row.file_name !== title && <section><h3>اسم الملف</h3><p><bdi dir="auto">{row.file_name}</bdi></p></section>}
       {row.description && <section><h3>وصف الدليل</h3><p dir="auto">{row.description}</p></section>}
+      {canExport&&<EvidenceExportSharing id={row.id}/>}
       {canReview&&<AssuranceSection label="أين استُخدم هذا الإصدار؟"><EvidenceUsage evidenceId={row.id}/></AssuranceSection>}
     </div>
     <footer>
