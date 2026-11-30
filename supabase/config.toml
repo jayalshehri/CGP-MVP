@@ -5,3 +5,8 @@ verify_jwt = true
 
 [functions.admin-resend-invite]
 verify_jwt = true
+
+# The worker verifies Supabase Auth tokens and the active admin server-side.
+# Scheduled purges use a separate database-generated secret.
+[functions.audit-evidence-export]
+verify_jwt = false

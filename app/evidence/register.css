@@ -182,3 +182,9 @@ dialog.evidence-drawer-shell[open] { display:flex; justify-content:flex-end; }
   .evidence-page .evidence-table .cgp-status { padding:2px 6px; font-size:11px; }
   .evidence-page .evidence-row-trigger { min-height:26px; }
 }
+
+.evidence-header-actions { display:flex;gap:7px;flex-wrap:wrap;align-items:center; }
+.evidence-page .evidence-export-primary {background:var(--evidence-accent);color:#fff;border-color:var(--evidence-accent);}
+.evidence-export-sharing {border:1px solid var(--evidence-line);border-radius:9px;padding:9px;}
+.evidence-export-sharing select {max-width:100%;padding:5px;border:1px solid #9eb5bd;border-radius:7px;background:white;}
+.evidence-export-sharing button:disabled{opacity:.62;cursor:not-allowed}
