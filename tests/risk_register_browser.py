@@ -1,0 +1,85 @@
+"""Smoke-test the published page implementation with a synthetic risk fixture."""
+import json
+import sys
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlsplit
+from openpyxl import load_workbook
+from playwright.sync_api import sync_playwright, expect
+from data_office_browser_fixture import session, profile, API
+
+APP=sys.argv[1]
+CHROME=sys.argv[2] if len(sys.argv)>2 else None
+STAMP="2026-11-28T07:00:00Z"
+BASE=dict(risk_scope="it_assets",risk_owner="مدير تشغيل البنية التحتية والخدمات الرقمية",risk_description="سيناريو اصطناعي للتحقق من المصفوفة والتصدير",
+          risk_method="nfcrm_1_2025",identification_date="2026-11-26",assessment_date="2026-11-28",last_assessment_date="2026-11-28",
+          risk_cause="سبب تجريبي",threat="تهديد تجريبي",risk_analysis="أثر تجريبي خلال مرحلة انتقالية.",
+          inherent_likelihood=4,inherent_impact=5,inherent_score=20,inherent_override=None,residual_likelihood=3,residual_impact=4,residual_score=12,
+          residual_verified_at="2026-11-28T08:00:00Z",residual_risk_description="وُثّق وضع المعالجة.",
+          current_likelihood=4,current_impact=4,current_assessed_at="2026-11-26T08:00:00Z",current_basis="حماية قائمة",
+          target_likelihood=2,target_impact=2,treatment_type="mitigate",treatment_description="خطة اختبار",treatment_owner="فريق التشغيل",
+          treatment_result="مرجع الاختبار",action_due_date="2026-11-25",asset_id=None,risk_status="treatment_in_progress",
+          notes=None,decision_reference=None,decision_reason=None,decision_review_date=None,next_steps="المتابعة",updated_at=STAMP)
+ROWS=[dict(BASE,id=1,risk_code="RISK-DEMO-001",risk_title="خطر تغيير سجلات منصة المعاملات ذات الحساسية العالية"),
+      dict(BASE,id=2,risk_code="RISK-DEMO-002",risk_title="خطر انقطاع خدمة الهوية الرقمية",risk_method="legacy_nca_workbook",residual_verified_at=None)]
+
+def install(context):
+    auth=session("manager")
+    context.add_init_script('localStorage.setItem("sb-example-auth-token",'+json.dumps(json.dumps(auth))+');')
+    def handle(route):
+        request=route.request
+        if not request.url.startswith(API):
+            return route.continue_()
+        headers={"access-control-allow-origin":APP,"access-control-allow-methods":"GET,POST,OPTIONS",
+                 "access-control-allow-headers":"*","access-control-expose-headers":"Content-Range"}
+        if request.method=="OPTIONS":
+            return route.fulfill(status=204,headers=headers)
+        path=urlsplit(request.url).path
+        if path=="/auth/v1/user":
+            answer=auth["user"]
+        elif path=="/rest/v1/profiles":
+            answer=profile("manager")
+        elif path=="/rest/v1/cyber_risks":
+            answer=ROWS
+            headers["Content-Range"]="0-1/2"
+        else:
+            answer=[]
+            headers["Content-Range"]="*/0"
+        return route.fulfill(status=200,headers=headers,json=answer)
+    context.route("**/*",handle)
+
+with sync_playwright() as browser:
+    chromium=browser.chromium.launch(executable_path=CHROME,args=["--no-sandbox"])
+    for width in (1440,820,390):
+        context=chromium.new_context(viewport={"width":width,"height":900},accept_downloads=True)
+        install(context)
+        page=context.new_page()
+        page.goto(APP+"/risks")
+        expect(page.get_by_text("RISK-DEMO-001",exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth")<=width
+        expect(page.get_by_role("row").filter(has_text="RISK-DEMO-001")).to_contain_text("متوسط")
+        expect(page.get_by_role("row").filter(has_text="RISK-DEMO-002")).to_contain_text("مرتفع")
+        page.get_by_role("button",name="تحليل المخاطر").click()
+        dialog=page.get_by_role("dialog")
+        dialog.get_by_role("button",name="احتمالية 3، أثر 4، متوسط، 1 مخاطر").click()
+        dialog.get_by_role("button",name=ROWS[0]["risk_title"]).click()
+        expect(dialog.get_by_text("المتبقي بعد التحقق",exact=True)).to_be_visible()
+        expect(dialog.get_by_role("button",name="راجع قرار الإغلاق")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth")<=width
+        page.keyboard.press("Escape")
+        page.get_by_role("searchbox").fill("RISK-DEMO-001")
+        page.get_by_text("تصدير Excel",exact=True).click()
+        with page.expect_download() as filtered:
+            page.get_by_role("button",name="نتائج البحث (1)").click()
+        book=load_workbook(BytesIO(Path(filtered.value.path()).read_bytes()))
+        assert book.sheetnames==["سجل المخاطر","ملخص المخاطر","مصفوفة المخاطر"]
+        sheet=book.worksheets[0]
+        assert sheet.max_column==24 and sheet.max_row==2 and sheet["U2"].value=="متوسط" and sheet["D2"].is_date
+        with page.expect_download() as all_rows:
+            page.get_by_role("button",name="السجل الكامل (2)").click()
+        full=load_workbook(BytesIO(Path(all_rows.value.path()).read_bytes())).worksheets[0]
+        assert {full[f"A{i}"].value:full[f"U{i}"].value for i in (2,3)}=={"RISK-DEMO-001":"متوسط","RISK-DEMO-002":"مرتفع"}
+        page.screenshot(path=f"/tmp/cgp-risk-v2-{width}.png",full_page=True)
+        context.close()
+    chromium.close()
+print("PASS: 1440/820/390, matrix drilldown and exact current/legacy filtered vs. full XLSX scores")
