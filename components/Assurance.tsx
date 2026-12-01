@@ -5,7 +5,8 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { requireProfile } from "@/lib/auth";
 import { formatRiyadhDate, formatRiyadhDateTime, riyadhIsoDate } from "@/lib/dates";
-import { likelihoodValues, nfcrmLevel, severityValues } from "@/lib/register-methods";
+import { likelihoodValues, nfcrmLevel } from "@/lib/register-methods";
+import { riskImpactValues } from "@/lib/risk-register";
 import { executionLabels } from "@/lib/project-security";
 import s from "./Assurance.module.css";
 
@@ -271,7 +272,7 @@ export function AssetAssurance({assetId}:{assetId:number}){
 }
 const treatmentsFields=`id,project_id,requirement_id,target_likelihood,target_impact,cybersecurity_project_requirements(${reqFields})`;
 const resultScore=(l:number,i:number)=>`${nfcrmLevel(l*i)} · ${l} × ${i} = ${l*i}/25`;
-export function RiskAssurance({riskId,currentLikelihood,currentImpact,nfcrm}:{riskId:number;currentLikelihood:number|null;currentImpact:number|null;nfcrm:boolean}){
+export function RiskAssurance({riskId,nfcrm,onReviewed,reviewEnabled=true}:{riskId:number;nfcrm:boolean;onReviewed?:()=>void;reviewEnabled?:boolean}){
  const load=useCallback(async(a:Auth)=>{
   if(!a.team)return null;
   const [x,y,z,applied,req,people,ev]=await Promise.all([
@@ -287,9 +288,8 @@ export function RiskAssurance({riskId,currentLikelihood,currentImpact,nfcrm}:{ri
  const last=data?.checks[0];
  return <PanelBody state={state}>
   {!state.auth?.team?<p className={s.note}>قرارات الربط وإعادة التقييم متوفرة لفريق الأمن السيبراني.</p>:<>
-   <p className={s.note}>الخطر الحالي في السجل {nfcrm&&currentLikelihood&&currentImpact?resultScore(currentLikelihood,currentImpact):"لا يوجد تقييم 5×5 حديث"}</p>
    {last&&<div className={s.row}><h3>آخر إعادة تقييم موثّقة</h3>
-    <p>الحالي وقت القرار {resultScore(last.current_likelihood,last.current_impact)} · المستهدف {resultScore(last.target_likelihood,last.target_impact)}</p>
+    <p>الدرجة السابقة وقت القرار {resultScore(last.current_likelihood,last.current_impact)} · المستهدف {resultScore(last.target_likelihood,last.target_impact)}</p>
     <p>المتبقي بعد التحقق {resultScore(last.residual_likelihood,last.residual_impact)}</p>
     <p>{last.reason} · دليل #{last.evidence_id} · {formatRiyadhDateTime(last.reviewed_at)}</p>
     {!!data?.checks.slice(1).length&&<details><summary>قرارات سابقة</summary>{data.checks.slice(1).map(x=>
@@ -313,11 +313,11 @@ export function RiskAssurance({riskId,currentLikelihood,currentImpact,nfcrm}:{ri
       <Link href={`/roadmap/${x.project_id}?tab=security`}>{item.cybersecurity_requirements.title_ar} · {item.cybersecurity_projects.name_ar}</Link>
       <p>{executionLabels[item.security_state]} · <Named id={item.security_owner} items={data.people}/> · {formatRiyadhDate(item.security_due)}</p>
       <p className={s.note}>الخطر المستهدف {x.target_likelihood&&x.target_impact?resultScore(x.target_likelihood,x.target_impact):"غير مسجّل"} · إكمال المتطلب لا يخفض درجة الخطر.</p>
-      {nfcrm&&item.security_state==="verified"&&item.security_owner!==state.auth?.id&&good.length>0&&
+      {nfcrm&&reviewEnabled&&item.security_state==="verified"&&item.security_owner!==state.auth?.id&&good.length>0&&
        <details><summary>تسجيل الخطر المتبقي بعد التحقق</summary><Form label="إعادة تقييم الخطر" busy={state.busy} button="توثيق قرار إعادة التقييم" onSubmit={d=>void state.command("risk_review",{
         risk_id:riskId,id:x.id,evidence_id:num(d,"evidence"),reason:val(d,"reason"),
         target_likelihood:num(d,"tl"),target_impact:num(d,"ti"),residual_likelihood:num(d,"rl"),residual_impact:num(d,"ri"),
-       })}><div className={s.grid}><MatrixSelect field="tl" label="الاحتمالية المستهدفة"/>
+       }).then(ok=>{if(ok)onReviewed?.();})}><div className={s.grid}><MatrixSelect field="tl" label="الاحتمالية المستهدفة"/>
         <MatrixSelect field="ti" label="الأثر المستهدف" impact/><MatrixSelect field="rl" label="الاحتمالية المتبقية"/>
         <MatrixSelect field="ri" label="الأثر المتبقي" impact/></div><ESelect items={good}/><Reason/></Form></details>}
       <details><summary>إجراءات الربط</summary><Unlink command={state.command} busy={state.busy} id={x.id} kind="treatment"/></details>
@@ -332,7 +332,7 @@ export function RiskAssurance({riskId,currentLikelihood,currentImpact,nfcrm}:{ri
 }
 function MatrixSelect({field,label,impact=false}:{field:string;label:string;impact?:boolean}){
  return <F label={label}><select name={field} required><option value="">اختر من ١ إلى ٥</option>
-  {(impact?severityValues:likelihoodValues).map(([x,t])=><option key={x} value={x}>{t}</option>)}</select></F>;
+  {(impact?riskImpactValues:likelihoodValues).map(([x,t])=><option key={x} value={x}>{t}</option>)}</select></F>;
 }
 
 export function AuditObservations({cycleId,reviewer,closed=false}:{cycleId?:number;reviewer?:string;closed?:boolean}){

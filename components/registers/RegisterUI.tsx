@@ -76,6 +76,8 @@ export function errorMessage(e: unknown) {
   if (message.includes("vuln_priority")) return "وثّق أساس تحديد أولوية المعالجة.";
   if (message.includes("vuln_hold")) return "أضف سبب التعليق وتاريخ انتهائه.";
   if (message.includes("vuln_assignment")) return "حدّد مسؤول المعالجة وموعدها قبل بدء العمل.";
+  if (message.includes("risk_dates")) return "تاريخ التحديد لا يكون في المستقبل أو بعد تاريخ التقييم.";
+  if (message.includes("risk_override_reason")) return "أدخل مبرر تعديل التصنيف قبل الحفظ.";
   if (message.includes("risk_assessment")) return "أكمل متطلبات التقييم والسبب والأثر قبل حفظ الدرجة.";
   if (message.includes("status_transition")) return "الانتقال غير متاح من الحالة الحالية. حدّث السجل وحاول مرة أخرى.";
   return "تعذر حفظ السجل. راجع المدخلات وحاول مرة أخرى.";
@@ -87,7 +89,7 @@ export type RegisterFilter<T> = { label: string; options: [string, string][]; va
 export type RegisterColumn<T> = { label: string; view: (row: T) => ReactNode; mobile?: boolean };
 type Props<T> = {
   title: string; description: string; rows: T[]; loading: boolean; error: boolean; reload: () => void;
-  add?: { label: string; run: () => void }; secondary?: ReactNode; tools?: ReactNode; context?: ReactNode;
+  add?: { label: string; run: () => void }; secondary?: ReactNode; tools?: ReactNode | ((filtered: T[]) => ReactNode); context?: ReactNode;
   quick: QuickFilter<T>[]; filters: RegisterFilter<T>[]; columns: RegisterColumn<T>[]; searchText: (row: T) => string;
   searchHint: string; initialQuick?: string; notice?: string; children?: ReactNode;
 };
@@ -121,7 +123,7 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
           {p.quick.map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setPage(0);}}>{q.label} <b>{p.rows.filter(q.match).length}</b></button>)}
         </div>
         <section className={s.panel} aria-label={p.title}>
-          <div className={s.toolbar}><input type="search" aria-label="البحث في السجل" placeholder={p.searchHint} value={search} onChange={e => {setSearch(e.target.value);setPage(0);}} />{p.tools}</div>
+          <div className={s.toolbar}><input type="search" aria-label="البحث في السجل" placeholder={p.searchHint} value={search} onChange={e => {setSearch(e.target.value);setPage(0);}} />{typeof p.tools==="function"?p.tools(filtered):p.tools}</div>
           <details className={s.filters}><summary>الفلاتر{Object.values(filters).some(Boolean) ? ` · ${Object.values(filters).filter(Boolean).length}` : ""}</summary>
             <div className={s.fields}>{p.filters.map((f,i) => <label key={f.label}>{f.label}<select value={filters[i] ?? ""} onChange={e => {setFilters(old => ({...old,[i]:e.target.value}));setPage(0);}}><option value="">الكل</option>{f.options.map(([k,l]) => <option key={k} value={k}>{l}</option>)}</select></label>)}</div>
           </details>
@@ -155,8 +157,8 @@ export function Editor({ submit, busy, close, children, error, label = "حفظ" 
   </form>;
 }
 
-export function Input({ label, name, value, type = "text", required, maxLength = 300, min }: { label: string; name: string; value?: string | null; type?: "text" | "date" | "url"; required?: boolean; maxLength?: number; min?: string }) {
-  return <label>{label}<input name={name} type={type} defaultValue={value ?? ""} required={required} maxLength={maxLength} min={min} dir={type === "date" || type === "url" ? "ltr" : "auto"} /></label>;
+export function Input({ label, name, value, type = "text", required, maxLength = 300, min, max }: { label: string; name: string; value?: string | null; type?: "text" | "date" | "url"; required?: boolean; maxLength?: number; min?: string; max?: string }) {
+  return <label>{label}<input name={name} type={type} defaultValue={value ?? ""} required={required} maxLength={maxLength} min={min} max={max} dir={type === "date" || type === "url" ? "ltr" : "auto"} /></label>;
 }
 export function Area({ label, name, value, required }: { label: string; name: string; value?: string | null; required?: boolean }) {
   return <label className={s.wide}>{label}<textarea name={name} rows={3} maxLength={4000} defaultValue={value ?? ""} required={required} /></label>;

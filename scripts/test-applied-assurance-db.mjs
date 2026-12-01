@@ -43,7 +43,7 @@ export async function database(){
  alter table public.cybersecurity_projects add column archived_at timestamptz;
  alter table public.cybersecurity_requirement_controls add column mapping_status text not null default 'active';
  `);
- for(const prefix of ['20261127234659_project_requirement_workflow','20261128221205_project_security_requirements','20261128102244_operations_register_workflows','20261129023350_applied_control_assurance_links']){
+ for(const prefix of ['20261127234659_project_requirement_workflow','20261128221205_project_security_requirements','20261128102244_operations_register_workflows','20261129023350_applied_control_assurance_links','20261202000000_risk_register_assessment_consistency']){
   const f=files.find(x=>x.startsWith(prefix));
   try {await db.exec(await readFile('supabase/migrations/'+f,'utf8'));}
   catch(e){console.error('MIGRATION',f,e.message);throw new Error(e.message);}
@@ -54,7 +54,8 @@ const db=await database();
 try {
  const fixture=await readFile('supabase/tests/project_security_requirements.sql','utf8');
  const assurance=await readFile('supabase/tests/applied_control_assurance_scenarios.sql','utf8');
- const acceptance=await db.exec(fixture.replace(/rollback;\s*$/i,()=>assurance+"\nrollback;"));
+ const risk=await readFile('supabase/tests/risk_register_publication.sql','utf8');
+ const acceptance=await db.exec(fixture.replace(/rollback;\s*$/i,()=>assurance+"\n"+risk+"\nrollback;"));
  const comparison=await db.exec(await readFile('supabase/tests/project_security_hosting_comparison.sql','utf8'));
  const rowset=comparison.find(x=>x.rows?.some(row=>row.internal_mismatch));
  console.log('PASS: MDM per-assessment decisions and DRM independent risk and audit acceptance ('+acceptance.length+' statements)');
