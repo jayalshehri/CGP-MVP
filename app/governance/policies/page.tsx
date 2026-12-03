@@ -166,7 +166,7 @@ export default function PoliciesPage() {
                   </details>
                 </div>
               </div>
-              <PolicyPreview source={pdf}/>
+              <PolicyPreview source={pdf} previewSource="/nca/acceptable-use-preview.pdf"/>
             </> : <p className={styles.previewHint}>اختر السياسة لعرض القالب.</p>}
           </section>
         </div>
