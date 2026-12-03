@@ -450,7 +450,6 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   [data-workspace="cyber"] {
     --shell-petrol: #194953;
     --shell-junction: #214e50;
-    --shell-nav-gradient: linear-gradient(to bottom, var(--shell-junction) 0, #285758 48%, #193f43 100%);
     --shell-mist: #e6efe8;
     --shell-ivory: #f7f6ee;
     --shell-ink: #173b42;
@@ -478,7 +477,7 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   [data-workspace="cyber"] :is(.cgp-navigation, .cgp-mobile-navigation) {
     --nav-gold: #f1d598;
     --nav-line: #52787d;
-    background: var(--shell-nav-gradient);
+    background: linear-gradient(to bottom, var(--shell-junction) 0, #285758 48%, #193f43 100%);
   }
   [data-workspace="cyber"] .cgp-navigation { border-inline-end: 0; box-shadow: none; }
   [data-workspace="cyber"] .cgp-navigation .cgp-nav-group > summary { background: #204f59; }
@@ -493,53 +492,10 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   [data-workspace="cyber"] :is(.cgp-navigation, .cgp-mobile-navigation) .cgp-nav-link[aria-current="page"]::before { background: #866321; }
 }
 
-/* Continue the shell colors into the empty gutter around the page. */
-@media screen and (min-width: 761px) {
-  [data-workspace="cyber"] :is(.cgp-topbar, .cgp-page-column) { position: relative; }
-
-  [data-workspace="cyber"] .cgp-topbar::after,
-  [data-workspace="cyber"] .cgp-page-column::before {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-  }
-
-  [data-workspace="cyber"] .cgp-topbar::after {
-    z-index: 1;
-    inset: 100% 0 auto;
-    height: 14px;
-    background: inherit;
-    mask-image: linear-gradient(to bottom, #000, transparent);
-  }
-
-  [data-workspace="cyber"] .cgp-page-column::before {
-    inset-block: 0;
-    inset-inline-start: 0;
-    width: 20px;
-    background: var(--shell-nav-gradient);
-    mask-image: linear-gradient(to left, #000, transparent);
-  }
-}
-
 @media screen and (max-width: 760px) {
   [data-workspace="cyber"] .cgp-topbar {
     background: var(--shell-junction);
     color: #fff;
-  }
-
-  [data-workspace="cyber"] .cgp-mobile-navigation {
-    border-bottom: 0;
-  }
-
-  [data-workspace="cyber"] .cgp-breadcrumb { position: relative; }
-
-  [data-workspace="cyber"] .cgp-breadcrumb::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 10px;
-    pointer-events: none;
-    background: linear-gradient(to bottom, #193f43, transparent);
   }
 }
 
