@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { requireProfile, type UserRole } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
+import styles from "./policies.module.css";
+
+const title = "سياسة الاستخدام المقبول للأصول";
+const word = "/nca/acceptable-use.docx";
+const pdf = "/nca/acceptable-use.pdf";
+const tabs = ["قوالب الهيئة", "المسودات", "الاعتماد", "السياسات المعتمدة"];
+const labels = { draft: "مسودة", review: "قيد المراجعة", approved: "بانتظار النشر", published: "سارية", archived: "إصدار سابق" };
+type Version = {
+  version: number; revision: number; status: keyof typeof labels;
+  filename: string | null; approval_reference: string | null; approved_at: string | null;
+};
+function stage(row: Version) {
+  if (row.status === "draft") return 1;
+  if (row.status === "review" || row.status === "approved") return 2;
+  return 3;
+}
+async function versions() {
+  const result = await supabase.from("cyber_policy_versions")
+    .select("version,revision,status,filename,approval_reference,approved_at").order("version", { ascending: false });
+  if (result.error) throw result.error;
+  return (result.data ?? []) as Version[];
+}
+async function encode(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("file"));
+    reader.readAsDataURL(file);
+  });
+}
+async function download(row: Version) {
+  const { data, error } = await supabase.from("cyber_policy_versions").select("document_data").eq("version", row.version).single();
+  if (error || !data?.document_data?.startsWith("\\x")) throw new Error("download");
+  const hex = data.document_data.slice(2);
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(2*i,2*i+2),16);
+  const url = URL.createObjectURL(new Blob([bytes]));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = row.filename ?? title;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export default function PoliciesPage() {
+  const [role, setRole] = useState<UserRole | null>(null);
+  const [rows, setRows] = useState<Version[]>([]);
+  const [tab, setTab] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [reference, setReference] = useState("");
+  const approver = role === "admin" || role === "cyber_director";
+  const pending = rows.find(row => stage(row) < 3);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const {profile} = await requireProfile(["admin","cyber_director","cybersecurity_team","control_owner"]);
+      const data = await versions();
+      if (live) {
+        setRows(data);
+        setRole(profile.role);
+        setTab(profile.role === "control_owner" ? 3 : 0);
+      }
+    })().catch(() => { if (live) setMessage("تعذر فتح مركز السياسات. تحقق من صلاحية الدخول ثم حدّث الصفحة."); });
+    return () => { live = false; };
+  }, []);
+  async function act(action: string, row?: Version, file?: File) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (file && (!/\.(docx|pdf)$/i.test(file.name) || file.size > 3*1024*1024 || !file.size)) {
+        setMessage("اختر ملف Word أو PDF بحجم أقصاه 3 ميغابايت."); return;
+      }
+      const result = await supabase.rpc("cyber_policy_action", {
+        p_action: action, p_version: row?.version ?? 0, p_revision: row?.revision ?? 0,
+        p_content: file ? await encode(file) : null, p_filename: file?.name ?? null,
+        p_reference: action === "approve" ? reference.trim() : null
+      });
+      if (result.error) throw result.error;
+      const data = await versions();
+      setRows(data);
+      const current = data.find(item => item.version === result.data);
+      if (current) setTab(stage(current));
+      setReference("");
+      setMessage(action === "publish" ? "نُشرت النسخة السارية." : "حُفظت التغييرات.");
+    } catch {
+      setMessage("تعذر إكمال الإجراء. راجع حالة الإصدار والملف ثم أعد المحاولة.");
+      try { setRows(await versions()); } catch { /* Preserve the current view. */ }
+    } finally { setBusy(false); }
+  }
+  return <main className={styles.page} dir="rtl">
+    <h1>مركز السياسات</h1>
+    {message && <p role="status">{message}</p>}
+    {!role && !message && <p>جارٍ تحميل السياسات…</p>}
+    {role && <>
+      <nav className={styles.tabs} aria-label="أقسام السياسات">{tabs.map((label,index) =>
+        (role !== "control_owner" || index === 3) && <button key={label} aria-current={index === tab ? "page" : undefined}
+          onClick={() => {setTab(index); setMessage("");}}>{label}</button>)}</nav>
+      {tab === 0 ? <article className={styles.card}>
+        <small>الهيئة الوطنية للأمن السيبراني</small><h2>{title}</h2>
+        <div className={styles.actions}>
+          <button className={styles.primary} disabled={busy} onClick={() => pending ? setTab(stage(pending)) : void act("create")}>
+            {pending ? "فتح الإصدار قيد العمل" : "إنشاء مسودة من القالب"}</button>
+          <a href={pdf} target="_blank" rel="noreferrer">معاينة PDF</a><a href={word} download>تنزيل قالب Word</a>
+        </div>
+      </article> : <>
+        {!rows.some(row => stage(row) === tab) && <p className={styles.card}>{["","لا توجد مسودات. ابدأ من قوالب الهيئة.","لا توجد سياسات بانتظار المراجعة أو النشر.","تظهر هنا النسخة السارية بعد الاعتماد والنشر."][tab]}</p>}
+        {rows.filter(row => stage(row) === tab).map(row => <article key={row.version} className={styles.card}>
+          <small>{labels[row.status]} · الإصدار {row.version}</small><h2>{title}</h2>
+          {row.approval_reference && <p>مرجع الاعتماد · {row.approval_reference} · {row.approved_at?.slice(0,10)}</p>}
+          {row.filename && <button onClick={() => download(row).catch(() => setMessage("تعذر تنزيل نسخة السياسة."))}>تنزيل {row.filename}</button>}
+          {row.status === "draft" && <>
+            <p>عدّل نسخة Word باسم الجهة، ثم ارفع النسخة المعدّة للمراجعة.</p>
+            <a href={word} download>تنزيل قالب Word</a>
+            <label>ملف السياسة (Word أو PDF)
+              <input type="file" accept=".docx,.pdf" disabled={busy} onChange={event => {
+                const file = event.currentTarget.files?.[0]; event.currentTarget.value="";
+                if (file) void act("upload",row,file);
+              }}/></label>
+            <button className={styles.primary} disabled={busy || !row.filename} onClick={() => act("submit",row)}>إرسال للمراجعة</button>
+          </>}
+          {row.status === "review" && approver && <>
+            <label>مرجع قرار الاعتماد<input value={reference} onChange={e => setReference(e.target.value)} maxLength={200}/></label>
+            <div className={styles.actions}><button disabled={busy || !reference.trim()} className={styles.primary} onClick={() => act("approve",row)}>توثيق الاعتماد</button>
+            <button disabled={busy} onClick={() => act("return",row)}>إعادة للتعديل</button></div>
+          </>}
+          {row.status === "approved" && approver && <div className={styles.actions}><button className={styles.primary} disabled={busy} onClick={() => act("publish",row)}>نشر النسخة المعتمدة</button></div>}
+        </article>)}
+      </>}
+    </>}
+  </main>;
+}

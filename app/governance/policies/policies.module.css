@@ -1,0 +1,16 @@
+.page { max-width: 1080px; margin: auto; padding: clamp(16px,3vw,40px); color:#173f43; }
+.page h1 { font-size:1.65rem; font-weight:750; margin:0 0 20px; }
+.page h2 { font-weight:700; font-size:1.28rem; margin:6px 0 16px; }
+.tabs,.actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.tabs { border-bottom:1px solid #d4e1df; margin-bottom:22px; }
+.page button,.actions a,.card>a { padding:8px 14px; border:1px solid #becfcd; border-radius:8px; background:white; color:#154b47; font:inherit; cursor:pointer; }
+.tabs button { border:0; border-bottom:3px solid transparent; border-radius:0; background:transparent; }
+.tabs button[aria-current] { border-color:#136559; font-weight:bold; }
+.card { background:white; border:1px solid #d4e1df; border-radius:14px; padding:clamp(16px,3vw,30px); margin:12px 0; }
+.card p { margin:14px 0; }
+.card small { color:#506b69; }
+.card>a { display:inline-block; }
+.card label { display:grid; gap:7px; margin:16px 0; max-width:520px; }
+.card input { padding:8px; border:1px solid #becfcd; border-radius:6px; max-width:100%; }
+.page .primary { background:#146558; color:white; border-color:#146558; }
+.page button:disabled { opacity:.5; cursor:default; }

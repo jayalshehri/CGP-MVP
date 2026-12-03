@@ -16,6 +16,7 @@ const navigation = [
   { href: "/cybersecurity", label: "لوحة المتابعة", group: "" },
   { href: "/executive", label: "اللوحة التنفيذية", group: "", team: true },
   { href: "/reports", label: "التقارير", group: "", team: true },
+  { href: "/governance/policies", label: "السياسات", group: "الحوكمة" },
   { href: "/controls", label: "الضوابط", group: "الامتثال", auditor: true },
   { href: "/data-governance/nudee-dashboard", label: "الرئيسية", group: "", data: true },
   { href: "/data-governance/nudee-indicator", label: "مؤشر نُضيء", group: "", data: true },
@@ -45,6 +46,7 @@ function SearchIcon() {
 function NavIcon({ href }: { href: string }) {
   const paths: Record<string, string> = {
     "/": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    "/governance/policies": "M5 3h10l4 4v14H5z M15 3v5h4 M8 12h8 M8 16h6",
     "/controls": "M5 3h14v18H5z M8 7h8 M8 12h8 M8 17h5",
     "/tasks": "M5 4h14v17H5z M9 3h6v3H9z M8 13l3 3 5-6",
     "/roadmap": "M4 18V6 M4 18h16 M8 15v-3 M12 15V8 M16 15v-5 M4 6h16 M17 3l3 3-3 3",
@@ -165,7 +167,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   };
   const links = items.map(linkFor);
   const ungroupedItems = items.filter(item => !item.group);
-  const groupOrder = workspace === "cyber" ? ["الامتثال", "قياس الالتزام", "العمليات", "الإدارة"] : [...new Set(items.map(item=>item.group).filter(Boolean))];
+  const groupOrder = workspace === "cyber" ? ["الحوكمة", "الامتثال", "قياس الالتزام", "العمليات", "الإدارة"] : [...new Set(items.map(item=>item.group).filter(Boolean))];
   const groups = groupOrder.filter(group=>items.some(item=>item.group===group));
   const activeGroup = currentItem?.group ?? "";
   const normalized = searchQuery.trim().toLowerCase();

@@ -41,6 +41,7 @@ export function canOpenPage(role: UserRole, path: string): boolean {
     return !page || officePages.has(page);
   }
   if (!workspaceHome(role, "cyber")) return false;
+  if (path === "/governance/policies") return ["cyber_director", "cybersecurity_team", "control_owner"].includes(role);
   if (path === "/change-password") return true;
   if (section === "evidence" && page === "export") return false;
   if (section === "controls" && (page === "bulk-assign" || action === "assign")) return role === "cybersecurity_team";
