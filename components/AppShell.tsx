@@ -1,5 +1,6 @@
 "use client";
 
+import "./madar-navigation.css";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -148,6 +149,12 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   const controlId = /^\/controls\/(\d+)/.exec(pathname)?.[1];
   const isProjectDetail = /^\/roadmap\/[^/]+$/.test(pathname) && !["/roadmap/analysis", "/roadmap/dashboard", "/roadmap/executive"].includes(pathname);
   const leaf = pathname.endsWith("/assign") ? "تكليف المالك" : pathname.endsWith("/evidence/new") ? "رفع دليل" : controlId ? "تفاصيل الضابط" : current;
+  useEffect(() => {
+    if (workspace !== "cyber") return;
+    const previous = document.title;
+    document.title = `${leaf} | مدار`;
+    return () => { document.title = previous; };
+  }, [leaf, workspace]);
   const linkFor = (item:typeof navigation[number]) => {
     const label = navigationLabel(item);
     return <Link key={item.href} href={item.href} className="cgp-nav-link" aria-label={label} title={navCollapsed ? label : undefined} aria-current={currentItem?.href === item.href ? "page" : undefined}><NavIcon href={item.href}/><span>{label}</span></Link>;
@@ -225,7 +232,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   return <div className={`cgp-workspace ${navCollapsed?"cgp-nav-collapsed":""}`} data-workspace={workspace} dir="rtl">
     <a href="#cgp-content" className="cgp-skip" inert={searchOpen}>انتقل إلى المحتوى</a>
     <header className="cgp-topbar" inert={searchOpen}>
-      <Link href={homeHref} className="cgp-brand" aria-label="CGP — الصفحة الرئيسية"><span className="cgp-brand-mark">CGP</span><span>{workspace === "data" ? "مكتب إدارة البيانات" : "منصة الحوكمة السيبرانية"}<small>{workspace === "data" ? "مؤشر نُضيء" : "منصة موحدة للالتزام والمخاطر"}</small></span></Link>
+      <Link href={homeHref} className="cgp-brand" aria-label={workspace === "cyber" ? "مدار — الصفحة الرئيسية" : "CGP — الصفحة الرئيسية"}><span className="cgp-brand-mark">{workspace === "cyber" ? "مدار" : "CGP"}</span><span>{workspace === "data" ? "مكتب إدارة البيانات" : "منصة الحوكمة السيبرانية"}<small>{workspace === "data" ? "مؤشر نُضيء" : "منصة موحدة للالتزام والمخاطر"}</small></span></Link>
       <div className="cgp-topbar-context" aria-label="موقعك الحالي"><span>{workspaceLabel}</span><i aria-hidden="true">/</i><strong>{leaf}</strong></div>
       <div className="cgp-topbar-tools">
         <button type="button" className="cgp-global-search" aria-label="البحث في مساحة العمل" onClick={openSearch} aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls="cgp-search-dialog"><span aria-hidden="true">⌕</span><span>بحث</span><kbd>⌘ K</kbd></button>
