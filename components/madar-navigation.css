@@ -1,0 +1,14 @@
+/* Cybersecurity workspace navigation */
+.cgp-workspace[data-workspace="cyber"] {
+  & .cgp-topbar { background: #fff; color: #20394c; border-color: #d8e1e7; }
+  & .cgp-brand, & .cgp-topbar-context strong { color: #20394c; font-size: 18px; }
+  & .cgp-brand-mark { background: #edf4f3; color: #22534f; border-color: #bfd2ce; letter-spacing: normal; }
+  & .cgp-topbar-context, & .cgp-account { color: #334e61; font-size: 16px; }
+  & .cgp-account small, & .cgp-brand small { color: #506676; font-size: 13px; }
+  & :is(.cgp-navigation, .cgp-mobile-navigation) { background: #364f61; --nav-line: #657b8b; }
+  & :is(.cgp-navigation, .cgp-mobile-navigation) :is(.cgp-nav-link, .cgp-nav-group > summary) { font-size: 16px; line-height: 1.6; }
+  & .cgp-navigation .cgp-nav-group > summary { background: #405c70; color: #fff; }
+  & .cgp-navigation .cgp-nav-group[open] > summary { background: #31495a; color: #f6e6c8; }
+  & .cgp-breadcrumb { color: #334e61; font-size: 16px; line-height: 1.65; gap: 10px; }
+  & .cgp-breadcrumb [aria-current="page"] { color: #20394c; font-weight: 600; }
+}
