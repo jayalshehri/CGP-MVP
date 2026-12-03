@@ -15,6 +15,7 @@ const tabs = ["قوالب الهيئة", "المسودات", "الاعتماد",
 const labels = { draft: "مسودة", review: "قيد المراجعة", approved: "بانتظار النشر", published: "سارية", archived: "إصدار سابق" };
 type Version = {
   version: number; revision: number; status: keyof typeof labels;
+  assigned_approver_id: string | null; assigned_approver_name: string | null;
   filename: string | null; approval_reference: string | null; approved_at: string | null;
 };
 function editableDraft(row: Version) {
@@ -27,7 +28,7 @@ function stage(row: Version) {
 }
 async function versions() {
   const result = await supabase.from("cyber_policy_versions")
-    .select("version,revision,status,filename,approval_reference,approved_at").order("version", { ascending: false });
+    .select("version,revision,status,filename,approval_reference,approved_at,assigned_approver_id,assigned_approver_name").order("version", { ascending: false });
   if (result.error) throw result.error;
   return (result.data ?? []) as Version[];
 }
@@ -61,6 +62,10 @@ export default function PoliciesPage() {
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [viewerId, setViewerId] = useState("");
+  const [approvers, setApprovers] = useState<{user_id: string; display_name: string; role_code: string}[]>([]);
+  const [directoryError, setDirectoryError] = useState(false);
+  const [recipient, setRecipient] = useState("");
   const [reference, setReference] = useState("");
   const [editor,setEditor] = useState<{row: Version; doc: PolicyDocument} | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -97,9 +102,13 @@ export default function PoliciesPage() {
   useEffect(() => {
     let live = true;
     (async () => {
-      const {profile} = await requireProfile(["admin","cyber_director","cybersecurity_team","control_owner"]);
+      const {user, profile} = await requireProfile(["admin","cyber_director","cybersecurity_team","control_owner"]);
       const data = await versions();
+      const directory = profile.role === "control_owner" ? null : await supabase.rpc("cyber_policy_approvers");
       if (live) {
+        setViewerId(user.id);
+        setApprovers(directory?.data ?? []);
+        setDirectoryError(Boolean(directory?.error));
         setRows(data);
         setRole(profile.role);
         setTab(profile.role === "control_owner" ? 3 : 0);
@@ -118,7 +127,8 @@ export default function PoliciesPage() {
       const result = await supabase.rpc("cyber_policy_action", {
         p_action: action, p_version: row?.version ?? 0, p_revision: row?.revision ?? 0,
         p_content: file ? await encode(file) : null, p_filename: file?.name ?? null,
-        p_reference: action === "approve" ? reference.trim() : null
+        p_reference: action === "approve" ? reference.trim() : null,
+        ...(action === "submit" ? {p_recipient: recipient} : {})
       });
       if (result.error) throw result.error;
       const data = await versions();
@@ -126,7 +136,9 @@ export default function PoliciesPage() {
       const current = data.find(item => item.version === result.data);
       if (current) setTab(stage(current));
       setReference("");
-      setMessage(action === "publish" ? "نُشرت النسخة السارية." : "حُفظت التغييرات.");
+      if (action === "submit") setRecipient("");
+      if (action === "submit" && current) setMessage("أُرسلت المسودة للاعتماد إلى " + current.assigned_approver_name + ".");
+      else setMessage(action === "publish" ? "نُشرت النسخة السارية." : "حُفظت التغييرات.");
       if (action === "create" && current && editableDraft(current)) await openEditor(current);
       return true;
     } catch {
@@ -134,6 +146,23 @@ export default function PoliciesPage() {
       try { if (!editor) setRows(await versions()); } catch { /* Preserve the current view. */ }
       return false;
     } finally { setBusy(false); }
+  }
+  function approvalForm(row: Version) {
+    return <form className={styles.routing} onSubmit={event => {
+      event.preventDefault();
+      if (recipient) void act("submit", row);
+    }}>
+      <label>المُعتمِد
+        <select required value={recipient} disabled={busy || !approvers.length} onChange={event => setRecipient(event.target.value)}>
+          <option value="">اختر صاحب صلاحية الاعتماد</option>
+          {approvers.map(person => <option key={person.user_id} value={person.user_id}>
+            {person.display_name} · {person.role_code === "admin" ? "مدير المنصة" : "مدير الأمن السيبراني"}
+          </option>)}
+        </select>
+      </label>
+      <button className={styles.primary} disabled={busy || !recipient}>إرسال للاعتماد</button>
+      {!approvers.length && <p role="status">{directoryError ? "تعذر تحميل أسماء المعتمدين. حدّث الصفحة للمحاولة مجددًا." : "لا يوجد حاليًا مستخدم نشط بصلاحية الاعتماد."}</p>}
+    </form>;
   }
   return <main className={styles.page} dir="rtl">
     <h1>مركز السياسات</h1>
@@ -144,6 +173,7 @@ export default function PoliciesPage() {
         (role !== "control_owner" || index === 3) && <button key={label} disabled={busy || Boolean(editor)} aria-current={index === tab ? "page" : undefined}
           onClick={() => {setTab(index); setMessage("");}}>{label}</button>)}</nav>
       <section hidden={tab !== 0} aria-label="قوالب الهيئة">
+        {tab === 0 && previewOpen && pending?.status === "draft" && pending.filename && approvalForm(pending)}
         <div className={styles.templateLayout}>
           <div className={styles.templateList}>
             <button type="button" className={styles.templateName} aria-expanded={previewOpen}
@@ -192,9 +222,11 @@ export default function PoliciesPage() {
                 const file = event.currentTarget.files?.[0]; event.currentTarget.value="";
                 if (file) void act("upload",row,file);
               }}/></label>
-            <button className={styles.primary} disabled={busy || Boolean(editor) || !row.filename} onClick={() => act("submit",row)}>إرسال للمراجعة</button>
+            {row.filename && approvalForm(row)}
           </>}
-          {row.status === "review" && approver && <>
+          {row.status === "review" && row.assigned_approver_name && <p>بانتظار اعتماد {row.assigned_approver_name}</p>}
+          {row.status === "review" && (!row.assigned_approver_id || (!directoryError && !approvers.some(person => person.user_id === row.assigned_approver_id))) && approvalForm(row)}
+          {row.status === "review" && approver && row.assigned_approver_id === viewerId && <>
             <label>مرجع قرار الاعتماد<input value={reference} onChange={e => setReference(e.target.value)} maxLength={200}/></label>
             <div className={styles.actions}><button disabled={busy || !reference.trim()} className={styles.primary} onClick={() => act("approve",row)}>توثيق الاعتماد</button>
             <button disabled={busy} onClick={() => act("return",row)}>إعادة للتعديل</button></div>
