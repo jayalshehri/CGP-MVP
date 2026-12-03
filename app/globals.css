@@ -389,3 +389,42 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+
+/* Madar navigation */
+:is(.cgp-navigation, .cgp-mobile-navigation) {
+  --nav-gold: #e1c898;
+  --nav-line: #334958;
+  background: linear-gradient(160deg, #102332, #0a1521 78%);
+  color: #f6f5ee;
+  border-color: var(--nav-line);
+}
+.cgp-navigation .cgp-nav-head { padding-block: 6px 14px; border-bottom: 1px solid var(--nav-line); }
+.cgp-navigation .cgp-nav-caption { color: #bdcbd4; }
+.madar-nav-brand { display: block; font-size: 1.75rem; line-height: 1.45; color: var(--nav-gold); }
+.cgp-navigation .cgp-nav-head button,
+.cgp-navigation .cgp-nav-group-count { background: #243947; color: #d5e0e6; border-color: var(--nav-line); }
+.cgp-navigation .cgp-nav-group { margin-block: 8px; border: 0; }
+.cgp-navigation .cgp-nav-group > summary {
+  min-height: 42px; padding: 8px 12px; gap: 8px; border: 1px solid var(--nav-line);
+  border-radius: 10px; background: #172c3d; color: #e2e9ed;
+}
+.cgp-navigation .cgp-nav-group > summary > span:first-child { flex: 1; }
+.cgp-navigation .cgp-nav-group[open] > summary { background: #213747; color: var(--nav-gold); }
+.cgp-navigation .cgp-nav-group[open] > summary::after,
+.cgp-navigation .cgp-nav-group[open] .cgp-nav-group-count { color: var(--nav-gold); }
+.cgp-navigation .cgp-nav-group[open] .cgp-nav-group-count { background: #324552; }
+.cgp-navigation .cgp-nav-subgroup, .cgp-navigation .cgp-account-link { border-color: var(--nav-line); }
+.cgp-navigation .cgp-nav-subgroup > span, .cgp-navigation .cgp-scope,
+.cgp-mobile-navigation summary > span { color: #b7c6d0; }
+:is(.cgp-navigation, .cgp-mobile-navigation) .cgp-nav-link { color: #dbe5eb; min-height: 42px; }
+:is(.cgp-navigation, .cgp-mobile-navigation) .cgp-nav-link:hover,
+.cgp-navigation .cgp-nav-group > summary:hover { background: #293e4e; color: #fff; }
+:is(.cgp-navigation, .cgp-mobile-navigation) .cgp-nav-link[aria-current="page"] {
+  background: #2a4051; color: #f6e6c8; border-color: #506574;
+}
+:is(.cgp-navigation, .cgp-mobile-navigation) .cgp-nav-link[aria-current="page"]::before {
+  inset-inline-start: 1px; background: var(--nav-gold); border-radius: 4px;
+}
+:is(.cgp-navigation, .cgp-mobile-navigation) :is(summary, a, button):focus-visible {
+  outline: 2px solid var(--nav-gold); outline-offset: 1px;
+}

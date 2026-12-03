@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { requireProfile } from "@/lib/auth";
 import Link from "next/link";
-import { GatewayMark, WorkspaceSeal } from "@/components/GatewayIdentity";
+import { GatewayMark, GatewayOrbits } from "@/components/GatewayIdentity";
 import gateway from "@/app/portal.module.css";
 import styles from "./workspace-login.module.css";
 import { workspaceHome, type WorkspaceName } from "@/lib/workspaces";
@@ -102,15 +102,15 @@ export default function WorkspaceLogin({ workspace }: { workspace: WorkspaceName
 
   return (
     <main className={gateway.portal} dir="rtl">
-      <header className={gateway.mast}>
-        <GatewayMark />
+      <GatewayOrbits />
+      <div className={gateway.mast}>
         <Link className={styles.back} href="/">العودة إلى البوابة <span aria-hidden="true">←</span></Link>
-      </header>
+      </div>
       <section className={styles.panel} aria-labelledby="login-title">
         <header className={styles.heading}>
-          <WorkspaceSeal workspace={workspace} />
-          <h1 id="login-title">{label}</h1>
-          <p>تسجيل الدخول</p>
+          <GatewayMark />
+          <h1 id="login-title">تسجيل الدخول</h1>
+          <p>{label}</p>
         </header>
         {checkingSession ? <p role="status">جاري التحقق من الجلسة…</p> : wrongWorkspace ? (
           <div className={styles.denied} role="status">
