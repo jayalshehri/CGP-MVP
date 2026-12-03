@@ -114,7 +114,7 @@ function Readiness({ records, assignments }: Data) {
   </>;
 }
 
-function IndicatorData({ report = false }: { report?: boolean }) {
+function IndicatorData({ report = false, readOnly = true }: { report?: boolean; readOnly?: boolean }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -135,19 +135,19 @@ function IndicatorData({ report = false }: { report?: boolean }) {
   }, [attempt]);
   if (error) return <div className={shared.alert}><p role="alert">{error}</p>
     <button type="button" className={shared.secondaryButton} onClick={() => { setError(""); setAttempt(n => n + 1); }}>إعادة المحاولة</button></div>;
-  return data ? (report ? <NudeeReport {...data}/> : <Readiness {...data}/>) : <p role="status">جارٍ تحميل مؤشر نُضيء…</p>;
+  return data ? (report ? <NudeeReport {...data} readOnly={readOnly}/> : <Readiness {...data}/>) : <p role="status">جارٍ تحميل مؤشر نُضيء…</p>;
 }
 
-function CycleTab({ reportLink }: { reportLink: boolean }) {
+function CycleTab({ reportLink, readOnly }: { reportLink: boolean; readOnly: boolean }) {
   const [reportOpened, setReportOpened] = useState(reportLink);
   return <>
     <section className={styles.cycleFile} aria-labelledby="cycle-file-title">
       <h2 id="cycle-file-title">ملف التقييم وخطة التحسين</h2>
-      <AssessmentFile/>
+      <AssessmentFile readOnly={readOnly}/>
     </section>
     <details open={reportLink || undefined} className={shared.report} onToggle={e => { if (e.currentTarget.open) setReportOpened(true); }}>
       <summary>تقرير نُضيء التفصيلي</summary>
-      {reportOpened && <div className={shared.reportBody}><p>يعرض التقرير بيانات السجل أو ملف الأصل حسب المصدر المختار. تجد تقارير الدورة المحفوظة ضمن لقطات الدورة المؤرخة.</p><IndicatorData report/></div>}
+      {reportOpened && <div className={shared.reportBody}><p>يعرض التقرير بيانات السجل أو ملف الأصل حسب المصدر المختار. تجد تقارير الدورة المحفوظة ضمن لقطات الدورة المؤرخة.</p><IndicatorData report readOnly={readOnly}/></div>}
     </details>
   </>;
 }
@@ -163,13 +163,14 @@ export default function IndicatorDashboard() {
   const requested = search.get("tab");
   const reportLink = search.get("report") === "1";
   const tab = requested === "evidence" ? "evidence" : requested === "cycles" || reportLink ? "cycles" : "overview";
+  const [readOnly, setReadOnly] = useState(true);
   const [allowed, setAllowed] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    requireProfile(["admin", "data_governance_team"]).then(() => {
-      if (active) setAllowed(true);
+    requireProfile(["admin", "data_governance_team", "data_director"]).then(({profile}) => {
+      if (active) { setAllowed(true); setReadOnly(profile.role !== "admin"); }
     }).catch(cause => {
       if (active) setError(cause instanceof Error ? cause.message : "تعذر التحقق من صلاحية الوصول إلى المؤشر.");
     });
@@ -182,7 +183,7 @@ export default function IndicatorDashboard() {
       {tabs.map(item => <Link key={item.id} href={item.href} scroll={false} aria-current={tab === item.id ? "page" : undefined}>{item.label}</Link>)}
     </nav>
     {tab === "overview" && <IndicatorData/>}
-    {tab === "evidence" && <NudeeRegister embedded renderPreparation={(records, domain) => <EvidencePreparation key={domain} records={records} domain={domain}/>}/>}
-    {tab === "cycles" && <CycleTab key={String(reportLink)} reportLink={reportLink}/>}
+    {tab === "evidence" && <NudeeRegister embedded renderPreparation={(records, domain) => !readOnly && <EvidencePreparation key={domain} records={records} domain={domain}/>}/>}
+    {tab === "cycles" && <CycleTab key={String(reportLink)} reportLink={reportLink} readOnly={readOnly}/>}
   </>;
 }

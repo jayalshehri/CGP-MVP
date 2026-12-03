@@ -513,3 +513,5 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   [data-workspace="cyber"] .cgp-navigation .cgp-nav-link { white-space: normal; }
   [data-workspace="cyber"] .cgp-navigation .cgp-nav-link svg { flex-shrink: 0; }
 }
+
+[data-read-only="true"] form { display: none; }

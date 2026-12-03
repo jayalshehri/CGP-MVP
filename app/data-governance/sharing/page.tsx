@@ -32,6 +32,7 @@ export default function SharingPage() {
   const [notice, setNotice] = useState("");
   const [refreshError, setRefreshError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [canWrite, setCanWrite] = useState(false);
   const [ready, setReady] = useState(false);
   const savingLock = useRef(false);
   const [form, setForm] = useState({
@@ -44,7 +45,8 @@ export default function SharingPage() {
     sharing_method: "",
   });
   const load = useCallback(async () => {
-    await requireProfile(["admin", "data_governance_team"]);
+    const { profile } = await requireProfile(["admin", "data_director"]);
+    setCanWrite(profile.role === "admin");
     const [{ data: a, error: assetError }, { data: s, error }] = await Promise.all([
       supabase.from("data_assets").select("id,name_ar").order("name_ar"),
       supabase
@@ -81,7 +83,7 @@ export default function SharingPage() {
     savingLock.current = true;
     setSaving(true); setError(""); setNotice("");
     try {
-      await requireProfile(["admin", "data_governance_team"]);
+      await requireProfile(["admin"]);
       const { error } = await supabase
         .from("data_sharing_requests")
         .insert({
@@ -124,7 +126,7 @@ export default function SharingPage() {
         </div>
         <button
           className="workflow-button workflow-primary"
-          disabled={!ready || loading || saving || !!refreshError}
+          hidden={!canWrite} disabled={!ready || loading || saving || !!refreshError}
           onClick={() => setOpen((v) => !v)}
         >
           + طلب مشاركة
