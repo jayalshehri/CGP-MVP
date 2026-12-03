@@ -229,10 +229,6 @@ function ControlsContent() {
         <p>استعرض الضوابط حسب الإطار والمجال، وتابع حالة تطبيقها وأدلتها.</p>
       </div>
       <div className="catalog-header-actions">
-        <div className="catalog-views" role="group" aria-label="طريقة العرض">
-          <button type="button" aria-pressed={view === "followup"} onClick={() => updateParams({ view: null })}>المتابعة</button>
-          <button type="button" aria-pressed={view === "structure"} onClick={() => updateParams({ view: "structure" })}>هيكل الضوابط</button>
-        </div>
         {canManage && <details className="catalog-menu">
           <summary>الإجراءات</summary>
           <div className="catalog-menu-panel catalog-actions-panel">
@@ -317,6 +313,11 @@ function ControlsContent() {
             </button>
           </div>
           <div className="catalog-results-options">
+            <label className="catalog-sort"><span>طريقة العرض</span>
+              <select value={view} onChange={e => updateParams({ view: e.target.value === "structure" ? "structure" : null })}>
+                <option value="followup">جدول المتابعة</option><option value="structure">عرض هرمي</option>
+              </select>
+            </label>
             {view === "followup" && <label className="catalog-sort"><span>الترتيب</span>
               <select value={prioritySort ? "priority" : "code"} onChange={e => updateParams({ sort: e.target.value === "priority" ? "priority" : null })}>
                 <option value="code">رقم الضابط</option><option value="priority">الأولوية</option>
