@@ -25,7 +25,7 @@
 .catalog-page .catalog-header p { margin: 2px 0 0; color: var(--catalog-muted); font-size: 14px; }
 .catalog-header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .catalog-menu { position: relative; }
-.catalog-menu > summary {
+.catalog-menu > summary, .catalog-protection-link {
   display: flex;
   cursor: pointer;
   align-items: center;
@@ -41,6 +41,8 @@
   list-style: none;
   white-space: nowrap;
 }
+.catalog-page .catalog-protection-link { color: var(--catalog-accent); text-decoration: none; }
+.catalog-protection-link:hover { background: var(--catalog-accent-soft); border-color: #97c6bf; }
 .catalog-menu > summary::-webkit-details-marker { display: none; }
 .catalog-menu > summary::after {
   content: "";

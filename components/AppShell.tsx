@@ -7,6 +7,7 @@ import { requireProfile, type UserRole } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { projectReturn } from "@/lib/strategy-navigation";
 import { compactAssessmentForPath } from "@/lib/assessment-navigation";
+import { protectionRegisterPath, protectionRegisterTitle } from "@/lib/protection-register";
 import { roleHomePath, workspaceHome } from "@/lib/workspaces";
 
 const navigation = [
@@ -14,7 +15,6 @@ const navigation = [
   { href: "/executive", label: "اللوحة التنفيذية", group: "", team: true },
   { href: "/reports", label: "التقارير", group: "", team: true },
   { href: "/controls", label: "الضوابط", group: "الامتثال", auditor: true },
-  { href: "/applied-controls", label: "الضوابط المطبّقة", group: "الامتثال" },
   { href: "/data-governance/nudee-dashboard", label: "الرئيسية", group: "", data: true },
   { href: "/data-governance/nudee-indicator", label: "مؤشر نُضيء", group: "", data: true },
   { href: "/data-governance/nudee", label: "مركز الأدلة", group: "", data: true },
@@ -129,7 +129,8 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   const items = permittedItems.filter(item => workspace === "shared" ? item.href === "/shared-controls" : workspace === "data" ? Boolean(item.data) && item.href !== "/shared-controls" : !item.data && item.href !== "/shared-controls");
   // Pick the most specific route, so a parent cannot hide the active child.
   const assessmentFramework = compactAssessmentForPath(pathname);
-  const navigationPath = pathname === "/alerts" ? "/tasks" : pathname;
+  const isProtectionRegister = pathname === protectionRegisterPath;
+  const navigationPath = pathname === "/alerts" ? "/tasks" : isProtectionRegister ? "/controls" : pathname;
   const currentItem = navigation
     .filter(item => (assessmentFramework && item.href === "/controls") || navigationPath === item.href || (item.href !== "/" && navigationPath.startsWith(item.href + "/")))
     .sort((a, b) => b.href.length - a.href.length)[0];
@@ -141,6 +142,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
     return item.label;
   }
   const current = assessmentFramework ? `تقييم ${assessmentFramework.title}`
+    : isProtectionRegister ? protectionRegisterTitle
     : pathname === "/roadmap/executive" ? "ملخص محفظة المشاريع السيبرانية"
     : currentItem ? navigationLabel(currentItem) : pathname === passwordHref ? "تغيير كلمة المرور" : "لوحة المتابعة";
   const controlId = /^\/controls\/(\d+)/.exec(pathname)?.[1];
@@ -245,7 +247,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
       <aside className="cgp-navigation"><div className="cgp-nav-head"><p className="cgp-nav-caption">{workspaceLabel}</p><button type="button" onClick={()=>setNavCollapsed(v=>!v)} aria-label={navCollapsed?"توسيع القائمة":"طي القائمة"} aria-expanded={!navCollapsed}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 18l6-6-6-6"/></svg></button></div><nav aria-label="التنقل الرئيسي">{ungroupedItems.map(linkFor)}{groups.map(group=>{const groupItems=items.filter(item=>item.group===group);const standalone=groupItems.filter(item=>!item.subgroup);const subgroups=[...new Set(groupItems.map(item=>item.subgroup).filter(Boolean))];return <details className="cgp-nav-group" key={`${group}-${navCollapsed ? "collapsed" : "expanded"}`} open={navCollapsed || group===activeGroup}><summary><span>{group}</span><span className="cgp-nav-group-count">{standalone.length + subgroups.length}</span></summary>{standalone.map(linkFor)}{subgroups.map(subgroup=><div className="cgp-nav-subgroup" key={subgroup}>{!navCollapsed && <span>{subgroup}</span>}{groupItems.filter(item=>item.subgroup===subgroup).map(linkFor)}</div>)}</details>})}</nav><Link href={passwordHref} className="cgp-nav-link cgp-account-link" aria-label="إعدادات كلمة المرور" title={navCollapsed ? "إعدادات كلمة المرور" : undefined} aria-current={pathname === passwordHref ? "page" : undefined}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-8H4v8a2 2 0 0 0 2 2zm1-10V8a5 5 0 0 1 10 0v3"/></svg><span>إعدادات كلمة المرور</span></Link>{workspace !== "data" && <p className="cgp-scope">{workspace === "shared" ? "مواءمة معتمدة بين الأطر دون خلط مساحات العمل." : account?.role === "control_owner" ? "تعرض المنصة الضوابط المكلف بها فقط." : "متابعة الأمن السيبراني ضمن صلاحيات حسابك."}</p>}</aside>
       <div className="cgp-page-column">
         <details key={pathname} className="cgp-mobile-navigation" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary>القائمة <span>{current}</span></summary><nav aria-label="التنقل على الجوال">{links}<Link className="cgp-nav-link" href={passwordHref}>إعدادات كلمة المرور</Link></nav></details>
-        {workspace !== "data" && (isProjectDetail ? <Suspense fallback={<nav className="cgp-breadcrumb" aria-label="مسار الصفحة"><Link href={homeHref}>الرئيسية</Link><span aria-hidden="true">/</span><span aria-current="page">تفاصيل المشروع</span></nav>}><ProjectBreadcrumb /></Suspense> : <nav className="cgp-breadcrumb" aria-label="مسار الصفحة"><Link href={homeHref}>الرئيسية</Link>{pathname !== "/" && <><span aria-hidden="true">/</span>{controlId ? <><Link href="/controls">الضوابط</Link><span aria-hidden="true">/</span>{leaf !== "تفاصيل الضابط" && <><Link href={`/controls/${controlId}`}>تفاصيل الضابط</Link><span aria-hidden="true">/</span></>}</> : null}<span aria-current="page">{leaf}</span></>}</nav>)}
+        {workspace !== "data" && (isProjectDetail ? <Suspense fallback={<nav className="cgp-breadcrumb" aria-label="مسار الصفحة"><Link href={homeHref}>الرئيسية</Link><span aria-hidden="true">/</span><span aria-current="page">تفاصيل المشروع</span></nav>}><ProjectBreadcrumb /></Suspense> : <nav className="cgp-breadcrumb" aria-label="مسار الصفحة"><Link href={homeHref}>الرئيسية</Link>{pathname !== "/" && <><span aria-hidden="true">/</span>{(controlId || isProtectionRegister) && <><Link href="/controls">الضوابط</Link><span aria-hidden="true">/</span></>}{controlId && leaf !== "تفاصيل الضابط" && <><Link href={`/controls/${controlId}`}>تفاصيل الضابط</Link><span aria-hidden="true">/</span></>}<span aria-current="page">{leaf}</span></>}</nav>)}
         {error && <p role="alert" className="cgp-shell-error">{error}</p>}
         <div id="cgp-content" tabIndex={-1} className="cgp-route" data-cgp-section={activeGroup === "العمليات" ? "operations" : undefined}>{children}</div>
       </div>
