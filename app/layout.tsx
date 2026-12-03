@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Sans_Arabic } from "next/font/google";
+import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
 
@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const arabic = Noto_Sans_Arabic({ variable: "--font-cgp-arabic", subsets: ["arabic", "latin"], display: "swap" });
+const arabic = IBM_Plex_Sans_Arabic({ weight: ["400", "500", "600", "700"], variable: "--font-cgp-arabic", subsets: ["arabic", "latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: "CGP | Cyber Governance Platform",
