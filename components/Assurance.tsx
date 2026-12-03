@@ -8,6 +8,7 @@ import { formatRiyadhDate, formatRiyadhDateTime, riyadhIsoDate } from "@/lib/dat
 import { likelihoodValues, nfcrmLevel } from "@/lib/register-methods";
 import { riskImpactValues } from "@/lib/risk-register";
 import { executionLabels } from "@/lib/project-security";
+import { protectionRegisterRoles, protectionRegisterTitle } from "@/lib/protection-register";
 import s from "./Assurance.module.css";
 
 type Person={user_id:string;display_name:string|null};
@@ -57,7 +58,7 @@ type Auth={id:string;team:boolean};
 function usePanel<T>(load:(a:Auth)=>Promise<T>){
  const [value,setValue]=useState<T|null>(null),[auth,setAuth]=useState<Auth|null>(null),[fail,setFail]=useState(false),[loading,setLoading]=useState(true);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const refresh=useCallback(async()=>{try{const {user,profile}=await requireProfile(["admin","cybersecurity_team","control_owner"]);
+ const refresh=useCallback(async()=>{try{const {user,profile}=await requireProfile(protectionRegisterRoles);
   const next={id:user.id,team:teamRoles.includes(profile.role)};const data=await load(next);setAuth(next);setValue(data);setFail(false);
  }catch{setFail(true);}finally{setLoading(false);}},[load]);
  useEffect(()=>{const timeout=setTimeout(()=>void refresh(),0);return ()=>clearTimeout(timeout);},[refresh]);
@@ -133,11 +134,11 @@ export function AppliedRegister(){
   &&(!due||x.review_due<today)).sort((a,b)=>a.review_due.localeCompare(b.review_due));
  const item=state.value?.rows.find(x=>x.id===selected);
  return <main dir="rtl" className={s.panel} style={{padding:"16px"}}>
-  <div className={s.head}><div><h1 className={s.title}>الضوابط المطبّقة</h1><p className={s.note}>الإجراءات الفعلية ونطاقها والتحقق منها. منفصلة عن نص الضابط التنظيمي.</p></div>
-   {state.auth?.team&&<button type="button" className="cgp-primary-button" onClick={()=>setOpen(v=>!v)}>{open?"إلغاء الإضافة":"تسجيل ضابط مطبّق"}</button>}</div>
+  <div className={s.head}><div><h1 className={s.title}>{protectionRegisterTitle}</h1><p className={s.note}>وثّق إجراءات الحماية الفعلية، مثل تشفير الأجهزة، وتابع نطاقها وحالة التحقق منها.</p></div>
+   {state.auth?.team&&<button type="button" className="cgp-primary-button" onClick={()=>setOpen(v=>!v)}>{open?"إلغاء الإضافة":"تسجيل إجراء حماية"}</button>}</div>
   <PanelBody state={state}>
    {open&&state.auth?.team&&<NewControl people={state.value?.people??[]} busy={state.busy} create={async d=>{if(await state.command("create_control",d))setOpen(false);}}/>}
-   <div className={s.grid}><F label="بحث في الضوابط المطبّقة"><input value={search} onChange={e=>filters(e.target.value,due)}/></F>
+   <div className={s.grid}><F label="بحث في إجراءات الحماية"><input value={search} onChange={e=>filters(e.target.value,due)}/></F>
      <label className={s.meta}><input type="checkbox" checked={due} onChange={e=>filters(search,e.target.checked)}/>المراجعات المتأخرة فقط</label></div>
    {!rows.length?<p className={s.note}>لا توجد إجراءات مطابقة. سجّل فعلًا قائمًا أو مخططًا لتوثيق نطاقه.</p>:
     <table className={s.table}><thead><tr>{["الإجراء","الحالة","المسؤول","المراجعة","التفاصيل"].map(x=><th key={x}>{x}</th>)}</tr></thead>

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
 import { ResultSummary } from "@/components/WorkflowUI";
-import { requireProfile } from "@/lib/auth";
+import { hasRole, requireProfile } from "@/lib/auth";
 import { catalogDetailHref, readCatalogPosition, rememberCatalogPosition } from "@/lib/control-catalog-return";
 import { controlAssignmentRoles, type AppliedControlOwner } from "@/lib/control-owner-assignment";
 import { getEccCatalogLabel } from "@/lib/ecc-catalog-labels";
@@ -16,6 +16,7 @@ import FrameworkAssessmentEntry from "@/components/FrameworkAssessmentEntry";
 import ControlStateStrip from "@/components/ControlStateStrip";
 import { controlHeading, controlFrameworkLabel, controlFollowUp, followUpText } from "@/lib/control-presentation";
 import { compactAssessmentFramework } from "@/lib/assessment-navigation";
+import { protectionRegisterPath, protectionRegisterRoles, protectionRegisterTitle } from "@/lib/protection-register";
 import "./catalog.css";
 
 type Control = {
@@ -109,6 +110,7 @@ function ControlsContent() {
   const [controls, setControls] = useState<Control[]>([]);
   const [frameworks, setFrameworks] = useState<Framework[]>([]);
   const [canManage, setCanManage] = useState(false);
+  const [canOpenProtectionRegister, setCanOpenProtectionRegister] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedControlId, setSelectedControlId] = useState<number | null>(null);
@@ -128,6 +130,7 @@ function ControlsContent() {
           setReturnScroll(previous.scroll);
         }
         setCanManage(controlAssignmentRoles.some(role => role === profile.role));
+        setCanOpenProtectionRegister(hasRole(profile.role, protectionRegisterRoles));
         let query = supabase.from("controls").select("id,framework_id,control_code,title_ar,description_ar,official_text_ar,hierarchy_level,parent_control_id,applicability,domain_ar,implementation_status,evidence_status,verification_status,due_date,control_owner,control_owner_id").order("id");
         if (profile.role === "control_owner") query = query.eq("control_owner_id", user.id);
         const [{ data, error }, { data: frameworkData, error: frameworkError }] = await Promise.all([
@@ -229,6 +232,7 @@ function ControlsContent() {
         <p>استعرض الضوابط حسب الإطار والمجال، وتابع حالة تطبيقها وأدلتها.</p>
       </div>
       <div className="catalog-header-actions">
+        {canOpenProtectionRegister && <Link className="catalog-protection-link" href={protectionRegisterPath} onClick={captureReturn}>{protectionRegisterTitle}</Link>}
         {canManage && <details className="catalog-menu">
           <summary>الإجراءات</summary>
           <div className="catalog-menu-panel catalog-actions-panel">
