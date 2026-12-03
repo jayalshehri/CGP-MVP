@@ -445,3 +445,47 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
     min-height: calc(100dvh - 80px);
   }
 }
+
+@media screen {
+  [data-workspace="cyber"] {
+    --shell-petrol: #194953;
+    --shell-ivory: #faf8f2;
+    --shell-ink: #173b42;
+    --shell-muted: #50656a;
+  }
+
+  [data-workspace="cyber"] .cgp-topbar {
+    background: var(--shell-ivory);
+    color: var(--shell-ink);
+    border-color: #d5ded9;
+  }
+
+  [data-workspace="cyber"] :is(.cgp-brand, .cgp-topbar-context strong) { color: var(--shell-ink); }
+  [data-workspace="cyber"] :is(.cgp-brand small, .cgp-account small, .cgp-topbar-context, .cgp-topbar-context i) { color: var(--shell-muted); }
+  [data-workspace="cyber"] .cgp-brand-mark { color: #fff; background: var(--shell-petrol); border-color: var(--shell-petrol); }
+  [data-workspace="cyber"] .cgp-global-search { background: #fff; border-color: #a8b9b6; color: var(--shell-ink); }
+  [data-workspace="cyber"] .cgp-global-search:hover,
+  [data-workspace="cyber"] .cgp-account-avatar { background: #dfede8; border-color: #a5c4ba; color: var(--shell-ink); }
+  [data-workspace="cyber"] .cgp-global-search kbd { color: var(--shell-muted); border-color: #bdccc7; }
+
+  [data-workspace="cyber"] :is(.cgp-navigation, .cgp-mobile-navigation) {
+    --nav-gold: #f1d598;
+    --nav-line: #52787d;
+    background: var(--shell-petrol);
+  }
+  [data-workspace="cyber"] .cgp-navigation .cgp-nav-group > summary { background: #204f59; }
+  [data-workspace="cyber"] .cgp-navigation .cgp-nav-group[open] > summary,
+  [data-workspace="cyber"] .cgp-navigation .cgp-nav-group > summary:hover,
+  [data-workspace="cyber"] :is(.cgp-navigation, .cgp-mobile-navigation) .cgp-nav-link:hover { background: #285d66; }
+  [data-workspace="cyber"] :is(.cgp-navigation, .cgp-mobile-navigation) .cgp-nav-link[aria-current="page"] {
+    background: #dceee7;
+    color: var(--shell-ink);
+    border-color: #bed8cc;
+  }
+  [data-workspace="cyber"] :is(.cgp-navigation, .cgp-mobile-navigation) .cgp-nav-link[aria-current="page"]::before { background: #297267; }
+}
+
+@media screen and (min-width: 761px) {
+  [data-workspace="cyber"] :is(.cgp-brand small, .cgp-account small) { font-size: 12px; }
+  [data-workspace="cyber"] :is(.cgp-account, .cgp-topbar-context, .cgp-global-search, .cgp-navigation .cgp-nav-link) { font-size: 14px; }
+}
