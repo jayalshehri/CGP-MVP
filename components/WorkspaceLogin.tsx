@@ -36,9 +36,10 @@ export default function WorkspaceLogin({ workspace }: { workspace: WorkspaceName
         return;
       }
       setCheckingSession(false);
-    }).catch(() => {
+    }).catch((cause) => {
       if (mounted) {
-        setError("تعذر التحقق من صلاحيات الحساب. أعد تسجيل الدخول أو تواصل مع مدير النظام.");
+        if (cause instanceof Error && cause.message.includes("غير مخوّل")) setWrongWorkspace(true);
+        else setError("تعذر التحقق من صلاحيات الحساب. أعد تسجيل الدخول أو تواصل مع مدير النظام.");
         setCheckingSession(false);
       }
     });
@@ -61,8 +62,9 @@ export default function WorkspaceLogin({ workspace }: { workspace: WorkspaceName
       if (!home) { setWrongWorkspace(true); return; }
       router.replace(home);
       router.refresh();
-    } catch {
-      setError("تعذر التحقق من صلاحيات الحساب. أعد المحاولة أو تواصل مع مدير النظام.");
+    } catch (cause) {
+      if (cause instanceof Error && cause.message.includes("غير مخوّل")) setWrongWorkspace(true);
+      else setError("تعذر التحقق من صلاحيات الحساب. أعد المحاولة أو تواصل مع مدير النظام.");
     } finally {
       setLoading(false);
     }

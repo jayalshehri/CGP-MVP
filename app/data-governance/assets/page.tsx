@@ -12,6 +12,7 @@ export default function DataAssets() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
+  const [canWrite, setCanWrite] = useState(false);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -20,7 +21,8 @@ export default function DataAssets() {
   const savingLock = useRef(false);
 
   const load = useCallback(async () => {
-    await requireProfile(["admin", "data_governance_team"]);
+    const { profile } = await requireProfile(["admin", "data_director"]);
+    setCanWrite(profile.role === "admin");
     const { data, error: loadError } = await supabase.from("data_assets").select("*").order("name_ar");
     if (loadError) throw loadError;
     setRows((data ?? []) as Asset[]);
@@ -50,7 +52,7 @@ export default function DataAssets() {
     savingLock.current = true;
     setSaving(true); setError(""); setNotice("");
     try {
-      await requireProfile(["admin", "data_governance_team"]);
+      await requireProfile(["admin"]);
       const { error: insertError } = await supabase.from("data_assets").insert(form);
       if (insertError) {
         setError(insertError.code === "23505"
@@ -73,7 +75,7 @@ export default function DataAssets() {
   }
 
   return <main className="dg-page" dir="rtl">
-    <div className="workflow-heading"><div><span>سجل البيانات</span><h1>أصول البيانات</h1><p>سجل موحد لملكية البيانات وتصنيفها وجودتها ومشاركتها.</p></div><button className="workflow-button workflow-primary" disabled={!ready || loading || saving || !!refreshError} onClick={() => setOpen(!open)}>+ إضافة أصل بيانات</button></div>
+    <div className="workflow-heading"><div><span>سجل البيانات</span><h1>أصول البيانات</h1><p>سجل موحد لملكية البيانات وتصنيفها وجودتها ومشاركتها.</p></div><button className="workflow-button workflow-primary" hidden={!canWrite} disabled={!ready || loading || saving || !!refreshError} onClick={() => setOpen(!open)}>+ إضافة أصل بيانات</button></div>
     {error && <p className="workflow-error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {refreshError && <p role="status">{refreshError}</p>}

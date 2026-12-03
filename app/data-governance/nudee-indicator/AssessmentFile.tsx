@@ -25,7 +25,7 @@ function download(data:unknown,name:string){
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
  const link=document.createElement("a");link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-export default function AssessmentFile(){
+export default function AssessmentFile({readOnly = false}:{readOnly?:boolean} = {}){
  const [authority,setAuthority]=useState("office"),[rule,setRule]=useState<Rule|null>(null);
  const [delegates,setDelegates]=useState<Officer[]>([]),[signoffs,setSignoffs]=useState<Signoff[]>([]),[viewer,setViewer]=useState("");
  const [cycles,setCycles]=useState<Cycle[]>([]),[cycle,setCycle]=useState(0);
@@ -44,7 +44,7 @@ export default function AssessmentFile(){
     readStrategyRows<Cycle>((a,b)=>supabase.from("nudee_cycles").select("id,title,methodology",{count:"exact"}).order("id",{ascending:false}).range(a,b),r=>r.id),
     readStrategyRows<Specification>((a,b)=>supabase.from("nudee_specifications").select("code,page",{count:"exact"}).order("code").range(a,b),r=>r.code),
     readStrategyRows<Mapping>((a,b)=>supabase.from("nudee_evidence_mapping").select("*",{count:"exact"}).order("requirement_id").range(a,b),r=>r.requirement_id),
-    supabase.rpc("nudee_assignees"),supabase.rpc("nudee_approval_officers"),supabase.auth.getUser()
+    supabase.rpc("nudee_assignees"),readOnly?Promise.resolve({data:[],error:null}):supabase.rpc("nudee_approval_officers"),supabase.auth.getUser()
    ]);
    if(allCycles.error||allSpecs.error||mapping.error||people.error||officers.error||session.error)throw Error();
    const id=cycle||allCycles.data[0]?.id||0;
@@ -58,9 +58,9 @@ export default function AssessmentFile(){
   }
   load().catch(()=>{if(active){setUnavailable(true);setError("تعذر تحميل ملف التقييم كاملًا.");setLoading(false);}});
   return ()=>{active=false;};
- },[cycle,revision]);
+ },[cycle,revision,readOnly]);
  async function record(e:FormEvent<HTMLFormElement>,action:string,values:(f:HTMLFormElement)=>Record<string,unknown>){
-  e.preventDefault();if(busy||loading)return;
+  e.preventDefault();if(readOnly||busy||loading)return;
   const f=e.currentTarget, data={cycle,reference:input(f,"reference"),...values(f)};
   setBusy(true);setError("");setNotice("");
   try{
@@ -83,7 +83,7 @@ export default function AssessmentFile(){
  const signoff=(a:Improvement)=>signoffs.find(s=>s.action_id===a.id&&s.submission_id===(a.closure_ref??approvedVersion(a)));
  const authorityName=(a:string)=>a==="committee"?"لجنة الحوكمة":"المدير التنفيذي";
  const actionName=(r:number)=>maps.find(m=>m.requirement_id===r)?.evidence_name??String(r);
- return <div className={styles.assessment}>
+ return <div className={styles.assessment} data-read-only={readOnly || undefined}>
  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error} <button onClick={()=>{setError("");setLoading(true);setRevision(r=>r+1);}}>إعادة التحميل</button></p>}
  {loading?<p role="status">جارٍ تحميل ملف التقييم…</p>:unavailable?null:<fieldset disabled={busy}>
  <label>دورة التقييم<select aria-label="دورة التقييم" value={cycle} onChange={e=>{setCycle(Number(e.target.value));setSnapshot(null);setLoading(true);setError("");}}>{!cycles.length&&<option value={0}>لا توجد دورة مسجلة</option>}{cycles.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></label>

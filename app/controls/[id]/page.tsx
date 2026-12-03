@@ -123,7 +123,7 @@ function ControlDetailsContent() {
  finally{if(active)setLoading(false);}})();return()=>{active=false;};},[id,router]);
  const archived=control?.frameworks?.is_active===false;
  const canReview=!archived&&(role==='admin'||role==='cybersecurity_team');
- const canUpload=!archived&&(canReview||role==='control_owner');
+ const canUpload=!archived&&(role==='admin'||role==='control_owner');
  useEffect(()=>{
   let active=true;
   if(!control||!canReview)return;

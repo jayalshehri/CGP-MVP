@@ -32,7 +32,7 @@ export function EvidencePanel({a,party,items,actor,change}:{a:Cycle;party:Contra
   const current=items.filter(e=>evidenceMatches(e,a,party));
   const accepted=required.filter(c=>current.some(e=>e.check_key===c.key&&e.state==="accepted")).length;
   const table="third_party_assessment_evidence";
-  return <Group label={`الأدلة والتحقق · ${accepted} من ${required.length} موثّقة`} open>
+  return <div data-read-only={actor.role==="cyber_director"||undefined}><Group label={`الأدلة والتحقق · ${accepted} من ${required.length} موثّقة`} open>
     <div className={s.checks}>
       {a.state==="draft"&&<p className={ui.note}>اربط رقم الوثيقة أو مرجعها في مستودع الجهة. يراجع الدليل عضو آخر قبل توثيق الاعتماد.</p>}
       {required.map(c=>{
@@ -77,14 +77,14 @@ export function EvidencePanel({a,party,items,actor,change}:{a:Cycle;party:Contra
         </li>)}</ul>
       </details>}
     </div>
-  </Group>;
+  </Group></div>;
 }
 
 export function ActionsPanel({a,items,actor,change,prior=false}:{a:Cycle;items:Action[];actor:Actor;change:Change;prior?:boolean}){
   const table="third_party_assessment_actions";
   const openCount=items.filter(t=>t.state!=="closed").length;
   const sorted=[...items].sort((a,b)=>Number(a.state==="closed")-Number(b.state==="closed")||a.due_on.localeCompare(b.due_on));
-  return <Group label={prior?`متابعة دورة سابقة #${a.id} · ${openCount} مفتوحة`:`إجراءات المعالجة · ${openCount} مفتوحة`} open={prior?undefined:true}>
+  return <div data-read-only={actor.role==="cyber_director"||undefined}><Group label={prior?`متابعة دورة سابقة #${a.id} · ${openCount} مفتوحة`:`إجراءات المعالجة · ${openCount} مفتوحة`} open={prior?undefined:true}>
     <div className={s.checks}>
       {!items.length&&<p className={ui.note}>لا توجد إجراءات مسجّلة لهذه الدورة.</p>}
       {sorted.map(t=><details className={s.check} key={t.id}>
@@ -119,5 +119,5 @@ export function ActionsPanel({a,items,actor,change,prior=false}:{a:Cycle;items:A
         </QuickForm>
       </details>}
     </div>
-  </Group>;
+  </Group></div>;
 }

@@ -36,8 +36,8 @@ Deno.serve(async (req: Request) => {
     });
     const { data: userData, error: userError } = await caller.auth.getUser();
     if (userError || !userData.user) return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
-    const { data: profile } = await caller.from("profiles").select("role,is_active").eq("user_id", userData.user.id).maybeSingle();
-    if (!profile || profile.role !== "admin" || profile.is_active === false) {
+    const { data: authorized } = await caller.rpc("can_administer_workspace_users");
+    if (authorized !== true) {
       return Response.json({ error: "Forbidden" }, { status: 403, headers: corsHeaders });
     }
     const body = await req.json();
@@ -45,18 +45,26 @@ Deno.serve(async (req: Request) => {
     const fullName = String(body.full_name ?? "").trim();
     const role = String(body.role ?? "control_owner");
     if (!email || !email.includes("@")) return Response.json({ error: "Invalid email" }, { status: 400, headers: corsHeaders });
-    if (!["admin", "cybersecurity_team", "data_governance_team", "control_owner", "nca_external_auditor", "nudee_owner"].includes(role)) {
-      return Response.json({ error: "Invalid role" }, { status: 400, headers: corsHeaders });
-    }
     const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const redirectTo = `${allowedOrigin}/activate`;
-    const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name: fullName }, redirectTo });
-    if (inviteError || !invited.user) return Response.json({ error: inviteError?.message ?? "Invite failed" }, { status: 400, headers: corsHeaders });
-    const { error: upsertError } = await admin.from("profiles").upsert({
-      user_id: invited.user.id, display_name: fullName || email, role, is_active: true, updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id" });
-    if (upsertError) return Response.json({ error: upsertError.message }, { status: 500, headers: corsHeaders });
-    return Response.json({ ok: true, user_id: invited.user.id }, { headers: corsHeaders });
+    if (body.action === "delete_account") {
+      const {data: id, error} = await caller.rpc("workspace_account_target", {email_address:email});
+      if (error || !id || id === userData.user.id) return Response.json({error:"Invalid account"}, {status:400, headers:corsHeaders});
+      const deleted = await admin.auth.admin.deleteUser(id, true);
+      return Response.json({ok: !deleted.error}, {status: deleted.error ? 409 : 200, headers:corsHeaders});
+    }
+    // Accept earlier clients during rollout while the RPC enforces the allowed role list.
+    const workspace = body.workspace ?? (["data_director","data_governance_team","nudee_owner"].includes(role) ? "data" : "cyber");
+    const grant = () => caller.rpc("manage_workspace_member", {workspace, action:"add", email_address:email, member_role:role, member_name:fullName});
+    let result = await grant();
+    if (result.error) return Response.json({error:"Invalid membership"}, {status:400, headers:corsHeaders});
+    let status = result.data;
+    if (status === "invite_required") {
+      const invite = await admin.auth.admin.inviteUserByEmail(email, {data:{full_name:fullName}, redirectTo:`${allowedOrigin}/activate`});
+      result = await grant();
+      if (result.error || result.data === "invite_required") return Response.json({error:"Invitation incomplete"}, {status:409,headers:corsHeaders});
+      status = invite.error ? result.data : "invited";
+    }
+    return Response.json({ok:true,status}, {headers:corsHeaders});
   } catch {
     return Response.json({ error: "Unexpected error" }, { status: 500, headers: corsHeaders });
   }

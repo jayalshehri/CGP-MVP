@@ -28,7 +28,7 @@ export default function AssessmentWorkspace({frameworkCode,requestedCycle}:{fram
  const [decisionReason,setDecisionReason]=useState(''),[nextDate,setNextDate]=useState('');
  const epoch=useRef(0); const cycle=cycles.find(c=>c.id===selected); const team=['admin','cybersecurity_team'].includes(role);
  useEffect(()=>{let active=true;void(async()=>{try{
-  const {user,profile}=await requireProfile(['admin','cybersecurity_team','control_owner','nca_external_auditor']);
+  const {user,profile}=await requireProfile(['admin','cybersecurity_team', "cyber_director",'control_owner','nca_external_auditor']);
   const f=await supabase.from('frameworks').select('id,code,version').eq('code',frameworkCode).single();if(f.error)throw f.error;
   const c=await supabase.from('assessment_cycles').select(cycleColumns).eq('framework_id',f.data.id).order('id',{ascending:false});if(c.error)throw c.error;
   const isTeam=['admin','cybersecurity_team'].includes(profile.role);

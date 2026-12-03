@@ -42,6 +42,7 @@ const errorMessage = (error: unknown, fallback: string) =>
   error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : fallback;
 
 export default function ReviewPage() {
+  const [readOnly, setReadOnly] = useState(true);
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [user, setUser] = useState("");
   const [myName, setMyName] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export default function ReviewPage() {
 
   const load = useCallback(async () => {
     try {
-      const auth = await requireProfile(["admin", "cybersecurity_team"]).catch(cause => {
+      const auth = await requireProfile(["admin", "cybersecurity_team", "cyber_director"]).catch(cause => {
         setUser(""); setMyName(null); setRows([]); setNames({}); setNotes({});
         throw cause;
       });
@@ -80,7 +81,7 @@ export default function ReviewPage() {
         const searchText = normalize(`${titleOf(row)} ${row.file_name ?? ""} ${control.control_code} ${label} ${control.title_ar} ${framework}`);
         return [{ ...row, control, framework, label, searchText }];
       });
-      setUser(auth.user.id); setMyName(auth.profile.display_name);
+      setReadOnly(auth.profile.role === "cyber_director"); setUser(auth.user.id); setMyName(auth.profile.display_name);
       setRows(next);
       setError("");
 
@@ -135,7 +136,7 @@ export default function ReviewPage() {
     setScope(next); setSelectedKey(null); setActionError(""); clearTarget();
   }
   async function start(row: ReviewRow) {
-    if (lock.current || reviewRestriction(row, user) || row.status !== "pending_review" || row.link_id !== null) return;
+    if (readOnly || lock.current || reviewRestriction(row, user) || row.status !== "pending_review" || row.link_id !== null) return;
     lock.current = true; setBusy(true); setActionError("");
     try {
       const result = await supabase.rpc("cgp_grc_command", {
@@ -148,7 +149,7 @@ export default function ReviewPage() {
     finally { lock.current = false; setBusy(false); }
   }
   async function decide(row: ReviewRow, decision: ReviewDecision) {
-    if (lock.current || reviewRestriction(row, user) || (decision === "accepted" && isExpired(row.valid_until))) return;
+    if (readOnly || lock.current || reviewRestriction(row, user) || (decision === "accepted" && isExpired(row.valid_until))) return;
     const key = evidenceReviewKey(row);
     const reason = notes[key]?.trim();
     if (!reason) { setActionError("اكتب مبرر القرار قبل الحفظ، بما في ذلك عند قبول الدليل."); return; }
@@ -214,7 +215,7 @@ export default function ReviewPage() {
     </>}
 
     {selected && <ReviewDrawer row={selected} versions={selectedVersions} reviewer={reviewerName(selected, user, names, false)}
-      restriction={reviewRestriction(selected, user)} busy={busy} error={actionError} reason={notes[evidenceReviewKey(selected)] ?? ""}
+      restriction={readOnly ? "صلاحية الاطلاع على نتيجة المراجعة" : reviewRestriction(selected, user)} busy={busy} error={actionError} reason={notes[evidenceReviewKey(selected)] ?? ""}
       onReason={value => setNotes(previous => ({ ...previous, [evidenceReviewKey(selected)]: value }))}
       onDecision={decision => void decide(selected, decision)} onStart={() => void start(selected)} onVersion={select} onClose={closeDrawer}/>}
   </main>;
