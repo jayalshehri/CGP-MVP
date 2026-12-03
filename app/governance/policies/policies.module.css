@@ -14,3 +14,7 @@
 .card input { padding:8px; border:1px solid #becfcd; border-radius:6px; max-width:100%; }
 .page .primary { background:#146558; color:white; border-color:#146558; }
 .page button:disabled { opacity:.5; cursor:default; }
+.editor { margin:16px 0; padding:16px; background:#f4f8f7; border:1px solid #d4e1df; border-radius:10px; }
+.editor label { max-width:100%; }
+.editor select,.editor textarea { font:inherit; padding:10px; border:1px solid #abc3be; border-radius:7px; background:white; width:100%; min-width:0; }
+.editor textarea { line-height:1.8; resize:vertical; }
