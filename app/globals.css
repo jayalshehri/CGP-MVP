@@ -428,3 +428,20 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
 :is(.cgp-navigation, .cgp-mobile-navigation) :is(summary, a, button):focus-visible {
   outline: 2px solid var(--nav-gold); outline-offset: 1px;
 }
+
+@media screen and (min-width: 761px) {
+  [data-workspace="cyber"] .cgp-topbar {
+    min-height: 80px;
+    padding-block: 14px;
+  }
+
+  [data-workspace="cyber"] .cgp-topbar-context strong {
+    font-family: var(--font-cgp-arabic), sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  [data-workspace="cyber"] .cgp-workspace-grid {
+    min-height: calc(100dvh - 80px);
+  }
+}
