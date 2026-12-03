@@ -547,5 +547,13 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   [data-workspace="cyber"] :is(.cgp-brand small, .cgp-account small) { font-size: 13px; }
   [data-workspace="cyber"] :is(.cgp-account, .cgp-topbar-context, .cgp-global-search) { font-size: 15px; }
   [data-workspace="cyber"] .cgp-brand { font-size: 16px; }
-  [data-workspace="cyber"] .cgp-navigation .cgp-nav-link { font-size: 14px; }
+  [data-workspace="cyber"] .cgp-navigation :is(.cgp-nav-link, .cgp-nav-group > summary) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  [data-workspace="cyber"] .cgp-navigation .cgp-nav-group .cgp-nav-link { font-size: 15px; }
+  [data-workspace="cyber"]:not(.cgp-nav-collapsed) .cgp-nav-group > .cgp-nav-link,
+  [data-workspace="cyber"]:not(.cgp-nav-collapsed) .cgp-nav-subgroup { margin-inline-start: 12px; }
+  [data-workspace="cyber"] .cgp-navigation .cgp-nav-link { white-space: normal; }
+  [data-workspace="cyber"] .cgp-navigation .cgp-nav-link svg { flex-shrink: 0; }
 }
