@@ -19,7 +19,7 @@ export default function DataGovernanceReports() {
   useEffect(() => {
     (async () => {
       try {
-        await requireProfile(["admin", "data_governance_team"]);
+        await requireProfile(["admin", "data_director"]);
         const results = await Promise.all(
           [
             "data_assets",

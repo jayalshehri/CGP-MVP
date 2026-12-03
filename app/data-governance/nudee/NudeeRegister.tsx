@@ -32,6 +32,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
  renderPreparation?: (records: Requirement[], domain: string) => ReactNode;
 } = {}){
  const query=useSearchParams();
+ const [readOnly,setReadOnly]=useState(false);
  const [role,setRole]=useState<"office"|"assignee"|null>(null);
  const [currentUserId,setCurrentUserId]=useState<string|null>(null);
  const [requirements,setRequirements]=useState<Requirement[]>([]);
@@ -72,9 +73,10 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
  const [versionId,setVersionId]=useState<number|null>(null);
  const [completedReview,setCompletedReview]=useState<number|null>(null);
  const load=useCallback(async()=>{
-  const {user,profile}=await requireProfile(["admin","data_governance_team","nudee_owner"]);
+  const {user,profile}=await requireProfile(["admin","data_governance_team","nudee_owner","data_director"]);
   setCurrentUserId(user.id);
-  const office=profile.role==="admin"||profile.role==="data_governance_team";
+  const office=profile.role!=="nudee_owner";
+  setReadOnly(profile.role==="data_director");
   const [tasks,files,requirements,directory]=await Promise.all([
    readStrategyRows<Assignment>((from,to)=>supabase.from("nudee_assignments")
     .select("id,requirement_id,assignee_id,status,updated_at,due_date,review_notes",{count:"exact"}).order("id").range(from,to),row=>row.id),
@@ -143,7 +145,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
  const assignment=current?byRequirement.get(current.id):undefined;
  const assignee=draftAssignee ?? assignment?.assignee_id ?? "";
  const due=draftDue ?? assignment?.due_date ?? "";
- function canAssign(a:Assignment|undefined){return !a||(a.status==="assigned"&&!submittedIds.has(a.id));}
+ function canAssign(a:Assignment|undefined){return !readOnly&&(!a||(a.status==="assigned"&&!submittedIds.has(a.id)));}
  function changeScope(viewValue:string,domainValue:string,layout=domainValue?"group":"list",keepDates=false){
   const url=new URL(window.location.href);
   url.searchParams.delete("evidence");url.searchParams.delete("open");
@@ -178,7 +180,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
   return r.id!==activeId && canReview(other,currentUserId);
  });
  async function assign(){
-  if(role!=="office"||!current||!canAssign(assignment)||!assignee||pending.current||needsRefresh)return;pending.current=true;setBusy(true);setError("");setNotice("");
+  if(readOnly||role!=="office"||!current||!canAssign(assignment)||!assignee||pending.current||needsRefresh)return;pending.current=true;setBusy(true);setError("");setNotice("");
   try{
    await requireProfile(["admin","data_governance_team"]);
    const {error:e}=await supabase.rpc("nudee_assign",{p_requirement_id:current.id,p_assignee_id:assignee,p_due_date:due||null});
@@ -186,7 +188,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
   }catch(e){setError(e instanceof Error?e.message:"فشل التكليف");}finally{pending.current=false;setBusy(false)}
  }
  async function bulkAssign(){
-  if(role!=="office"||!bulkAssignee||!bulkIds.length||pending.current||needsRefresh)return;
+  if(readOnly||role!=="office"||!bulkAssignee||!bulkIds.length||pending.current||needsRefresh)return;
   pending.current=true;setBusy(true);setError("");setNotice("");
   try{
    await requireProfile(["admin","data_governance_team"]);
@@ -196,7 +198,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
   }catch(e){setError(e instanceof Error?e.message:"فشل الإسناد الجماعي");}finally{pending.current=false;setBusy(false)}
  }
  async function review(decision:"approved"|"changes_requested"){
-  if(role!=="office"||!assignment||!latestSelected||assignment.assignee_id===currentUserId||pending.current||needsRefresh)return;pending.current=true;setBusy(true);setError("");setNotice("");
+  if(readOnly||role!=="office"||!assignment||!latestSelected||assignment.assignee_id===currentUserId||pending.current||needsRefresh)return;pending.current=true;setBusy(true);setError("");setNotice("");
   try{
    await requireProfile(["admin","data_governance_team"]);
    if(assignment.status!=="submitted")throw new Error("يجب استلام الدليل قبل مراجعته");
@@ -289,7 +291,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
  </>;
  const userOptions=users.map(u=><option key={u.user_id} value={u.user_id}>{u.display_name||u.user_id}</option>);
 
- const canUpload=assignment&&assignment.assignee_id===currentUserId&&["assigned","changes_requested"].includes(assignment.status);
+ const canUpload=role==="assignee"&&assignment&&assignment.assignee_id===currentUserId&&["assigned","changes_requested"].includes(assignment.status);
  const shortcuts=role==="assignee"
   ? [["action","تحتاج إجراء مني"],["submitted","أُرسلت للمراجعة"],["approved","أدلة معتمدة"]]
   : [["review","بانتظار قراري"],["overdue","تكليفات متأخرة"],["changes_requested","معادة للتعديل"]];
@@ -309,7 +311,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
   {!current&&feedback}
   {role&&linkedTask&&!current&&<p className="nr-message" role="status">المتطلب غير متاح ضمن صلاحيات حسابك.</p>}
   {loading&&<p role="status">جارٍ تحميل المتطلبات والأدلة…</p>}
-  {embedded&&role==="office"&&!question&&!evidenceId&&renderPreparation?.(scoped,domain)}
+  {embedded&&role==="office"&&!readOnly&&!question&&!evidenceId&&renderPreparation?.(scoped,domain)}
   {role&&<section className="nr-register" aria-label={role==="office"?"سجل المتطلبات":"تكليفاتي"}>
    <h2 className="nr-queue-title">{domain|| (role==="assignee"?"متطلباتي":"سجل المتطلبات")}</h2>
    {evidenceId&&<button type="button" className="nr-secondary" onClick={()=>changeScope("all","")}>عرض سجل المتطلبات كاملًا</button>}
@@ -393,7 +395,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
    <div className="nr-next"><span>{statusLabels[assignment?.status??"unassigned"]||"لم يُسند"} · {assignment?.assignee_id?names.get(assignment.assignee_id)||(role==="assignee"?"مكلّف لك":"مكلّف مسجّل"):"بانتظار الإسناد"}{assignment?.due_date&&" · "+assignment.due_date}</span>
    {canUpload&&<a href="#nr-submit">انتقل إلى إرسال الدليل ↓</a>}
    {role==="office"&&canAssign(assignment)&&<a href="#nr-assign">انتقل إلى الإسناد ↓</a>}
-   {role==="office"&&assignment?.status==="submitted"&&assignment.assignee_id!==currentUserId&&<a href="#nr-review">انتقل إلى قرار المراجعة ↓</a>}</div>
+   {role==="office"&&!readOnly&&assignment?.status==="submitted"&&assignment.assignee_id!==currentUserId&&<a href="#nr-review">انتقل إلى قرار المراجعة ↓</a>}</div>
    {feedback}
    <p>{current.requirement_title}</p>
    <section className="nr-detail-section"><h3>ما المطلوب في الدليل؟</h3>
@@ -440,7 +442,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
     <button className="nr-primary" disabled={busy||needsRefresh||!sourceId||!locator.trim()} onClick={reuse}>إرسال النسخة لمراجعة المتطلب</button>
    </details>}
    {displayed&&assignment&&<EvidenceVersions key={assignment.id} files={files} selected={displayed} onSelect={setVersionId} status={assignment.status}/>}
-   {role==="office"&&assignment?.status==="submitted"&&assignment.assignee_id!==currentUserId&&<section id="nr-review" tabIndex={-1} className="nr-detail-section"><h3>قرار المراجعة</h3>
+   {role==="office"&&!readOnly&&assignment?.status==="submitted"&&assignment.assignee_id!==currentUserId&&<section id="nr-review" tabIndex={-1} className="nr-detail-section"><h3>قرار المراجعة</h3>
     {latestSelected?<small>يُسجّل القرار على النسخة {files.length}.</small>:<p className="nr-return">اختر أحدث نسخة من الدليل لتسجيل القرار.</p>}
     <label>تصنيف سبب الإعادة<select value={reason} onChange={e=>setReason(e.target.value)}>
      <option value="">اكتب السبب في الملاحظات أو اختر تصنيفًا</option>
@@ -455,7 +457,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
    </section>}
    {assignment&&completedReview===assignment.id&&nextReview&&<button type="button" className="nr-primary nr-next" disabled={busy||needsRefresh}
     onClick={()=>{setPage(Math.floor(visible.indexOf(nextReview)/pageSize)+1);openRequirement(nextReview);}}>مراجعة الدليل التالي ←</button>}
-   {role==="office"&&assignment?.status==="submitted"&&assignment.assignee_id===currentUserId&&<p role="note">يجب أن يراجع الدليل عضو آخر من مكتب البيانات.</p>}
+   {role==="office"&&!readOnly&&assignment?.status==="submitted"&&assignment.assignee_id===currentUserId&&<p role="note">يجب أن يراجع الدليل عضو آخر من مكتب البيانات.</p>}
   </AccessibleDialog>}
  </div>;
 }

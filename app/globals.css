@@ -399,8 +399,8 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   border-color: var(--nav-line);
 }
 .cgp-navigation .cgp-nav-head { padding-block: 6px 14px; border-bottom: 1px solid var(--nav-line); }
-.cgp-navigation .cgp-nav-caption { color: #bdcbd4; }
-.madar-nav-brand { display: block; font-size: 1.75rem; line-height: 1.45; color: var(--nav-gold); }
+.cgp-navigation .cgp-nav-caption { color: #eef3f4; font-size: 1rem; }
+.cgp-brand .madar-wordmark { color: #f1d598; font-size: 1.375rem; font-weight: 700; line-height: 1.35; }
 .cgp-navigation .cgp-nav-head button,
 .cgp-navigation .cgp-nav-group-count { background: #243947; color: #d5e0e6; border-color: var(--nav-line); }
 .cgp-navigation .cgp-nav-group { margin-block: 8px; border: 0; }
@@ -544,3 +544,4 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   .cgp-workspace .cgp-route table :is(th,td) { padding: 10px 12px; vertical-align: middle; }
   .cgp-workspace .cgp-route table tbody tr { height: 48px; }
 }
+[data-read-only="true"] form { display: none; }

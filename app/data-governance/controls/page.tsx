@@ -28,7 +28,7 @@ export default function NDMOControlsPage() {
   useEffect(() => {
     (async () => {
       try {
-        await requireProfile(["admin", "data_governance_team"]);
+        await requireProfile(["admin", "data_director"]);
         const [{ data: d, error: de }, { data: c, error: ce }] =
           await Promise.all([
             supabase

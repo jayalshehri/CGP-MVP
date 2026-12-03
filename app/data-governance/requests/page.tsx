@@ -41,6 +41,7 @@ export default function DataRequestsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshError, setRefreshError] = useState("");
+  const [canWrite, setCanWrite] = useState(false);
   const [ready, setReady] = useState(false);
   const mutationLock = useRef(false);
   const requestCode = useRef<string | null>(null);
@@ -50,7 +51,8 @@ export default function DataRequestsPage() {
   const [form, setForm] = useState({ request_type: "data_sharing", title_ar: "", description: "", business_owner: "", data_steward: "" });
 
   const load = useCallback(async () => {
-    await requireProfile(["admin", "data_governance_team"]);
+    const { profile } = await requireProfile(["admin", "data_director"]);
+    setCanWrite(profile.role === "admin");
     const [requestsResult, eventsResult] = await Promise.all([
       supabase.from("data_governance_requests").select("id,request_code,request_type,title_ar,business_owner,data_steward,status,review_comment,last_action_at,created_at").order("created_at", { ascending: false }),
       supabase.from("data_governance_request_events").select("id,request_id,from_status,to_status,event_type,comment,created_at").order("created_at", { ascending: false })
@@ -92,7 +94,7 @@ export default function DataRequestsPage() {
     mutationLock.current = true;
     setSaving(true); setError(""); setNotice("");
     try {
-      await requireProfile(["admin", "data_governance_team"]);
+      await requireProfile(["admin"]);
       // Retain the same unique code if a response is lost, so retrying cannot
       // create a second request from this form attempt.
       requestCode.current ??= "DG-" + crypto.randomUUID();
@@ -116,7 +118,7 @@ export default function DataRequestsPage() {
     mutationLock.current = true;
     setProcessing(requestId); setError(""); setNotice("");
     try {
-      await requireProfile(["admin", "data_governance_team"]);
+      await requireProfile(["admin"]);
       const { error: transitionError } = await supabase.rpc("transition_data_governance_request", { p_request_id: requestId, p_target_status: target, p_comment: comment[requestId]?.trim() || null });
       if (transitionError) {
         setError(transitionError.message.includes("منشئ الطلب") ? transitionError.message : "تعذر تأكيد الإجراء. احتفظنا بالملاحظة؛ حدّث الطلبات للتحقق من الحالة قبل إعادة المحاولة.");
@@ -134,7 +136,7 @@ export default function DataRequestsPage() {
   }
 
   return <main className="dg-page" dir="rtl">
-    <div className="workflow-heading"><div><span>سير عمل مضبوط</span><h1>طلبات إدارة البيانات</h1><p>كل انتقال موثق زمنياً. يعتمد القرار النهائي مراجع مستقل عن منشئ الطلب.</p></div><button className="workflow-button workflow-primary" disabled={!ready || loading || saving || processing !== null || !!refreshError} onClick={() => setShow(v => !v)}>+ طلب جديد</button></div>
+    <div className="workflow-heading"><div><span>سير عمل مضبوط</span><h1>طلبات إدارة البيانات</h1><p>كل انتقال موثق زمنياً. يعتمد القرار النهائي مراجع مستقل عن منشئ الطلب.</p></div><button className="workflow-button workflow-primary" hidden={!canWrite} disabled={!ready || loading || saving || processing !== null || !!refreshError} onClick={() => setShow(v => !v)}>+ طلب جديد</button></div>
     <section className="workflow-steps" aria-label="مراحل اعتماد الطلب"><span>1. مقدم</span><span>2. أمين البيانات</span><span>3. فريق الحوكمة</span><span>4. اعتماد أو إعادة</span></section>
     {show && <form className="asset-form" onSubmit={submit}><header><h2>تسجيل طلب إدارة بيانات</h2><button type="button" disabled={saving} onClick={() => setShow(false)} aria-label="إغلاق">×</button></header><fieldset className="asset-fields" disabled={saving} style={{border:0,padding:0,margin:0}}><label>نوع الطلب<select value={form.request_type} onChange={e => setForm({ ...form, request_type: e.target.value })}>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>مالك البيانات<input required value={form.business_owner} onChange={e => setForm({ ...form, business_owner: e.target.value })} /></label><label>أمين البيانات<input value={form.data_steward} onChange={e => setForm({ ...form, data_steward: e.target.value })} /></label><label className="wide">عنوان الطلب<input required minLength={3} value={form.title_ar} onChange={e => setForm({ ...form, title_ar: e.target.value })} /></label><label className="wide">الوصف<textarea rows={3} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label></fieldset><footer><button disabled={saving || !!refreshError} className="workflow-button workflow-primary">{saving ? "جاري الحفظ…" : "إرسال للمراجعة"}</button></footer></form>}
     {error && <p className="workflow-error" role="alert">{error}</p>}

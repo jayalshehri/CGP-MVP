@@ -318,7 +318,7 @@ function ProjectDetailContent({ id }: { id: string }) {
   }, [derivedControls]);
 
   const view = projectView(params, controlFrameworks);
-  const canSeeProjectSecurity = canManage || role === "control_owner";
+  const canSeeProjectSecurity = canManage || role === "cyber_director" || role === "control_owner";
   const visibleTabs = tabs.map((_, index) => index).filter(index => index !== 6 || canSeeProjectSecurity);
   const tab = view.tab === "security" && !canSeeProjectSecurity ? 0 : projectTabs.indexOf(view.tab);
   const { framework: frameworkFilter, coverage: coverageFilter, verification: verificationFilter } = view;
@@ -619,7 +619,7 @@ function ProjectDetailContent({ id }: { id: string }) {
               </section>
             )}
 
-            {tab === 5 && canManage && <details className={styles.disclosure} open><summary>نشاط متطلبات المشروع</summary><GrcAuditTrail projectId={project.id} reliableRead compact /></details>}
+            {tab === 5 && (canManage || role === "cyber_director") && <details className={styles.disclosure} open><summary>نشاط متطلبات المشروع</summary><GrcAuditTrail projectId={project.id} reliableRead compact /></details>}
             {tab === 5 && (<ReadSection available={controlsReady}>
               <section>
                 {!uniqueControls.length && <p className={styles.empty}>لا توجد أحداث تدقيق مرتبطة عبر المتطلبات لعرضها هنا.</p>}

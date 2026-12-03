@@ -118,7 +118,7 @@ export default function NudeeDashboard() {
     let active = true;
     async function load() {
       try {
-        const {user}=await requireProfile(["admin", "data_governance_team"]);
+        const {user}=await requireProfile(["admin", "data_governance_team", "data_director"]);
         if (!active) return;
         const [requirements, assignments, directory] = await Promise.all([
           readStrategyRows<HomeRequirement>((from, to) => supabase.from("nudee_requirements")

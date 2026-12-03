@@ -20,8 +20,8 @@ Deno.serve(async (req: Request) => {
     });
     const { data: userData, error: userError } = await caller.auth.getUser();
     if (userError || !userData.user) return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
-    const { data: profile } = await caller.from("profiles").select("role,is_active").eq("user_id", userData.user.id).maybeSingle();
-    if (!profile || profile.role !== "admin" || profile.is_active === false) {
+    const { data: authorized } = await caller.rpc("can_administer_workspace_users");
+    if (authorized !== true) {
       return Response.json({ error: "Forbidden" }, { status: 403, headers: corsHeaders });
     }
     const { user_id: userId } = await req.json();
@@ -35,7 +35,9 @@ Deno.serve(async (req: Request) => {
     if (linkError || !link.properties?.action_link) {
       return Response.json({ error: linkError?.message || "Unable to generate activation link" }, { status: 400, headers: corsHeaders });
     }
-    return Response.json({ ok: true, action_link: link.properties.action_link, email: user.email, type }, { headers: corsHeaders });
+    const activation = new URL(link.properties.action_link);
+    if (!activation.searchParams.has("type")) activation.searchParams.set("type", type);
+    return Response.json({ ok: true, action_link: activation.toString(), email: user.email, type }, { headers: corsHeaders });
   } catch {
     return Response.json({ error: "Unexpected error" }, { status: 500, headers: corsHeaders });
   }

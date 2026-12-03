@@ -32,7 +32,7 @@ export function useRegister<T extends RecordRow>(table: RecordTable) {
     let live = true;
     async function load() {
       try {
-        const { profile } = await requireProfile(table === "assets" ? ["admin", "cybersecurity_team"] : undefined);
+        const { profile } = await requireProfile(table === "assets" ? ["admin", "cybersecurity_team", "cyber_director"] : undefined);
         const [snapshot, options] = await Promise.all([
           loadRows<T>(table, "*"),
           table !== "assets" && isManager(profile.role)

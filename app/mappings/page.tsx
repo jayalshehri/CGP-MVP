@@ -88,7 +88,7 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
     let active = true;
     void (async () => {
       try {
-        const { user } = await requireProfile(['admin', 'cybersecurity_team']);
+        const { user, profile } = await requireProfile(['admin', 'cybersecurity_team', "cyber_director"]);
         const [result, controls] = await Promise.all([
           supabase.rpc('cgp_crosswalk'),
           supabase.from('controls').select('id,control_code,title_ar,frameworks!inner(code,is_active)').eq('frameworks.is_active', true),
@@ -100,7 +100,7 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
           const framework = (Array.isArray(row.frameworks) ? row.frameworks[0] : row.frameworks)?.code ?? '';
           return { id: row.id, label: `${framework} ${row.control_code} — ${controlHeading(framework, row.control_code, row.title_ar)}` };
         }));
-        setActor(user.id);
+        setActor(profile.role === "cyber_director" ? "" : user.id);
         setError('');
       } catch {
         if (active) setError('تعذّر تحميل خريطة المواءمة. تأكد من اتصالك وصلاحية الوصول ثم أعد المحاولة.');
@@ -271,7 +271,7 @@ function MappingDetails({ row, actor, onUpdated }: { row: Mapping; actor: string
     </dl>
     <p className="cw-versions">الإصدارات المرتبطة <bdi dir="ltr">{row.source_version ? controlFrameworkLabel(row.source_framework, row.source_version) : row.source_framework + ' —'}</bdi>
       {' / '}<bdi dir="ltr">{row.target_version ? controlFrameworkLabel(row.target_framework, row.target_version) : row.target_framework + ' —'}</bdi></p>
-    <details className="cw-review">
+    {actor && <details className="cw-review">
       <summary>مراجعة العلاقة</summary>
       <div className="cw-form">
         {error && <p role="alert" className="cw-error">{error}</p>}
@@ -288,7 +288,7 @@ function MappingDetails({ row, actor, onUpdated }: { row: Mapping; actor: string
         </div>
         {!mayApprove && row.validation_status === 'pending' && <p className="cw-wide cw-hint">الاعتماد متاح لمراجع آخر بعد حفظ المراجعة.</p>}
       </div>
-    </details>
+    </details>}
   </>;
 }
 

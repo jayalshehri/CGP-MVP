@@ -187,17 +187,17 @@ export default function NewEvidencePage() {
             <div className="evidence-upload-section-heading">
               <span className="evidence-upload-step">1</span>
               <div>
-                <h2>وصف الدليل</h2>
-                <p>اختياري، ويُفضل أن يوضح محتوى الملف وفترة تغطيته.</p>
+                <h2>توثيق الإجراء والدليل</h2>
+                <p>اذكر إجراء الحماية الذي طُبّق، ونطاقه، وما يثبته الملف المرفق.</p>
               </div>
             </div>
-            <FieldLabel text="وصف الدليل" htmlFor="evidence-description" />
+            <FieldLabel text="وصف الإجراء والدليل (اختياري)" htmlFor="evidence-description" />
             <textarea
               disabled={uploading || !ready}
               id="evidence-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="مثال: سياسة الأمن السيبراني المعتمدة للإصدار الحالي، مع تاريخ الاعتماد."
+              placeholder="مثال: فُعّلت المصادقة متعددة العوامل لحسابات إدارة النظام، وأُرفق تقرير الإعدادات."
               rows={4}
               className="evidence-upload-textarea"
             />
