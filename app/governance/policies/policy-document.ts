@@ -9,6 +9,10 @@ function wordAncestor(node: Element, name: string) {
   return null;
 }
 
+export type PolicyLayout =
+  | { type: "paragraph"; indices: number[]; style: string }
+  | { type: "table"; rows: { span: number; content: PolicyLayout[] }[][] };
+
 export function readPolicyDocument(bytes: Uint8Array) {
   let expanded = 0;
   const files = unzipSync(bytes, { filter(entry) {
@@ -20,13 +24,19 @@ export function readPolicyDocument(bytes: Uint8Array) {
   const xml = new DOMParser().parseFromString(strFromU8(files[path]), "application/xml");
   if (xml.doctype || xml.getElementsByTagName("parsererror").length) throw new Error("invalid document");
   const blocks: { nodes: Element[]; text: string }[] = [];
+  const paragraphs = new Map<Element, number[]>();
   // Keep field instructions, drawing text, and non-text elements in the original package.
   for (const p of Array.from(xml.getElementsByTagNameNS(wordNS, "p"))) {
     if (wordAncestor(p, "txbxContent") || wordAncestor(p, "del")) continue;
+    const indices: number[] = [];
+    paragraphs.set(p,indices);
     let nodes: Element[] = [];
     const finish = () => {
       const text = nodes.map(n => n.textContent).join("");
-      if (text.trim()) blocks.push({ nodes, text });
+      if (nodes.length && (text.trim() || wordAncestor(p,"tc"))) {
+        indices.push(blocks.length);
+        blocks.push({nodes,text});
+      }
       nodes = [];
     };
     for (const n of Array.from(p.getElementsByTagNameNS(wordNS, "*"))) {
@@ -35,9 +45,42 @@ export function readPolicyDocument(bytes: Uint8Array) {
       if (["br", "tab", "fldChar", "drawing"].includes(n.localName)) finish();
     }
     finish();
+    if (!indices.length && wordAncestor(p,"tc") && !p.getElementsByTagNameNS(wordNS,"drawing").length &&
+        !p.getElementsByTagNameNS(wordNS,"pict").length && !p.getElementsByTagNameNS(wordNS,"t").length) {
+      const run = xml.createElementNS(wordNS,"w:r");
+      const text = xml.createElementNS(wordNS,"w:t");
+      run.append(text); p.append(run);
+      indices.push(blocks.length); blocks.push({nodes:[text],text:""});
+    }
   }
+  function layout(parent: Element): PolicyLayout[] {
+    const content: PolicyLayout[] = [];
+    for (const el of Array.from(parent.children)) {
+      if (el.localName === "p" && el.namespaceURI === wordNS) {
+        const indices = paragraphs.get(el);
+        if (indices?.length) {
+          const style = el.getElementsByTagNameNS(wordNS,"pStyle")[0]?.getAttributeNS(wordNS,"val") ?? "";
+          content.push({type:"paragraph", indices, style});
+        }
+      } else if (el.localName === "tbl" && el.namespaceURI === wordNS) {
+        const rows = Array.from(el.getElementsByTagNameNS(wordNS,"tr"))
+          .filter(row => wordAncestor(row,"tbl") === el)
+          .map(row => Array.from(row.getElementsByTagNameNS(wordNS,"tc"))
+            .filter(cell => wordAncestor(cell,"tr") === row)
+            .map(cell => ({
+              span: Number(cell.getElementsByTagNameNS(wordNS,"gridSpan")[0]?.getAttributeNS(wordNS,"val")) || 1,
+              content:layout(cell)
+            })));
+        content.push({type:"table",rows});
+      } else if (el.localName !== "del") content.push(...layout(el));
+    }
+    return content;
+  }
+  const body = xml.getElementsByTagNameNS(wordNS,"body")[0];
+  if (!body) throw new Error("missing body");
+  const documentLayout = layout(body);
   if (!blocks.length) throw new Error("empty document");
-  return { blocks, file(values: string[], name: string) {
+  return { blocks, layout:documentLayout, file(values: string[], name: string) {
     // Work on a copy so retries always start from the same revision.
     const copy = xml.cloneNode(true) as Document;
     const originals = Array.from(xml.getElementsByTagNameNS(wordNS, "t"));

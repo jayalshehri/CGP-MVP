@@ -14,7 +14,18 @@
 .card input { padding:8px; border:1px solid #becfcd; border-radius:6px; max-width:100%; }
 .page .primary { background:#146558; color:white; border-color:#146558; }
 .page button:disabled { opacity:.5; cursor:default; }
-.editor { margin:16px 0; padding:16px; background:#f4f8f7; border:1px solid #d4e1df; border-radius:10px; }
-.editor label { max-width:100%; }
-.editor select,.editor textarea { font:inherit; padding:10px; border:1px solid #abc3be; border-radius:7px; background:white; width:100%; min-width:0; }
-.editor textarea { line-height:1.8; resize:vertical; }
+.editor { margin:16px 0; min-width:0; }
+.editBar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 0; background:white; position:sticky; top:0; z-index:2; border-bottom:1px solid #d4e1df; }
+.paper { max-width:850px; margin:16px auto; padding:clamp(12px,4vw,48px); border:1px solid #d4e1df; border-radius:8px; background:white; color:#233f41; line-height:1.85; overflow-wrap:anywhere; }
+.paper [contenteditable] { display:inline-block; min-inline-size:1ch; min-height:1.5em; max-width:100%; white-space:pre-wrap; vertical-align:top; }
+.paper [contenteditable]:only-child { display:block; }
+.paper [contenteditable]:hover { background:#f4f9f8; }
+.paper [contenteditable]:focus { outline:2px solid #438479; outline-offset:2px; background:#f7fbfa; }
+.paragraph { margin:.42em 0; }
+.sectionTitle { margin:1.2em 0 .35em; color:#105b51; font-size:1.3rem; font-weight:750; }
+.subheading { margin:.9em 0 .2em; font-weight:700; }
+.tableScroll { overflow-x:auto; margin:1em 0; }
+.paper table { width:100%; table-layout:fixed; border-collapse:collapse; }
+.paper td { padding:5px 8px; border:1px solid #cadbd7; vertical-align:top; }
+.paper tr:first-child { background:#eef5f3; }
+.paper td .paragraph { margin:0; }

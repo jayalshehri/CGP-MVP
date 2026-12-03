@@ -1,35 +1,64 @@
 "use client";
 
-import { useState } from "react";
-import type { PolicyDocument } from "./policy-document";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import type { PolicyDocument, PolicyLayout } from "./policy-document";
 import styles from "./policies.module.css";
 
 export default function DraftEditor({ doc, name, busy, save, close }: {
   doc: PolicyDocument; name: string; busy: boolean;
   save: (file: File) => Promise<boolean>; close: () => void;
 }) {
-  const [values,setValues] = useState(() => doc.blocks.map(block => block.text));
-  const [index,setIndex] = useState(() => Math.max(0,doc.blocks.findIndex(b => b.text.startsWith("الغرض من هذه السياسة"))));
+  const values = useRef(doc.blocks.map(block => block.text));
+  const changed = useRef(new Set<number>());
+  const [dirty,setDirty] = useState(false);
   const [error,setError] = useState("");
-  const dirty = values.some((value,i) => doc.blocks[i].text !== value);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload",warn);
+    return () => window.removeEventListener("beforeunload",warn);
+  }, [dirty]);
+
+  function edit(index: number, text: string) {
+    values.current[index] = text;
+    if (text === doc.blocks[index].text) changed.current.delete(index);
+    else changed.current.add(index);
+    setDirty(changed.current.size > 0);
+  }
   async function persist() {
     setError("");
     try {
-      if (await save(doc.file(values,name))) close();
+      if (await save(doc.file(values.current,name))) close();
       else setError("لم تُحفظ التعديلات. إذا حُدّث الإصدار من مستخدم آخر، انسخ تعديلاتك ثم افتح أحدث نسخة.");
     } catch { setError("تعذر حفظ الملف. تعديلاتك ما زالت في المحرر."); }
   }
+  function renderPart(part: PolicyLayout, key: number): ReactNode {
+    if (part.type === "table") return <div key={key} className={styles.tableScroll}><table><tbody>
+      {part.rows.map((row,r) => <tr key={r}>{row.map((cell,c) => <td key={c} colSpan={cell.span}>
+        {cell.content.map(renderPart)}
+      </td>)}</tr>)}
+    </tbody></table></div>;
+    const heading = /^(Heading|Title)/i.test(part.style);
+    return <div key={key} className={heading ? styles.sectionTitle : part.style === "PolicyLevel3" ? styles.subheading : styles.paragraph}>
+      {part.indices.map(index => <span key={index} role="textbox" aria-multiline="true"
+        aria-label={doc.blocks[index].text.slice(0,90) || "خلية فارغة"}
+        contentEditable={busy ? false : "plaintext-only"} suppressContentEditableWarning
+        onInput={e => edit(index,e.currentTarget.innerText)}>{doc.blocks[index].text}</span>)}
+    </div>;
+  }
   return <section className={styles.editor} aria-label="محرر مسودة السياسة">
-    <label>اختر الفقرة<select value={index} disabled={busy} onChange={e => setIndex(Number(e.target.value))}>
-      {doc.blocks.map((block,i) => <option key={i} value={i}>{i+1} · {block.text.slice(0,85)}</option>)}
-    </select></label>
-    <label>نص الفقرة<textarea dir="auto" rows={5} value={values[index]} disabled={busy} onChange={e => {
-      const next = values.slice(); next[index] = e.target.value; setValues(next);
-    }}/></label>
-    <div className={styles.actions}>
-      <button disabled={busy || !dirty} className={styles.primary} onClick={persist}>حفظ المسودة</button>
-      <button disabled={busy} onClick={() => { if (!dirty || window.confirm("إغلاق المحرر وتجاهل التعديلات غير المحفوظة؟")) close(); }}>إغلاق المحرر</button>
+    <div className={styles.editBar}>
+      <button type="button" className={styles.primary} disabled={busy || !dirty} onClick={persist}>حفظ كمسودة</button>
+      <button type="button" disabled={busy} onClick={() => {
+        if (!dirty || window.confirm("إغلاق المحرر وتجاهل التعديلات غير المحفوظة؟")) close();
+      }}>إغلاق المحرر</button>
+      {dirty && <small role="status">تعديلات غير محفوظة</small>}
     </div>
     {error && <p role="alert">{error}</p>}
+    <article className={styles.paper} aria-label="نص السياسة الكامل" dir="rtl">
+      {doc.layout.map(renderPart)}
+    </article>
   </section>;
 }
