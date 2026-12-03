@@ -23,25 +23,7 @@
 }
 .catalog-page .catalog-header h1 { margin: 0; color: var(--catalog-ink); }
 .catalog-page .catalog-header p { margin: 2px 0 0; color: var(--catalog-muted); font-size: 14px; }
-.catalog-header-actions, .catalog-views { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.catalog-views { padding: 3px; background: #edf3f4; border-radius: 10px; }
-.catalog-page .catalog-views button {
-  border: 1px solid transparent;
-  min-height: 36px;
-  padding: 4px 14px;
-  background: transparent;
-  border-radius: 8px;
-  color: var(--catalog-muted);
-  font-size: 13px;
-  font-weight: 750;
-  cursor: pointer;
-}
-.catalog-page .catalog-views button[aria-pressed="true"] {
-  border-color: var(--catalog-line);
-  background: white;
-  color: var(--catalog-accent);
-  box-shadow: 0 1px 2px #10263712;
-}
+.catalog-header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .catalog-menu { position: relative; }
 .catalog-menu > summary {
   display: flex;
