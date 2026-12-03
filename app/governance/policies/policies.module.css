@@ -48,3 +48,6 @@
 .preview nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; padding:8px; border-block-start:1px solid #d4e1df; }
 .preview canvas { display:block; max-width:100%; height:auto; margin:auto; }
 .preview canvas[hidden] { display:none; }
+.routing { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:14px 0; }
+.routing label { display:grid; gap:6px; margin:0; }
+.routing select { max-width:100%; padding:8px; border:1px solid #becfcd; border-radius:8px; background:white; color:inherit; font:inherit; }
