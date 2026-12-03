@@ -179,7 +179,7 @@ function ProjectRegisterContent() {
         <PortfolioTabs current="register" params={params} />
 
         <header className={styles.registerHeader}>
-          <div><h1>سجل المشاريع</h1><p>اعثر على مشروع وتابع حالته أو حدّث بياناته.</p></div>
+          <div><h1>سجل المشاريع</h1></div>
           {canManage && <button className="roadmap-primary" onClick={startCreate}>+ مشروع جديد</button>}
         </header>
 

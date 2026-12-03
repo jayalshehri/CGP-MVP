@@ -83,7 +83,7 @@ export default function TasksPage() {
   const overdue = count("overdue"), evidence = count("evidence");
   return (
     <main className={`workflow-page ${dailyStyles.dailyPage}`} dir="rtl">
-      <WorkflowHeading title={team ? "المتابعة اليومية" : role === "control_owner" ? "مهامي" : "التكليفات"} description={team ? "تابع التكليفات والتنبيهات التي تتطلب إجراءً." : "تابع حالة الضوابط واستحقاقاتها والأدلة المطلوبة."} action={<Link className="workflow-button" href="/controls">سجل الضوابط ←</Link>} />
+      <WorkflowHeading title={team ? "المتابعة اليومية" : role === "control_owner" ? "مهامي" : "التكليفات"} action={<Link className="workflow-button" href="/controls">سجل الضوابط ←</Link>} />
       {team && <DailyOperationsTabs current="tasks" />}
       {error ? <p className="cgp-shell-error" role="alert">{error} <button className="workflow-button" onClick={() => window.location.reload()}>إعادة المحاولة</button></p> : <>
         <div className="workflow-metrics">
@@ -93,7 +93,7 @@ export default function TasksPage() {
           <WorkflowMetric label="تكليفات متأخرة" value={overdue} tone={overdue ? "danger" : "neutral"} />
         </div>
         <section className="workflow-filter" aria-label="تصفية التكليفات">
-          <div className={styles.filters}>
+          <div data-filter-row="" className={styles.filters}>
             <label>البحث<input type="search" value={search} onChange={event => { setPage(1); setSearch(event.target.value); }} placeholder="رقم الضابط أو عنوانه" /></label>
             <label>الإطار التنظيمي<select value={framework} onChange={event => { setPage(1); setFramework(event.target.value); }}><option value="all">جميع الأطر</option>{frameworks.map(code => <option key={code}>{code}</option>)}</select></label>
             <label>عرض التكليفات<select value={filter} onChange={event => setTaskFilter(parseTaskFilter(event.target.value))}>{taskFilters.filter(key => key !== "unassigned" || team || filter === key).map(key => <option key={key} value={key}>{filterLabels[key]}</option>)}</select></label>

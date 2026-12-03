@@ -37,6 +37,10 @@ const navigation = [
 const roleLabels: Record<UserRole, string> = { admin: "مدير النظام", cybersecurity_team: "مدير الامتثال والمراجعة", data_governance_team: "فريق إدارة البيانات", control_owner: "مالك الضابط", nca_external_auditor: "مراجع خارجي — NCA", nudee_owner: "مالك متطلب نُضيء" };
 type SearchResult = { id:number; control_code:string; title_ar:string };
 
+function SearchIcon() {
+  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>;
+}
+
 function NavIcon({ href }: { href: string }) {
   const paths: Record<string, string> = {
     "/": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -238,16 +242,15 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
       ) : (
         <Link href={homeHref} className="cgp-brand" aria-label="CGP — الصفحة الرئيسية"><span className="cgp-brand-mark">CGP</span><span>{workspace === "data" ? "مكتب إدارة البيانات" : "منصة الحوكمة السيبرانية"}<small>{workspace === "data" ? "مؤشر نُضيء" : "منصة موحدة للالتزام والمخاطر"}</small></span></Link>
       )}
-      <div className="cgp-topbar-context" aria-label="موقعك الحالي"><span>{workspaceLabel}</span><i aria-hidden="true">/</i><strong>{leaf}</strong></div>
       <div className="cgp-topbar-tools">
-        <button type="button" className="cgp-global-search" aria-label="البحث في مساحة العمل" onClick={openSearch} aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls="cgp-search-dialog"><span aria-hidden="true">⌕</span><span>بحث</span><kbd>⌘ K</kbd></button>
+        <button type="button" className="cgp-global-search" aria-label="بحث في مدار" onClick={openSearch} aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls="cgp-search-dialog"><SearchIcon /><span>بحث في مدار</span><kbd dir="ltr" aria-hidden="true">⌘K</kbd></button>
         <details className="cgp-account-menu"><summary aria-label="فتح قائمة الحساب"><span className="cgp-account-avatar" aria-hidden="true">{account?.name?.trim().slice(0, 1) || "ح"}</span><span className="cgp-account"><b>{account?.name || "حسابي"}</b><small>{account ? roleLabels[account.role] : "جاري التحقق من الحساب"}</small></span></summary><div className="cgp-account-panel"><p>{account ? roleLabels[account.role] : "جاري التحقق من الحساب"}</p><button type="button" onClick={signOut} disabled={signingOut} className="cgp-signout">{signingOut ? "جاري الخروج…" : "تسجيل الخروج"}</button></div></details>
       </div>
     </header>
     {searchOpen && <div className="cgp-search-backdrop" role="presentation" onMouseDown={()=>setSearchOpen(false)}>
       <section ref={searchDialogRef} id="cgp-search-dialog" tabIndex={-1} className="cgp-search-dialog" role="dialog" aria-modal="true" aria-labelledby="global-search-title" onMouseDown={event=>event.stopPropagation()}>
         <div className="cgp-search-title"><h2 id="global-search-title">بحث سريع</h2><button type="button" onClick={()=>setSearchOpen(false)} aria-label="إغلاق البحث">×</button></div>
-        <label className="cgp-search-input"><span aria-hidden="true">⌕</span><input ref={searchInputRef} aria-label={workspace === "cyber" ? "البحث عن صفحة أو ضابط" : "البحث عن صفحة في مساحة العمل"} value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder={workspace === "cyber" ? "ابحث باسم الصفحة أو رقم الضابط أو اسمه" : "ابحث باسم صفحة في مساحة العمل"} /></label>
+        <label className="cgp-search-input"><SearchIcon /><input ref={searchInputRef} aria-label={workspace === "cyber" ? "البحث عن صفحة أو ضابط" : "البحث عن صفحة في مساحة العمل"} value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder={workspace === "cyber" ? "ابحث باسم الصفحة أو رقم الضابط أو اسمه" : "ابحث باسم صفحة في مساحة العمل"} /></label>
         {searching && <p className="cgp-search-hint" role="status">جاري البحث…</p>}
         {!searching && searchQuery.trim().length < 2 && <p className="cgp-search-hint">{workspace === "cyber" ? "اكتب حرفين على الأقل للبحث في الضوابط، أو اختر صفحة من القائمة." : "اكتب اسم الصفحة للوصول السريع داخل مساحة العمل الحالية."}</p>}
         {navigationResults.length > 0 && <div className="cgp-search-section"><h3>الصفحات</h3>{navigationResults.map(item=><Link key={item.href} href={item.href} onClick={()=>setSearchOpen(false)}><span>{navigationLabel(item)}</span><small>{item.group}</small></Link>)}</div>}

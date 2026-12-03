@@ -7,6 +7,7 @@ import StatusBadge from "@/components/StatusBadge";
 import EvidenceDownload from "@/components/EvidenceDownload";
 import ControlAssessmentHistory from "@/components/ControlAssessmentHistory";
 import GrcAuditTrail from "@/components/GrcAuditTrail";
+import { AssuranceSection, ControlProtection } from "@/components/Assurance";
 import ControlReviewPanel from "@/components/ControlReviewPanel";
 import ControlStateStrip from "@/components/ControlStateStrip";
 import { controlHeading, controlFrameworkLabel, controlFollowUp, followUpText, crosswalkTypeLabels } from "@/lib/control-presentation";
@@ -20,7 +21,7 @@ import { supabase } from "@/lib/supabase";
 import { frequencyLabels, cycleStage, cycleStageLabels } from "@/lib/grc";
 import "./detail.css";
 
-type Control = { id:number; control_code:string; title_ar:string; description_ar:string|null; official_text_ar:string|null; hierarchy_level:string; parent_control_id:number|null; applicability:string|null; source_page:string|null; domain_ar:string; implementation_status:string; evidence_status:string; verification_status:string; due_date:string|null; last_review_date:string|null; control_owner:string|null; evidence_owner:string|null; audit_frequency:string; next_audit_date:string|null; frameworks:{code:string,name_ar:string,version:string,is_active:boolean,source_url:string|null}|null; };
+type Control = { id:number; control_code:string; title_ar:string; description_ar:string|null; official_text_ar:string|null; hierarchy_level:string; parent_control_id:number|null; applicability:string|null; source_page:string|null; domain_ar:string; implementation_status:string; evidence_status:string; verification_status:string; due_date:string|null; last_review_date:string|null; control_owner_id:string|null; control_owner:string|null; evidence_owner:string|null; audit_frequency:string; next_audit_date:string|null; frameworks:{code:string,name_ar:string,version:string,is_active:boolean,source_url:string|null}|null; };
 type HierarchyPeer = { id:number; control_code:string; title_ar:string; official_text_ar:string|null; implementation_status:string };
 const applicabilityLabel=(value:string|null|undefined)=>value==="CSP"?"مقدم الخدمة CSP":value==="CST"?"المشترك CST":null;
 type Evidence = { link_id:number|null;source_control_id:number;version_number:number;valid_until:string|null;uploader_name:string|null;reviewer_display_name:string|null; is_current?:boolean; uploaded_at?:string|null; file_path?:string|null; review_notes?:string|null; reviewed_at?:string|null; id:number; evidence_name?:string|null; file_name?:string|null; description?:string|null; status?:string|null };
@@ -34,7 +35,7 @@ type ProjectRequirementLink = {
  requirement_id:number; project_id:number;
  cybersecurity_projects:{project_code:string;name_ar:string} | {project_code:string;name_ar:string}[] | null;
 };
-const tabs=['نظرة عامة','الأدلة','الارتباطات','السجل والمراجعات'];
+const tabs=['نظرة عامة','الأدلة وإجراءات الحماية','الارتباطات','السجل والمراجعات'];
 const assessmentStatusText:Record<string,string>={implemented:'مطبق كليًا',partially_implemented:'مطبق جزئيًا',not_implemented:'غير مطبق',not_applicable:'لا ينطبق'};
 const coverageText:Record<string,string>={full:'كاملة',partial:'جزئية',supporting:'داعمة'};
 const mappingConfidenceText:Record<string,string>={confirmed:'مؤكد',probable:'محتمل'};
@@ -190,7 +191,7 @@ function ControlDetailsContent() {
 
  const evidenceRow=(e:Evidence)=>{
   const name=e.evidence_name||e.file_name||'دليل بدون اسم';
-  return <article className="detail-evidence-row" key={`${e.id}-${e.link_id??"source"}`}>
+  return <article className="detail-evidence-row" id={e.link_id?undefined:`control-evidence-${e.id}`} key={`${e.id}-${e.link_id??"source"}`}>
    <div className="detail-row-heading"><div><h3 dir="auto">{name}</h3>
     <div className="detail-evidence-meta"><span>إصدار <bdi>{e.version_number}</bdi></span>{e.link_id&&<span>دليل مشترك</span>}
      {e.uploaded_at&&<span>رُفع {formatRiyadhDateTime(e.uploaded_at)}</span>}
@@ -265,6 +266,10 @@ function ControlDetailsContent() {
     </>}
 
     {tab===1&&<>
+     {(role==="admin"||role==="cybersecurity_team"||role==="control_owner")&&<AssuranceSection label="إجراءات الحماية">
+      <ControlProtection key={control.id} controlId={control.id} evidence={displayedEvidence.filter(e=>!e.link_id)}
+       readOnly={archived||(role==="control_owner"&&control.control_owner_id!==viewer)}/>
+     </AssuranceSection>}
      <section className="detail-card">
       <div className="detail-row-heading"><div><h2>الأدلة الحالية</h2></div>{canUpload&&<Link className="detail-button" href={evidenceHref}>رفع دليل</Link>}</div>
       {currentEvidence.length?currentEvidence.map(evidenceRow):<p className="detail-empty">لا توجد أدلة حالية ضمن صلاحياتك.</p>}

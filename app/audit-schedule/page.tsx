@@ -202,7 +202,7 @@ function Schedule({ target }: { target: number | null }) {
   if (loading) return <main className="workflow-page" role="status">جارٍ تحميل جدول التدقيق الدوري…</main>;
 
   return <main className="workflow-page audit-schedule-page" dir="rtl">
-    <WorkflowHeading title="جدول التدقيق الدوري" description="جدول مراجعات الضوابط، وتابع مواعيدها والمسؤول عن كل خطوة." />
+    <WorkflowHeading title="جدول التدقيق الدوري" />
     {(canManage||identity?.role==="control_owner")&&<AssuranceSection label="ملاحظات التدقيق"><AuditObservations/></AssuranceSection>}
     {error && <p className="cgp-shell-error" role="alert">{error}</p>}
     {message && <p className="schedule-feedback" role="status">{message}</p>}

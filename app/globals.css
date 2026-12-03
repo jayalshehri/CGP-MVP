@@ -513,3 +513,34 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
   [data-workspace="cyber"] .cgp-navigation .cgp-nav-link { white-space: normal; }
   [data-workspace="cyber"] .cgp-navigation .cgp-nav-link svg { flex-shrink: 0; }
 }
+
+@media screen {
+  .cgp-workspace .cgp-topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .cgp-global-search svg { flex: none; }
+  .cgp-workspace .cgp-global-search kbd { font-size: 11px; font-weight: 400; border: 0; background: transparent; }
+  .cgp-route :is([data-filter-row], .schedule-toolbar, .cw-toolbar, .cw-filter-fields,
+    .catalog-toolbar, .bulk-assign-filters, .review-toolbar, .evidence-toolbar,
+    .controls-table-filters, .ae-toolbar, .assessment-flow-filters, .dg-controls-toolbar) {
+    gap: 12px;
+    align-items: end;
+  }
+  .cgp-route :is([data-filter-row], .schedule-toolbar, .cw-toolbar, .cw-filter-fields,
+    .catalog-toolbar, .bulk-assign-filters, .review-toolbar, .evidence-toolbar,
+    .controls-table-filters, .ae-toolbar, .assessment-flow-filters, .dg-controls-toolbar)
+    :is(select,input:not([type=checkbox],[type=radio],[type=hidden])) {
+    box-sizing: border-box;
+    height: 44px;
+    min-width: 0;
+    padding-inline: 12px;
+    font-family: inherit;
+    font-size: 14px;
+  }
+  .cgp-route [data-filter-row] label { min-width: 0; font-size: 13px; }
+  .cgp-route table :is(th,td) { font-family: inherit; line-height: 1.55; }
+  .cgp-route table thead th { font-size: 13px; }
+  .cgp-route table tbody :is(th,td) { font-size: 14px; }
+}
+@media screen and (min-width: 801px) {
+  .cgp-workspace .cgp-route table :is(th,td) { padding: 10px 12px; vertical-align: middle; }
+  .cgp-workspace .cgp-route table tbody tr { height: 48px; }
+}

@@ -103,7 +103,7 @@ function RiskRegister(){
     catch(e){setError(errorMessage(e));}finally{setBusy(false);}
   }
   const exportRows=(r:Risk[],scope:string)=>downloadRiskRegister(`CGP-Risk-${now}.xlsx`,r,scope,now);
-  return <RegisterScreen key={`${riskId??""}|${assetId??""}|${focus??""}`} title="سجل مخاطر الأمن السيبراني" description="راجع درجات المخاطر والإجراءات المستحقة من مكان واحد."
+  return <RegisterScreen key={`${riskId??""}|${assetId??""}|${focus??""}`} title="سجل مخاطر الأمن السيبراني"
     rows={rows} loading={register.loading} error={register.error} reload={register.reload} notice={notice}
     initialQuick={focus==="critical"||focus==="overdue"?focus:"all"}
     add={register.manage?{label:"تسجيل خطر",run:()=>start("new",null)}:undefined}

@@ -121,7 +121,7 @@ export default function ExecutiveRoadmapPage() {
   return (
     <main className="roadmap-page executive-board" dir="rtl">
       <section className="roadmap-shell">
-        <header className="executive-hero"><div><span>عرض الإدارة العليا · خطة ثلاث سنوات</span><h1>ملخص محفظة المشاريع السيبرانية</h1><p>الحالات والتقدم المسجّل للمشاريع وفئات التنبيه الإداري الحالية.</p></div><aside><button type="button" disabled={!exportReady} title={!exportReady ? "التصدير غير متاح حتى تكتمل القراءات" : undefined} onClick={() => { if (exportReady) window.print(); }}>تصدير PDF</button><Link href="/roadmap/dashboard">العودة إلى خارطة طريق المشاريع ←</Link></aside></header>
+        <header className="executive-hero"><div><span>عرض الإدارة العليا · خطة ثلاث سنوات</span><h1>ملخص محفظة المشاريع السيبرانية</h1></div><aside><button type="button" disabled={!exportReady} title={!exportReady ? "التصدير غير متاح حتى تكتمل القراءات" : undefined} onClick={() => { if (exportReady) window.print(); }}>تصدير PDF</button><Link href="/roadmap/dashboard">العودة إلى خارطة طريق المشاريع ←</Link></aside></header>
         {error && <p className="roadmap-alert" role="alert">{error}</p>}
         <ReadNotice statuses={[reads.projects, reads.links, reads.treatments, modern ? "COMPLETE" : "UNAVAILABLE"]} />
 

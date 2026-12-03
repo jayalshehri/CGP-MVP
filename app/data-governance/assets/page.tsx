@@ -73,7 +73,7 @@ export default function DataAssets() {
   }
 
   return <main className="dg-page" dir="rtl">
-    <div className="workflow-heading"><div><span>سجل البيانات</span><h1>أصول البيانات</h1><p>سجل موحد لملكية البيانات وتصنيفها وجودتها ومشاركتها.</p></div><button className="workflow-button workflow-primary" disabled={!ready || loading || saving || !!refreshError} onClick={() => setOpen(!open)}>+ إضافة أصل بيانات</button></div>
+    <div className="workflow-heading"><div><span>سجل البيانات</span><h1>أصول البيانات</h1></div><button className="workflow-button workflow-primary" disabled={!ready || loading || saving || !!refreshError} onClick={() => setOpen(!open)}>+ إضافة أصل بيانات</button></div>
     {error && <p className="workflow-error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {refreshError && <p role="status">{refreshError}</p>}

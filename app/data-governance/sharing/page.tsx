@@ -117,10 +117,6 @@ export default function SharingPage() {
         <div>
           <span>المشاركة</span>
           <h1>طلبات مشاركة البيانات</h1>
-          <p>
-            سجل مستقل لطلب المشاركة ومراجعته واعتماده، مرتبط بأصل البيانات
-            والمسوغ النظامي.
-          </p>
         </div>
         <button
           className="workflow-button workflow-primary"

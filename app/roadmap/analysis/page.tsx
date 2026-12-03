@@ -149,7 +149,6 @@ function PortfolioAnalysisContent() {
         <PortfolioTabs current="analysis" params={params} />
         <header className={styles.heading}>
           <h1>تحليل المحفظة</h1>
-          <p>اعرف ما يحتاج استكمالًا، وكيف تتوزع المشاريع المعروضة.</p>
         </header>
         {error && <p className="roadmap-alert" role="alert">{error}</p>}
         {!error && <ReadNotice statuses={[reads.projects]} />}

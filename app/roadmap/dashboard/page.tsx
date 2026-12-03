@@ -177,7 +177,7 @@ function RoadmapDashboardContent() {
         <PortfolioTabs current="roadmap" params={params} />
 
         <header className={styles.heading}>
-          <div><h1>خارطة طريق المشاريع</h1><p>توزيع المشاريع على ثلاث سنوات حسب الأولوية.</p></div>
+          <div><h1>خارطة طريق المشاريع</h1></div>
           <details ref={reports} className={styles.reports} onKeyDown={event => {
             if (event.key === "Escape" && event.currentTarget.open) { event.preventDefault(); closeReports(); }
           }}>

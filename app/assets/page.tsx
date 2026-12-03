@@ -51,7 +51,7 @@ export default function AssetsPage() {
     } catch (e) { setFormError(errorMessage(e)); }
     finally { setBusy(false); }
   }
-  return <RegisterScreen title="سجل الأصول" description="جرد الأصول وملاكها وأولويات المراجعة." rows={rows} loading={register.loading} error={register.error} reload={register.reload} notice={notice}
+  return <RegisterScreen title="سجل الأصول" rows={rows} loading={register.loading} error={register.error} reload={register.reload} notice={notice}
     add={register.manage ? {label:"إضافة أصل",run:()=>begin(null)} : undefined}
     quick={[{key:"critical",label:"أصول حرجة",match:a=>a.criticality==="critical"&&a.status!=="retired"},{key:"overdue",label:"مراجعة متأخرة",match:due},{key:"missing",label:"بيانات ناقصة",match:missing}]}
     filters={[{label:"النوع",options:opts(types),value:a=>a.asset_type},{label:"مالك العمل",options:optionsFrom(rows,a=>a.business_owner),value:a=>a.business_owner},{label:"الأهمية",options:[...opts(strengths),["unknown","غير مقيّمة"]],value:a=>a.criticality??"unknown"},{label:"الحالة",options:opts(states),value:a=>a.status},{label:"البيئة",options:opts(environments),value:a=>a.environment}]}

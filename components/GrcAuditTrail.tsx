@@ -241,7 +241,7 @@ export default function GrcAuditTrail({ controlId, projectId, reliableRead = fal
     </div>
       {globalLink && controlId && <Link href={`/audit?control=${controlId}`}>فتح في السجل العام ←</Link>}
     </header>
-    <AuditFilters compact={compact} active={filters}><div className={styles.filters}>
+    <AuditFilters compact={compact} active={filters}><div data-filter-row="" className={styles.filters}>
       {full && !controlId && <label>الإطار التنظيمي<select value={framework} disabled={!frameworks.length} onChange={e => change(setFramework, e.target.value)}>
         <option value="">جميع الأطر</option>{frameworks.map(item => <option key={item.id} value={item.id}>{item.code} — {item.name_ar}</option>)}
       </select></label>}

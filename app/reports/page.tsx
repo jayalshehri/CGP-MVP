@@ -74,7 +74,7 @@ export default function ReportsPage(){
 
  return <main dir="rtl" className="workflow-page cgp-report-page">
   <section>
-   <WorkflowHeading title="تقارير الالتزام" description="مؤشرات لحظية مستخرجة من بيانات الضوابط والأدلة في CGP." action={<div className="report-actions"><button onClick={()=>window.print()} className="workflow-button">تصدير PDF</button><button onClick={exportCsv} className="workflow-button workflow-primary">تصدير CSV</button></div>}/>
+   <WorkflowHeading title="تقارير الالتزام" action={<div className="report-actions"><button onClick={()=>window.print()} className="workflow-button">تصدير PDF</button><button onClick={exportCsv} className="workflow-button workflow-primary">تصدير CSV</button></div>}/>
    {error&&<div style={errorBox}>{error}</div>}
    <div className="workflow-tabs report-frameworks" role="group" aria-label="الإطار التنظيمي">{frameworks.map(f=><button aria-pressed={selectedFramework===f.code} key={f.id} onClick={()=>setSelectedFramework(f.code)}><b dir="ltr">{f.code}</b><span>{f.name_ar}</span></button>)}</div>
    <p className="dashboard-context">التقرير الحالي: <strong>{selected?.name_ar}</strong> · الإصدار {selected?.version} · {scopedControls.length} ضابط</p>

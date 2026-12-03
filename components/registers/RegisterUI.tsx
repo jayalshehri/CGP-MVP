@@ -88,7 +88,7 @@ export type QuickFilter<T> = { key: string; label: string; match: (row: T) => bo
 export type RegisterFilter<T> = { label: string; options: [string, string][]; value: (row: T) => string };
 export type RegisterColumn<T> = { label: string; view: (row: T) => ReactNode; mobile?: boolean };
 type Props<T> = {
-  title: string; description: string; rows: T[]; loading: boolean; error: boolean; reload: () => void;
+  title: string; rows: T[]; loading: boolean; error: boolean; reload: () => void;
   add?: { label: string; run: () => void }; secondary?: ReactNode; tools?: ReactNode | ((filtered: T[]) => ReactNode); context?: ReactNode;
   quick: QuickFilter<T>[]; filters: RegisterFilter<T>[]; columns: RegisterColumn<T>[]; searchText: (row: T) => string;
   searchHint: string; initialQuick?: string; notice?: string; children?: ReactNode;
@@ -110,7 +110,7 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
   const visible = filtered.slice(at * cap, at * cap + cap);
   const reset = () => { setQuick("all"); setFilters({}); setSearch(""); setPage(0); };
   return <main dir="rtl" className={s.page}>
-    <header className={s.header}><div><span className={s.eyebrow}>العمليات</span><h1>{p.title}</h1><p>{p.description}</p></div>
+    <header className={s.header}><div><span className={s.eyebrow}>العمليات</span><h1>{p.title}</h1></div>
       <div className={s.actions}>{p.secondary}{p.add && !p.loading && !p.error && <button className={s.primary} onClick={p.add.run} type="button">+ {p.add.label}</button>}</div>
     </header>
     {p.notice && <p role="status" className={s.success}>{p.notice}</p>}
@@ -123,9 +123,9 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
           {p.quick.map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setPage(0);}}>{q.label} <b>{p.rows.filter(q.match).length}</b></button>)}
         </div>
         <section className={s.panel} aria-label={p.title}>
-          <div className={s.toolbar}><input type="search" aria-label="البحث في السجل" placeholder={p.searchHint} value={search} onChange={e => {setSearch(e.target.value);setPage(0);}} />{typeof p.tools==="function"?p.tools(filtered):p.tools}</div>
+          <div data-filter-row="" className={s.toolbar}><input type="search" aria-label="البحث في السجل" placeholder={p.searchHint} value={search} onChange={e => {setSearch(e.target.value);setPage(0);}} />{typeof p.tools==="function"?p.tools(filtered):p.tools}</div>
           <details className={s.filters}><summary>الفلاتر{Object.values(filters).some(Boolean) ? ` · ${Object.values(filters).filter(Boolean).length}` : ""}</summary>
-            <div className={s.fields}>{p.filters.map((f,i) => <label key={f.label}>{f.label}<select value={filters[i] ?? ""} onChange={e => {setFilters(old => ({...old,[i]:e.target.value}));setPage(0);}}><option value="">الكل</option>{f.options.map(([k,l]) => <option key={k} value={k}>{l}</option>)}</select></label>)}</div>
+            <div data-filter-row="" className={s.fields}>{p.filters.map((f,i) => <label key={f.label}>{f.label}<select value={filters[i] ?? ""} onChange={e => {setFilters(old => ({...old,[i]:e.target.value}));setPage(0);}}><option value="">الكل</option>{f.options.map(([k,l]) => <option key={k} value={k}>{l}</option>)}</select></label>)}</div>
           </details>
           <div className={s.results}><span role="status">{filtered.length} من {p.rows.length} سجلات</span>{hasFilters && <button className={s.textButton} onClick={reset}>مسح التصفية</button>}</div>
           {visible.length === 0 ? <div className={s.blank}>{hasFilters ? "لا توجد سجلات تطابق خيارات البحث." : "لا توجد سجلات بعد."}</div>

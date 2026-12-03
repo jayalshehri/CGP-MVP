@@ -50,7 +50,6 @@ export default function DataGovernanceReports() {
         <div>
           <span>التقارير</span>
           <h1>لوحة مؤشرات حوكمة البيانات</h1>
-          <p>قراءة تشغيلية لسجل الأصول والجودة والخصوصية والمشاركة والضوابط.</p>
         </div>
       </div>
       {error ? (

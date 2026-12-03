@@ -148,7 +148,7 @@ export default function EvidencePage() {
 
   return <main className="workflow-page evidence-page" dir="rtl">
     <header className="evidence-header">
-      <div><h1>سجل الأدلة</h1><p>استعرض الأدلة المرفوعة وإصداراتها، وتابع حالة كل دليل والضابط المرتبط به.</p></div>
+      <div><h1>سجل الأدلة</h1></div>
       <div className="evidence-header-actions">
         {role==="admin"&&<Link className="evidence-button evidence-export-primary" href="/evidence/export">تنزيل حزمة أدلة التدقيق</Link>}
         <Link className="evidence-button" href="/controls">رفع دليل لضابط <span aria-hidden="true">←</span></Link>

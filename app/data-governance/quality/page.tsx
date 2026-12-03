@@ -125,10 +125,6 @@ export default function DataQualityPage() {
         <div>
           <span>جودة البيانات</span>
           <h1>سجل تقييم جودة البيانات</h1>
-          <p>
-            قياس قابل للتتبع لاكتمال البيانات ودقتها واتساقها وحداثتها لكل أصل
-            بيانات.
-          </p>
         </div>
         <button
           className="workflow-button workflow-primary"
