@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import PolicyPreview from "./PolicyPreview";
 import { requireProfile, type UserRole } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import DraftEditor from "./DraftEditor";
@@ -62,8 +63,19 @@ export default function PoliciesPage() {
   const [message, setMessage] = useState("");
   const [reference, setReference] = useState("");
   const [editor,setEditor] = useState<{row: Version; doc: PolicyDocument} | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const templateEditButton = useRef<HTMLButtonElement>(null);
+  const fromTemplate = useRef(false);
+  function closeEditor() {
+    setEditor(null);
+    if (fromTemplate.current) {
+      setTab(0);
+      requestAnimationFrame(() => templateEditButton.current?.focus());
+    }
+    fromTemplate.current = false;
+    void versions().then(setRows).catch(() => setMessage("حدّث الصفحة لعرض آخر إصدار."));
+  }
   async function openEditor(row: Version) {
-    setTab(1);
     setBusy(true);
     setMessage("");
     try {
@@ -76,6 +88,7 @@ export default function PoliciesPage() {
         bytes = new Uint8Array(await response.arrayBuffer());
       }
       setEditor({row,doc:readPolicyDocument(bytes)});
+      setTab(1);
     } catch { setMessage("تعذر فتح ملف Word. حدّث الصفحة وتحقق من النسخة المحفوظة."); }
     finally { setBusy(false); }
   }
@@ -130,28 +143,49 @@ export default function PoliciesPage() {
       <nav className={styles.tabs} aria-label="أقسام السياسات">{tabs.map((label,index) =>
         (role !== "control_owner" || index === 3) && <button key={label} disabled={busy || Boolean(editor)} aria-current={index === tab ? "page" : undefined}
           onClick={() => {setTab(index); setMessage("");}}>{label}</button>)}</nav>
-      {tab === 0 ? <article className={styles.card}>
-        <small>الهيئة الوطنية للأمن السيبراني</small><h2>{title}</h2>
-        <div className={styles.actions}>
-          <button className={styles.primary} disabled={busy} onClick={() => {
-            if (!pending) void act("create");
-            else if (editableDraft(pending)) void openEditor(pending);
-            else setTab(stage(pending));
-          }}>
-            {pending && !editableDraft(pending) ? "فتح الإصدار قيد العمل" : "تعديل داخل مدار"}</button>
-          <a href={pdf} target="_blank" rel="noreferrer">معاينة PDF</a><a href={word} download>تنزيل قالب Word</a>
+      <section hidden={tab !== 0} aria-label="قوالب الهيئة">
+        <div className={styles.templateLayout}>
+          <div className={styles.templateList}>
+            <button type="button" className={styles.templateName} aria-expanded={previewOpen}
+              aria-controls="template-preview" onClick={() => setPreviewOpen(true)}>{title}</button>
+          </div>
+          <section id="template-preview" className={styles.preview} aria-label="معاينة قالب الهيئة">
+            {previewOpen ? <>
+              <div className={styles.previewHeader}>
+                <h2>{title}</h2>
+                <div className={styles.actions}>
+                  <button className={styles.primary} ref={templateEditButton} disabled={busy} onClick={() => {
+                    fromTemplate.current = true;
+                    if (!pending) void act("create");
+                    else if (editableDraft(pending)) void openEditor(pending);
+                    else { fromTemplate.current = false; setTab(stage(pending)); }
+                  }}>{pending && !editableDraft(pending) ? "فتح الإصدار قيد العمل" : "تعديل داخل مدار"}</button>
+                  <details className={styles.more}><summary>المزيد</summary>
+                    <div><a href={word} download>تنزيل قالب Word</a>
+                    <a href={pdf} target="_blank" rel="noreferrer">فتح ملف PDF الأصلي</a></div>
+                  </details>
+                </div>
+              </div>
+              <PolicyPreview source={pdf}/>
+            </> : <p className={styles.previewHint}>اختر السياسة لعرض القالب.</p>}
+          </section>
         </div>
-      </article> : <>
+      </section>
+      {editor ? <article className={styles.card}>
+        <h2>{title}</h2>
+        <DraftEditor doc={editor.doc} name={editor.row.filename ?? title + ".docx"}
+          busy={busy} save={file => act("upload",editor.row,file)} close={closeEditor}/>
+      </article> : tab !== 0 && <>
         {!rows.some(row => stage(row) === tab) && <p className={styles.card}>{["","لا توجد مسودات. ابدأ من قوالب الهيئة.","لا توجد سياسات بانتظار المراجعة أو النشر.","تظهر هنا النسخة السارية بعد الاعتماد والنشر."][tab]}</p>}
         {rows.filter(row => stage(row) === tab).map(row => <article key={row.version} className={styles.card}>
           <small>{labels[row.status]} · الإصدار {row.version}</small><h2>{title}</h2>
           {row.approval_reference && <p>مرجع الاعتماد · {row.approval_reference} · {row.approved_at?.slice(0,10)}</p>}
           {row.filename && <button onClick={() => download(row).catch(() => setMessage("تعذر تنزيل نسخة السياسة."))}>تنزيل {row.filename}</button>}
           {row.status === "draft" && <>
-            {editor && editor.row.version === row.version ? <DraftEditor doc={editor.doc} name={editor.row.filename ?? "سياسة الاستخدام المقبول للأصول.docx"}
-              busy={busy} save={file => act("upload",editor.row,file)} close={() => { setEditor(null); void versions().then(setRows).catch(() => setMessage("حدّث الصفحة لعرض آخر إصدار.")); }}/> :
-              editableDraft(row) &&
-              <button className={styles.primary} disabled={busy} onClick={() => openEditor(row)}>تعديل داخل مدار</button>}
+            {editableDraft(row) && <button className={styles.primary} disabled={busy} onClick={() => {
+              fromTemplate.current = false;
+              void openEditor(row);
+            }}>تعديل داخل مدار</button>}
             <a href={word} download>تنزيل قالب Word</a>
             <label>ملف السياسة (Word أو PDF)
               <input type="file" accept=".docx,.pdf" disabled={busy || Boolean(editor)} onChange={event => {

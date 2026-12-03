@@ -57,13 +57,10 @@ export default function ReviewFilePreview({ path, name, bucket = "evidence-files
         setPreview({ kind: "image", url });
         return;
       }
-      const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      if (!live.current) return;
-      pdf.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
       const bytes = await data.arrayBuffer();
       if (!live.current) return;
-      // Canvas only: do not mount PDF scripts, links, forms, or annotation controls.
-      const loading = pdf.getDocument({ data: bytes, enableXfa: false, useWasm: false, maxImageSize: 24_000_000 });
+      const loading = await loadPdfDocument({ data: bytes });
+      if (!live.current) { void loading.destroy().catch(() => {}); return; }
       task.current = loading;
       const document = await loading.promise;
       if (live.current) setPreview({ kind: "pdf", document });
@@ -100,7 +97,13 @@ export default function ReviewFilePreview({ path, name, bucket = "evidence-files
   </section>;
 }
 
-function PdfPages({ document }: { document: PDFDocumentProxy }) {
+export async function loadPdfDocument(source: { data: ArrayBuffer } | { url: string }) {
+  const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  pdf.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
+  return pdf.getDocument({ ...source, enableXfa: false, useWasm: false, maxImageSize: 24_000_000 });
+}
+
+export function PdfPages({ document, label = "صفحات ملف الدليل" }: { document: PDFDocumentProxy; label?: string }) {
   const [pageNumber, setPageNumber] = useState(1);
   const [rendered, setRendered] = useState(0);
   const [errorPage, setErrorPage] = useState(0);
@@ -130,7 +133,7 @@ function PdfPages({ document }: { document: PDFDocumentProxy }) {
   }, [document, pageNumber]);
 
   return <>
-    <nav className="review-preview-pages" aria-label="صفحات ملف الدليل">
+    <nav className="review-preview-pages" aria-label={label}>
       <button type="button" className="review-button" disabled={pageNumber <= 1} onClick={() => setPageNumber(n => n - 1)}>السابقة</button>
       <span role="status">{pageNumber} من {document.numPages}</span>
       <button type="button" className="review-button" disabled={pageNumber >= document.numPages} onClick={() => setPageNumber(n => n + 1)}>التالية</button>
