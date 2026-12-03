@@ -16,6 +16,9 @@ type Version = {
   version: number; revision: number; status: keyof typeof labels;
   filename: string | null; approval_reference: string | null; approved_at: string | null;
 };
+function editableDraft(row: Version) {
+  return row.status === "draft" && (!row.filename || row.filename.toLowerCase().endsWith(".docx"));
+}
 function stage(row: Version) {
   if (row.status === "draft") return 1;
   if (row.status === "review" || row.status === "approved") return 2;
@@ -60,6 +63,7 @@ export default function PoliciesPage() {
   const [reference, setReference] = useState("");
   const [editor,setEditor] = useState<{row: Version; doc: PolicyDocument} | null>(null);
   async function openEditor(row: Version) {
+    setTab(1);
     setBusy(true);
     setMessage("");
     try {
@@ -110,6 +114,7 @@ export default function PoliciesPage() {
       if (current) setTab(stage(current));
       setReference("");
       setMessage(action === "publish" ? "نُشرت النسخة السارية." : "حُفظت التغييرات.");
+      if (action === "create" && current && editableDraft(current)) await openEditor(current);
       return true;
     } catch {
       setMessage("تعذر إكمال الإجراء. راجع حالة الإصدار والملف ثم أعد المحاولة.");
@@ -128,8 +133,12 @@ export default function PoliciesPage() {
       {tab === 0 ? <article className={styles.card}>
         <small>الهيئة الوطنية للأمن السيبراني</small><h2>{title}</h2>
         <div className={styles.actions}>
-          <button className={styles.primary} disabled={busy} onClick={() => pending ? setTab(stage(pending)) : void act("create")}>
-            {pending ? "فتح الإصدار قيد العمل" : "إنشاء مسودة من القالب"}</button>
+          <button className={styles.primary} disabled={busy} onClick={() => {
+            if (!pending) void act("create");
+            else if (editableDraft(pending)) void openEditor(pending);
+            else setTab(stage(pending));
+          }}>
+            {pending && !editableDraft(pending) ? "فتح الإصدار قيد العمل" : "تعديل داخل مدار"}</button>
           <a href={pdf} target="_blank" rel="noreferrer">معاينة PDF</a><a href={word} download>تنزيل قالب Word</a>
         </div>
       </article> : <>
@@ -141,7 +150,7 @@ export default function PoliciesPage() {
           {row.status === "draft" && <>
             {editor && editor.row.version === row.version ? <DraftEditor doc={editor.doc} name={editor.row.filename ?? "سياسة الاستخدام المقبول للأصول.docx"}
               busy={busy} save={file => act("upload",editor.row,file)} close={() => { setEditor(null); void versions().then(setRows).catch(() => setMessage("حدّث الصفحة لعرض آخر إصدار.")); }}/> :
-              (!row.filename || row.filename.toLowerCase().endsWith(".docx")) &&
+              editableDraft(row) &&
               <button className={styles.primary} disabled={busy} onClick={() => openEditor(row)}>تعديل داخل مدار</button>}
             <a href={word} download>تنزيل قالب Word</a>
             <label>ملف السياسة (Word أو PDF)
