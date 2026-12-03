@@ -432,7 +432,7 @@ def all_maturity_levels(browser):
     for rank in range(2, 6):
         fixture.requirements.append(dict(q, id=20+rank, source_row=20+rank, evidence_name=f"دليل مستوى {rank}",
                                          maturity_level=levels[rank], acceptance_pdf_page=92))
-    office = login(browser, fixture, "office", *SIZES["phone"], revision="after")
+    office = login(browser, fixture, "manager", *SIZES["phone"], revision="after")
     office.goto(APP + INDICATOR + "?tab=evidence")
     office.get_by_text("جاهزية الأسئلة وحزمة المجال", exact=True).click()
     board = office.get_by_role("region", name="جاهزية الأسئلة حسب المجال")
