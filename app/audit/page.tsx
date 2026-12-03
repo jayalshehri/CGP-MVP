@@ -25,7 +25,7 @@ function AuditContent() {
 
   useEffect(() => {
     let current = true;
-    void requireProfile(['admin', 'cybersecurity_team']).then(() => { if (current) setAuthorized(true); })
+    void requireProfile(['admin', 'cybersecurity_team', "cyber_director"]).then(() => { if (current) setAuthorized(true); })
       .catch(() => { if (current) setError('سجل التدقيق متاح لمدير النظام وفريق الأمن السيبراني.'); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };

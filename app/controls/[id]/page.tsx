@@ -21,7 +21,7 @@ import { supabase } from "@/lib/supabase";
 import { frequencyLabels, cycleStage, cycleStageLabels } from "@/lib/grc";
 import "./detail.css";
 
-type Control = { id:number; control_code:string; title_ar:string; description_ar:string|null; official_text_ar:string|null; hierarchy_level:string; parent_control_id:number|null; applicability:string|null; source_page:string|null; domain_ar:string; implementation_status:string; evidence_status:string; verification_status:string; due_date:string|null; last_review_date:string|null; control_owner_id:string|null; control_owner:string|null; evidence_owner:string|null; audit_frequency:string; next_audit_date:string|null; frameworks:{code:string,name_ar:string,version:string,is_active:boolean,source_url:string|null}|null; };
+type Control = { id:number; control_code:string; title_ar:string; description_ar:string|null; official_text_ar:string|null; hierarchy_level:string; parent_control_id:number|null; applicability:string|null; source_page:string|null; domain_ar:string; implementation_status:string; evidence_status:string; verification_status:string; due_date:string|null; last_review_date:string|null; control_owner:string|null; evidence_owner:string|null; audit_frequency:string; next_audit_date:string|null; frameworks:{code:string,name_ar:string,version:string,is_active:boolean,source_url:string|null}|null; };
 type HierarchyPeer = { id:number; control_code:string; title_ar:string; official_text_ar:string|null; implementation_status:string };
 const applicabilityLabel=(value:string|null|undefined)=>value==="CSP"?"مقدم الخدمة CSP":value==="CST"?"المشترك CST":null;
 type Evidence = { link_id:number|null;source_control_id:number;version_number:number;valid_until:string|null;uploader_name:string|null;reviewer_display_name:string|null; is_current?:boolean; uploaded_at?:string|null; file_path?:string|null; review_notes?:string|null; reviewed_at?:string|null; id:number; evidence_name?:string|null; file_name?:string|null; description?:string|null; status?:string|null };
@@ -124,7 +124,7 @@ function ControlDetailsContent() {
  finally{if(active)setLoading(false);}})();return()=>{active=false;};},[id,router]);
  const archived=control?.frameworks?.is_active===false;
  const canReview=!archived&&(role==='admin'||role==='cybersecurity_team');
- const canUpload=!archived&&(canReview||role==='control_owner');
+ const canUpload=!archived&&(role==='admin'||role==='control_owner');
  useEffect(()=>{
   let active=true;
   if(!control||!canReview)return;
@@ -266,9 +266,9 @@ function ControlDetailsContent() {
     </>}
 
     {tab===1&&<>
-     {(role==="admin"||role==="cybersecurity_team"||role==="control_owner")&&<AssuranceSection label="إجراءات الحماية">
+     {(role==="admin"||role==="cyber_director")&&<AssuranceSection label="إجراءات الحماية">
       <ControlProtection key={control.id} controlId={control.id} evidence={displayedEvidence.filter(e=>!e.link_id)}
-       readOnly={archived||(role==="control_owner"&&control.control_owner_id!==viewer)}/>
+       readOnly={archived||role!=="admin"}/>
      </AssuranceSection>}
      <section className="detail-card">
       <div className="detail-row-heading"><div><h2>الأدلة الحالية</h2></div>{canUpload&&<Link className="detail-button" href={evidenceHref}>رفع دليل</Link>}</div>

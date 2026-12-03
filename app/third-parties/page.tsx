@@ -128,7 +128,7 @@ export default function ThirdPartiesPage(){
     let live=true;
     void (async()=>{
       try {
-        const session=await requireProfile(["admin","cybersecurity_team"]);
+        const session=await requireProfile(["admin","cyber_director"]);
         const [p,a]=await Promise.all([read<Party>("third_parties"),read<Assessment>("third_party_service_assessments",assessmentSelect)]);
         if(live){setParties(p);setAssessments(a);setAccount({id:session.user.id,role:session.profile.role});setLoadError(false);}
       } catch {if(live)setLoadError(true);}
@@ -212,7 +212,7 @@ export default function ThirdPartiesPage(){
 
   return <RegisterScreen title="سجل تقييم مخاطر الأطراف الخارجية"
     rows={rows} loading={loading} error={loadError} reload={()=>{setLoading(true);setRevision(v=>v+1);}} notice={notice}
-    add={account?{label:"إضافة خدمة خارجية",run:()=>begin("new",null)}:undefined}
+    add={account?.role==="admin"?{label:"إضافة خدمة خارجية",run:()=>begin("new",null)}:undefined}
     searchHint="اسم الطرف أو الخدمة أو المالك أو مرجع العقد"
     searchText={r=>[r.name,r.service,r.relationship_owner,r.service_code,r.contract_reference,r.contract_number].join(" ")}
     quick={[{key:"pre",label:"قبل التعاقد",match:r=>r.service_stage==="pre_contract"},{key:"pending",label:"بانتظار القرار",match:r=>r.assessment?.state==="submitted"},
@@ -292,7 +292,7 @@ export default function ThirdPartiesPage(){
           <p>{chosen.risk_scenario}</p><p>{chosen.treatment_plan}</p><p className={ui.note}>لم تُرحّل الدرجات القديمة إلى التقييم المتحقق.</p>
         </div>
       </Group>}
-      {account&&<div className={ui.actions}>
+      {account?.role==="admin"&&<div className={ui.actions}>
         {a?.state!=="submitted"&&<button className={ui.secondary} onClick={()=>begin("edit")}>تعديل بيانات الخدمة</button>}
         {chosen.service_stage&&chosen.service_stage!=="ended"&&a?.state!=="submitted"&&
           <button className={ui.primary} onClick={()=>{begin("assess");if(a?.state==="decided")setNewCycle(true);}}>{a?.state==="draft"?"إكمال التقييم":a?.state==="decided"?"بدء تقييم جديد":"بدء التقييم"}</button>}

@@ -31,6 +31,7 @@ export default function PrivacyPage() {
   const [notice, setNotice] = useState("");
   const [refreshError, setRefreshError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [canWrite, setCanWrite] = useState(false);
   const [ready, setReady] = useState(false);
   const savingLock = useRef(false);
   const [form, setForm] = useState({
@@ -47,7 +48,8 @@ export default function PrivacyPage() {
     owner_name: "",
   });
   const load = useCallback(async () => {
-    await requireProfile(["admin", "data_governance_team"]);
+    const { profile } = await requireProfile(["admin", "data_director"]);
+    setCanWrite(profile.role === "admin");
     const [{ data: a, error: assetError }, { data: p, error }] = await Promise.all([
       supabase.from("data_assets").select("id,name_ar").order("name_ar"),
       supabase
@@ -84,7 +86,7 @@ export default function PrivacyPage() {
     savingLock.current = true;
     setSaving(true); setError(""); setNotice("");
     try {
-      await requireProfile(["admin", "data_governance_team"]);
+      await requireProfile(["admin"]);
       const { error } = await supabase
         .from("privacy_processing_activities")
         .insert({
@@ -127,7 +129,7 @@ export default function PrivacyPage() {
         </div>
         <button
           className="workflow-button workflow-primary"
-          disabled={!ready || loading || saving || !!refreshError}
+          hidden={!canWrite} disabled={!ready || loading || saving || !!refreshError}
           onClick={() => setOpen((v) => !v)}
         >
           + نشاط معالجة

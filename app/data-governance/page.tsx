@@ -26,7 +26,7 @@ export default function DataGovernancePage() {
 
   useEffect(() => {
     let active = true;
-    requireProfile(["admin", "data_governance_team"])
+    requireProfile(["admin", "data_director"])
       .then(async () => {
         if (!active) return;
         setReady(true);

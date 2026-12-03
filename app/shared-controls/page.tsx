@@ -25,7 +25,7 @@ export default function SharedControlsPage() {
   const [form, setForm] = useState({ shared_control_id: "", data_control_id: "", relationship_type: "partial", source_reference: "" });
 
   async function load(active = true) {
-    const { profile } = await requireProfile(["admin", "cybersecurity_team", "data_governance_team"]);
+    const { profile } = await requireProfile(["admin", "cyber_director", "cybersecurity_team", "data_governance_team"]);
     const results = await Promise.all([
       supabase.from("shared_controls").select("id,shared_control_code,title_ar,source_reference").order("shared_control_code"),
       supabase.from("shared_control_framework_mappings").select("id,shared_control_id,framework_code,control_code,control_title_ar,relationship_type,validation_status,source_reference").order("framework_code")

@@ -50,7 +50,7 @@ export default function AlertsPage() {
     let live = true;
     async function load() {
       try {
-        await requireProfile(["admin", "cybersecurity_team"]);
+        await requireProfile(["admin", "cyber_director", "cybersecurity_team"]);
       } catch {
         if (live) router.replace("/");
         return;

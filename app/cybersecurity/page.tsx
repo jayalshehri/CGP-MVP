@@ -91,12 +91,13 @@ export default function Home() {
             <div className="cgp-dashboard-hero-score"><span>نسبة الالتزام</span><strong>{stats ? `${stats.compliance}%` : "—"}</strong><progress value={stats?.compliance ?? 0} max="100" aria-label="نسبة الالتزام الحالية"/><button type="button" disabled={refreshing} onClick={()=>setRefreshKey(k=>k+1)}>{refreshing?"جاري التحديث...":"تحديث البيانات"}</button></div>
           </header>
           {error&&<div role="alert" style={{background:"#fff2f0",color:"#b42318",padding:16,marginBottom:18,borderRadius:9}}>{error}</div>}
+          {userRole==="nca_external_auditor"&&stats&&<div className="workflow-metrics"><WorkflowMetric label="الضوابط المطبقة ضمن نطاق التدقيق" value={stats.domains.reduce((sum,d)=>sum+d.done,0)}/><WorkflowMetric label="الضوابط غير المطبقة ضمن نطاق التدقيق" value={stats.total-stats.domains.reduce((sum,d)=>sum+d.done,0)}/></div>}
           {stats?.total===0&&<p>لا توجد ضوابط ضمن نطاق صلاحيتك حاليًا.</p>}
           <div className="workflow-metrics cgp-ops-metrics"><WorkflowMetric label="مهام متأخرة" value={stats ? stats.overdue : "—"} tone={stats?.overdue?"danger":"neutral"} icon={<MetricIcon name="clock"/>}/><WorkflowMetric label="تحتاج دليلًا" value={stats ? stats.waiting_evidence : "—"} tone={stats?.waiting_evidence?"warning":"neutral"} icon={<MetricIcon name="evidence"/>}/><WorkflowMetric label="بانتظار قرار مراجعة" value={stats ? stats.pending_review : "—"} tone={stats?.pending_review?"warning":"neutral"} icon={<MetricIcon name="review"/>}/><WorkflowMetric label="تم التحقق" value={stats ? stats.verified : "—"} tone="success" icon={<MetricIcon name="verified"/>}/></div>
-          <section className="cgp-priority-card cgp-ops-priority"><div><span className="cgp-card-eyebrow">القرار التالي</span><h2>إجراء واحد واضح</h2><p>رتّبنا الأولوية حسب التأخير، ثم قرار المراجعة، ثم الأدلة الناقصة.</p></div>{stats&&<NextDecision stats={stats} role={userRole}/>}</section>
+          {userRole!=="nca_external_auditor"&&userRole!=="cyber_director"&&<section className="cgp-priority-card cgp-ops-priority"><div><span className="cgp-card-eyebrow">القرار التالي</span><h2>إجراء واحد واضح</h2><p>رتّبنا الأولوية حسب التأخير، ثم قرار المراجعة، ثم الأدلة الناقصة.</p></div>{(userRole==="admin"||userRole==="cybersecurity_team"||userRole==="control_owner")&&stats&&<NextDecision stats={stats} role={userRole}/>}</section>}
           <section className="cgp-ops-insight-grid" aria-label="ملخص الالتزام">
             <article className="cgp-ops-insight-card cgp-compliance-score">
-              <div className="cgp-ops-insight-heading"><div><span>صورة الالتزام</span><h2>مؤشر الالتزام الحالي</h2></div><Link href="/reports">التقارير ←</Link></div>
+              <div className="cgp-ops-insight-heading"><div><span>صورة الالتزام</span><h2>مؤشر الالتزام الحالي</h2></div>{(userRole==="admin"||userRole==="cybersecurity_team"||userRole==="cyber_director")&&<Link href="/reports">التقارير ←</Link>}</div>
               <div className="cgp-compliance-score-body"><strong>{stats ? `${stats.compliance}%` : "—"}</strong><div><progress value={stats?.compliance ?? 0} max="100" aria-label="نسبة الالتزام الحالية"/><p>{stats ? `${stats.verified} ضابطاً تم التحقق منه من أصل ${stats.total} ضمن نطاقك.` : "جاري احتساب مؤشر الالتزام."}</p></div></div>
             </article>
             <article className="cgp-ops-insight-card">
@@ -104,8 +105,8 @@ export default function Home() {
               <div className="cgp-framework-bars">{stats?.domains.length ? stats.domains.slice(0, 5).map(domain=><div key={domain.name}><div><b>{domain.name}</b><strong>{domain.percentage}%</strong></div><progress value={domain.percentage} max="100" aria-label={`نسبة الالتزام في ${domain.name}`}/><small>{domain.done} من {domain.total} ضابط مطبق</small></div>) : <p className="cgp-ops-empty">لا توجد بيانات كافية لعرض الأطر التنظيمية.</p>}</div>
             </article>
           </section>
-          <GrcAttention key={refreshKey} compact/><div className="cgp-ops-actions">
-            <Link href="/tasks" className="primary">فتح مهامي / التكليفات ←</Link>
+          {userRole!=="nca_external_auditor"&&<GrcAttention key={refreshKey} compact/>}<div className="cgp-ops-actions">
+            {userRole!=="nca_external_auditor"&&<Link href="/tasks" className="primary">فتح مهامي / التكليفات ←</Link>}
             <Link href="/controls" className="secondary">عرض جميع الضوابط</Link>
             {userRole==="control_owner"&&<Link href="/evidence" className="secondary">مركز الأدلة</Link>}
           </div>
@@ -116,7 +117,7 @@ export default function Home() {
 }
 
 function NextDecision({stats,role}:{stats:Dashboard;role:UserRole}) {
- const reviewAllowed=role!=="control_owner";
+ const reviewAllowed=role==="admin"||role==="cybersecurity_team";
  const decision=stats.overdue>0?{href:"/tasks?filter=overdue",count:stats.overdue,title:"عالج المهام المتأخرة",detail:"تجاوزت موعدها وتحتاج متابعة فورية.",tone:"danger"}:reviewAllowed&&stats.pending_review>0?{href:"/review",count:stats.pending_review,title:"اتخذ قرار مراجعة الأدلة",detail:"أدلة جاهزة تنتظر القبول أو الإرجاع.",tone:"info"}:stats.waiting_evidence>0?{href:"/tasks?filter=evidence",count:stats.waiting_evidence,title:"اطلب الأدلة الناقصة",detail:"ابدأ بالضوابط التي لم يرفع لها دليل بعد.",tone:"warning"}:{href:"/controls",count:stats.verified,title:"راجع نطاق الضوابط",detail:"لا توجد عناصر عاجلة ضمن نطاقك الآن.",tone:"success"};
  return <Link href={decision.href} className={`cgp-next-decision ${decision.tone}`}><span className="cgp-next-decision-count">{decision.count}</span><span><strong>{decision.title}</strong><small>{decision.detail}</small></span><b>فتح الإجراء ←</b></Link>;
 }

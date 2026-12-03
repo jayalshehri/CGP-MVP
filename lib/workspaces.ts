@@ -12,6 +12,7 @@ export const dataGovernanceEnabled =
 
 /** Choose an existing workspace after authentication; this grants no access. */
 export function roleHomePath(role: UserRole): string {
+  if (role === "data_director") return "/data-governance/nudee-dashboard";
   if (role === "nudee_owner") return "/data-governance/nudee";
   if (role === "data_governance_team") return "/data-governance/nudee?view=review";
   return "/cybersecurity";
@@ -23,4 +24,28 @@ export function workspaceHome(role: UserRole, workspace: WorkspaceName): string 
   if (workspace === "data" && role === "admin") return "/data-governance/nudee-dashboard";
   const home = roleHomePath(role);
   return (workspace === "data") === home.startsWith("/data-governance/") ? home : null;
+}
+
+const governancePages = new Set(["cybersecurity", "controls", "evidence", "review", "audit", "audit-schedule", "mappings", "reports", "assessments", "dcc-assessment", "tcc-assessment", "osmacc-assessment", "tasks", "shared-controls"]);
+const operationalPages = new Set(["executive", "roadmap", "assets", "vulnerabilities", "risks", "third-parties", "alerts", "applied-controls"]);
+const officePages = new Set(["nudee-dashboard", "nudee-indicator", "nudee", "assets", "quality", "privacy", "sharing", "requests", "reports", "controls"]);
+
+export function canOpenPage(role: UserRole, path: string): boolean {
+  if (role === "admin") return true;
+  const [, section, page, action] = path.split("/");
+  if (section === "data-governance") {
+    if (!workspaceHome(role, "data")) return false;
+    if (page === "change-password") return true;
+    if (role === "nudee_owner") return page === "nudee";
+    if (role === "data_governance_team") return ["nudee", "nudee-dashboard", "nudee-indicator"].includes(page);
+    return !page || officePages.has(page);
+  }
+  if (!workspaceHome(role, "cyber")) return false;
+  if (path === "/change-password") return true;
+  if (section === "evidence" && page === "export") return false;
+  if (section === "controls" && (page === "bulk-assign" || action === "assign")) return role === "cybersecurity_team";
+  if (section === "controls" && action === "evidence") return role === "control_owner";
+  if (role === "cyber_director") return governancePages.has(section) || operationalPages.has(section);
+  if (role === "cybersecurity_team") return governancePages.has(section);
+  return ["cybersecurity", "controls", "evidence"].includes(section) || (role === "control_owner" && section === "tasks");
 }

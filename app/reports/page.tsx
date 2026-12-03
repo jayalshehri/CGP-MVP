@@ -27,7 +27,7 @@ export default function ReportsPage(){
  const [controls,setControls]=useState<Control[]>([]); const [evidence,setEvidence]=useState<Evidence[]>([]); const [frameworks,setFrameworks]=useState<Framework[]>([]); const [selectedFramework,setSelectedFramework]=useState("ECC");
  useEffect(()=>{(async()=>{
   try {
-   await requireProfile(["admin","cybersecurity_team"]);
+   await requireProfile(["admin","cybersecurity_team", "cyber_director"]);
   } catch (authError) {
    const message=authError instanceof Error?authError.message:"";
    router.replace(message.includes("تسجيل الدخول")?"/login":"/");

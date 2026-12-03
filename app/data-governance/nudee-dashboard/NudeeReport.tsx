@@ -46,7 +46,7 @@ function evidenceProgress(r:Requirement,assignment?:Assignment){
 function percent(n:number,d:number){return d?Math.round(1000*n/d)/10:0;}
 function fmtPct(n:number,d:number,evaluated?:number){if(!d)return "لا توجد بنود منطبقة";if(evaluated===0)return "لم تتوفر نتيجة تقييم";return percent(n,d).toLocaleString("ar-SA",{maximumFractionDigits:1})+"%";}
 const shortDate = formatRiyadhDate;
-export default function NudeeReport({records,assignments}:{records:Requirement[];assignments:Assignment[]}){
+export default function NudeeReport({records,assignments,readOnly=false}:{records:Requirement[];assignments:Assignment[];readOnly?:boolean}){
  const [scope,setScope]=useState<"original"|"live">("original");
  const original=scope==="original";
  const scoped=useMemo(()=>original?records.filter(r=>r.source_row>=2 && r.source_row<=365):records,[original,records]);
@@ -219,7 +219,7 @@ export default function NudeeReport({records,assignments}:{records:Requirement[]
     <div className={styles.stages}>{stages.map(s=><article key={s.level}><b>المرحلة {s.phase}</b><h3>{s.level}</h3><p>{shortDate(s.start)} – {shortDate(s.end)}</p><div className={styles.track}><div style={{width:percent(s.completed,s.n)+"%"}}/></div><small>{s.completed} / {s.n} مكتمل</small></article>)}<article><b>المرحلة 4</b><h3>المراجعة النهائية الشاملة</h3><p>20 ديسمبر – 31 ديسمبر 2026</p><small>مراجعة شاملة لجميع المستويات</small></article></div>
     {!original&&<section className={styles.finalReviewPanel} aria-label="تحديث المراجعة الشاملة">
      <div><h3>المراجعة النهائية الشاملة</h3><p>المرحلة الرابعة مستقلة عن مستويات النضج الثلاثة. أدخل التقدم المعتمد يدويًا كما في Excel (K15)، مع مبرر يوثق كل تغيير. لا يؤدي تحديثها إلى تعديل حالة امتثال أي دليل.</p><strong>{(finalReviewProgress*100).toLocaleString("ar-SA",{maximumFractionDigits:2})}%</strong></div>
-     <div><button className={styles.actionButton} type="button" aria-haspopup="dialog" onClick={()=>{
+     <div><button hidden={readOnly} disabled={readOnly} className={styles.actionButton} type="button" aria-haspopup="dialog" onClick={()=>{
       setFinalReviewInput(String(Number((finalReviewProgress*100).toFixed(2))));
       setFinalReviewNote("");setFinalReviewNotice("");setDialogOpen(true);
      }}>تحديث المراجعة الشاملة</button>

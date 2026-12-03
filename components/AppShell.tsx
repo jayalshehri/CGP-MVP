@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { roleLabels } from "@/lib/role-labels";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { requireProfile, type UserRole } from "@/lib/auth";
@@ -9,7 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { projectReturn } from "@/lib/strategy-navigation";
 import { compactAssessmentForPath } from "@/lib/assessment-navigation";
 import { protectionRegisterPath, protectionRegisterTitle } from "@/lib/protection-register";
-import { roleHomePath, workspaceHome } from "@/lib/workspaces";
+import { canOpenPage, roleHomePath, workspaceHome } from "@/lib/workspaces";
 
 const navigation = [
   { href: "/cybersecurity", label: "لوحة المتابعة", group: "" },
@@ -34,7 +35,7 @@ const navigation = [
   { href: "/audit-schedule", label: "جدول التدقيق الدوري", group: "الامتثال", auditor: true },
   { href: "/users", label: "إدارة المستخدمين", group: "الإدارة", admin: true },
 ];
-const roleLabels: Record<UserRole, string> = { admin: "مدير النظام", cybersecurity_team: "مدير الامتثال والمراجعة", data_governance_team: "فريق إدارة البيانات", control_owner: "مالك الضابط", nca_external_auditor: "مراجع خارجي — NCA", nudee_owner: "مالك متطلب نُضيء" };
+
 type SearchResult = { id:number; control_code:string; title_ar:string };
 
 function SearchIcon() {
@@ -94,7 +95,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   const area = pathname.startsWith("/data-governance") ? "data" : "cyber";
   const loginHref = "/login/" + area;
   const passwordHref = area === "data" ? "/data-governance/change-password" : "/change-password";
-  const [account, setAccount] = useState<{ name: string; role: UserRole } | null>(null);
+  const [account, setAccount] = useState<{ name: string; role: UserRole; managesUsers: boolean } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [error, setError] = useState("");
@@ -112,8 +113,9 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   }, []);
   useEffect(() => {
     let active = true;
-    requireProfile().then(({ user, profile }) => {
-      if (active) setAccount({ name: profile.display_name || user.email || "حسابي", role: profile.role });
+    requireProfile().then(async ({ user, profile }) => {
+      const managesUsers = profile.role === "admin" && (await supabase.rpc("can_administer_workspace_users")).data === true;
+      if (active) setAccount({ name: profile.display_name || user.email || "حسابي", role: profile.role, managesUsers });
     }).catch(() => { if (active) { setAccount(null); router.replace(loginHref); } });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session && active) { setAccount(null); router.replace(loginHref); }
@@ -121,20 +123,20 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
     return () => { active = false; data.subscription.unsubscribe(); };
   }, [pathname, loginHref, router]);
 
-  const nudeeOnly = account?.role === "nudee_owner";
   const dataOfficeOnly = account?.role === "data_governance_team";
   const wrongArea = account && pathname !== "/shared-controls" && !workspaceHome(account.role, area);
-  const ownerOutsideTasks = nudeeOnly && pathname !== "/data-governance/nudee" && pathname !== passwordHref;
+  const forbidden = account && (!canOpenPage(account.role, pathname) || (pathname.endsWith("/users") && !account.managesUsers));
+  const fallback = account ? roleHomePath(account.role) : loginHref;
   useEffect(() => {
     if (wrongArea) router.replace(loginHref);
-    else if (ownerOutsideTasks) router.replace("/data-governance/nudee");
-  }, [wrongArea, ownerOutsideTasks, loginHref, router]);
+    else if (forbidden) router.replace(fallback);
+  }, [wrongArea, forbidden, fallback, loginHref, router]);
   const workspace = pathname === "/shared-controls" ? "shared" : pathname.startsWith("/data-governance") ? "data" : "cyber";
-  const canManageOffice = account?.role === "admin" || dataOfficeOnly;
+  const canManageOffice = account?.role === "admin" || account?.role === "data_director" || dataOfficeOnly;
   const officeHome = account ? workspaceHome(account.role, "data") ?? "/login/data" : "/login/data";
   const homeHref = workspace === "data" ? officeHome : account ? roleHomePath(account.role) : "/";
   const workspaceLabel = workspace === "data" ? "مكتب إدارة البيانات" : workspace === "shared" ? "مركز المواءمة" : "الأمن السيبراني";
-  const permittedItems = account ? navigation.filter(item => account.role === "nudee_owner" ? item.href === "/data-governance/nudee" : account.role === "data_governance_team" ? Boolean(item.data) && !item.admin : account.role === "nca_external_auditor" ? Boolean(item.auditor) : (!item.admin || account.role === "admin") && (!item.team || account.role === "admin" || account.role === "cybersecurity_team") && (!item.data || account.role === "admin")) : [];
+  const permittedItems = account ? navigation.filter(item => canOpenPage(account.role, item.href) && (!item.href.endsWith("/users") || account.managesUsers)) : [];
   const items = permittedItems.filter(item => workspace === "shared" ? item.href === "/shared-controls" : workspace === "data" ? Boolean(item.data) && item.href !== "/shared-controls" : !item.data && item.href !== "/shared-controls");
   // Pick the most specific route, so a parent cannot hide the active child.
   const assessmentFramework = compactAssessmentForPath(pathname);
@@ -228,20 +230,19 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
     if (error) { setError("تعذر تسجيل الخروج. حاول مرة أخرى."); setSigningOut(false); return; }
     router.replace("/");
   }
-  if (!account || wrongArea || ownerOutsideTasks) {
+  if (!account || wrongArea || forbidden) {
     return <main dir="rtl" className="cgp-loading-screen" role="status">جاري التحقق من صلاحيات الحساب…</main>;
   }
   return <div className={`cgp-workspace ${navCollapsed?"cgp-nav-collapsed":""}`} data-workspace={workspace} dir="rtl">
     <a href="#cgp-content" className="cgp-skip" inert={searchOpen}>انتقل إلى المحتوى</a>
     <header className="cgp-topbar" inert={searchOpen}>
-      {workspace === "cyber" ? (
-        <Link href={homeHref} className="cgp-brand" aria-label="مَدار — الصفحة الرئيسية">
-          <Image src="/madar-orbit.svg" width={46} height={46} alt="" unoptimized />
-          <span>مَدار<small>منصة الحوكمة السيبرانية</small></span>
-        </Link>
-      ) : (
-        <Link href={homeHref} className="cgp-brand" aria-label="CGP — الصفحة الرئيسية"><span className="cgp-brand-mark">CGP</span><span>{workspace === "data" ? "مكتب إدارة البيانات" : "منصة الحوكمة السيبرانية"}<small>{workspace === "data" ? "مؤشر نُضيء" : "منصة موحدة للالتزام والمخاطر"}</small></span></Link>
-      )}
+      <Link href={homeHref} className="cgp-brand" aria-label="مدار — الصفحة الرئيسية">
+        <Image src="/madar-orbit.svg" width={46} height={46} alt="" unoptimized />
+        <span>
+          <strong className="madar-wordmark">مدار</strong>
+          <small>{workspace === "data" ? "مؤشر نُضيء" : "منصة الحوكمة السيبرانية"}</small>
+        </span>
+      </Link>
       <div className="cgp-topbar-tools">
         <button type="button" className="cgp-global-search" aria-label="بحث في مدار" onClick={openSearch} aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls="cgp-search-dialog"><SearchIcon /><span>بحث في مدار</span><kbd dir="ltr" aria-hidden="true">⌘K</kbd></button>
         <details className="cgp-account-menu"><summary aria-label="فتح قائمة الحساب"><span className="cgp-account-avatar" aria-hidden="true">{account?.name?.trim().slice(0, 1) || "ح"}</span><span className="cgp-account"><b>{account?.name || "حسابي"}</b><small>{account ? roleLabels[account.role] : "جاري التحقق من الحساب"}</small></span></summary><div className="cgp-account-panel"><p>{account ? roleLabels[account.role] : "جاري التحقق من الحساب"}</p><button type="button" onClick={signOut} disabled={signingOut} className="cgp-signout">{signingOut ? "جاري الخروج…" : "تسجيل الخروج"}</button></div></details>
@@ -259,7 +260,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
       </section>
     </div>}
     <div className="cgp-workspace-grid" inert={searchOpen}>
-      <aside className="cgp-navigation"><div className="cgp-nav-head"><div className="cgp-nav-caption"><strong className="madar-nav-brand">مَدار</strong><span>{workspaceLabel}</span></div><button type="button" onClick={()=>setNavCollapsed(v=>!v)} aria-label={navCollapsed?"توسيع القائمة":"طي القائمة"} aria-expanded={!navCollapsed}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 18l6-6-6-6"/></svg></button></div><nav aria-label="التنقل الرئيسي">{ungroupedItems.map(linkFor)}{groups.map(group => {
+      <aside className="cgp-navigation"><div className="cgp-nav-head"><strong className="cgp-nav-caption">{workspace === "data" ? "حوكمة البيانات" : workspaceLabel}</strong><button type="button" onClick={()=>setNavCollapsed(v=>!v)} aria-label={navCollapsed?"توسيع القائمة":"طي القائمة"} aria-expanded={!navCollapsed}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 18l6-6-6-6"/></svg></button></div><nav aria-label="التنقل الرئيسي">{ungroupedItems.map(linkFor)}{groups.map(group => {
         const groupItems = items.filter(item => item.group === group);
         if (workspace === "cyber" && groupItems.length === 1 && groupItems[0].href === "/mappings") {
           return linkFor(groupItems[0]);
