@@ -126,7 +126,7 @@ class Fixture:
                     result.append(dict(req, requirement_id=req["id"], specification_code=None, status=status,
                                        submission_id=latest.get("id"), storage_path=latest.get("storage_path"),
                                        file_name=latest.get("file_name"), source_locator=latest.get("source_locator")))
-            elif path == "/rest/v1/rpc/nudee_question_decide" and role == "office":
+            elif path == "/rest/v1/rpc/nudee_question_decide" and role == "manager":
                 approved = [s["id"] for s in self.files if s["assignment_id"] == 4]
                 result = len(self.decisions) + 1
                 self.decisions.insert(0, dict(id=result, domain_name=payload["p_domain"], standard_code=payload["p_code"],
@@ -191,10 +191,10 @@ class Fixture:
                     "nudee_cycles": self.cycles,
                     "nudee_cycle_events": self.cycle_events,
                     "nudee_evidence_mapping": [],
-                    "nudee_specifications": [{"code": "DG.1.1", "page": 20}] if role == "office" else [],
+                    "nudee_specifications": [{"code": "DG.1.1", "page": 20}] if role in ("office", "manager") else [],
                     "nudee_requirements": [r for r in self.requirements if role in ("office","manager") or r["id"] in ids],
                     "nudee_assignments": assigned, "nudee_submissions": self.files,
-                    "nudee_question_decisions": self.decisions if role == "office" else [],
+                    "nudee_question_decisions": self.decisions if role in ("office", "manager") else [],
                 }
                 tables["nudee_audit"] = [a for a in self.audit if any(r["id"] == a["assignment_id"] for r in assigned)]
                 table = path.rsplit("/", 1)[1]
