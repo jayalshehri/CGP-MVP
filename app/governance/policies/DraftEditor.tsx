@@ -5,10 +5,13 @@ import type { ReactNode } from "react";
 import type { PolicyDocument, PolicyLayout } from "./policy-document";
 import styles from "./policies.module.css";
 
-export default function DraftEditor({ doc, name, busy, save, close }: {
+export default function DraftEditor({ doc, name, busy, save, close, initialOrganization="", initialAuthor="", readOnly=false }: {
   doc: PolicyDocument; name: string; busy: boolean;
-  save: (file: File) => Promise<boolean>; close: () => void;
+  initialOrganization?: string; initialAuthor?: string; readOnly?: boolean;
+  save: (file: File, organization:string, author:string) => Promise<boolean>; close: () => void;
 }) {
+  const [organization,setOrganization]=useState(initialOrganization);
+  const [author,setAuthor]=useState(initialAuthor);
   const values = useRef(doc.blocks.map(block => block.text));
   const changed = useRef(new Set<number>());
   const [dirty,setDirty] = useState(false);
@@ -30,7 +33,7 @@ export default function DraftEditor({ doc, name, busy, save, close }: {
   async function persist() {
     setError("");
     try {
-      if (await save(doc.file(values.current,name))) close();
+      if (await save(doc.file(values.current,name),organization.trim(),author.trim())) close();
       else setError("لم تُحفظ التعديلات. إذا حُدّث الإصدار من مستخدم آخر، انسخ تعديلاتك ثم افتح أحدث نسخة.");
     } catch { setError("تعذر حفظ الملف. تعديلاتك ما زالت في المحرر."); }
   }
@@ -40,20 +43,33 @@ export default function DraftEditor({ doc, name, busy, save, close }: {
         {cell.content.map(renderPart)}
       </td>)}</tr>)}
     </tbody></table></div>;
+    if (readOnly) return <p key={key} className={styles.paragraph}>{part.indices.map(i=>doc.blocks[i].text).join(" ")}</p>;
     const heading = /^(Heading|Title)/i.test(part.style);
     return <div key={key} className={heading ? styles.sectionTitle : part.style === "PolicyLevel3" ? styles.subheading : styles.paragraph}>
       {part.indices.map(index => <span key={index} role="textbox" aria-multiline="true"
         aria-label={doc.blocks[index].text.slice(0,90) || "خلية فارغة"}
         contentEditable={busy ? false : "plaintext-only"} suppressContentEditableWarning
-        onInput={e => edit(index,e.currentTarget.innerText)}>{doc.blocks[index].text}</span>)}
+        onInput={e => {
+          const copy=e.currentTarget.cloneNode(true) as HTMLElement;
+          copy.querySelectorAll("[data-policy-field]").forEach(n=>n.replaceWith(n.getAttribute("data-policy-field") ?? ""));
+          edit(index,copy.textContent ?? "");
+        }}>{doc.blocks[index].text.split(/(<اسم الجهة>|<اسم مُعدّ السياسة>)/).map((part,i)=>
+          part==="<اسم الجهة>" || part==="<اسم مُعدّ السياسة>"
+            ? <mark key={i} data-policy-field={part} contentEditable={false}>{(part==="<اسم الجهة>" ? organization : author) || part}</mark>
+            : part)}</span>)}
     </div>;
   }
   return <section className={styles.editor} aria-label="محرر مسودة السياسة">
+    {!readOnly && <div className={styles.fields}>
+      <label>اسم الجهة<input maxLength={160} value={organization} onChange={e=>setOrganization(e.target.value)} /></label>
+      <label>اسم مُعدّ السياسة<input maxLength={160} value={author} onChange={e=>setAuthor(e.target.value)} /></label>
+      {organization && <small>يظهر «{organization}» في جميع مواضع اسم الجهة بالنسخة المحفوظة.</small>}
+    </div>}
     <div className={styles.editBar}>
-      <button type="button" className={styles.primary} disabled={busy || !dirty} onClick={persist}>حفظ كمسودة</button>
+      {!readOnly && <button type="button" className={styles.primary} disabled={busy} onClick={persist}>حفظ كمسودة</button>}
       <button type="button" disabled={busy} onClick={() => {
-        if (!dirty || window.confirm("إغلاق المحرر وتجاهل التعديلات غير المحفوظة؟")) close();
-      }}>إغلاق المحرر</button>
+        if ((!dirty && organization===initialOrganization && author===initialAuthor) || window.confirm("إغلاق المحرر وتجاهل التعديلات غير المحفوظة؟")) close();
+      }}>{readOnly ? "رجوع إلى الإصدار" : "إغلاق المحرر"}</button>
       {dirty && <small role="status">تعديلات غير محفوظة</small>}
     </div>
     {error && <p role="alert">{error}</p>}
