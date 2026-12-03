@@ -150,7 +150,7 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
 
   return <main className="cw-page" dir="rtl" aria-labelledby="crosswalk-title">
     <header className="cw-header">
-      <div><h1 id="crosswalk-title">خريطة مواءمة الضوابط</h1><p>استعرض العلاقات بين الأطر. المواءمة لا تنقل قرار الالتزام أو قبول الدليل.</p></div>
+      <div><h1 id="crosswalk-title">خريطة مواءمة الضوابط</h1></div>
       {actor && !error && <NewMapping choices={choices} onUpdated={updated}/>}
     </header>
     {controlId && <div className="cw-scope"><p>المواءمات المرتبطة بالضابط{scopedLabel && <> · <bdi>{scopedLabel}</bdi></>}</p><Link href="/mappings">عرض الخريطة كاملة</Link></div>}
@@ -330,6 +330,7 @@ function NewMapping({ choices, onUpdated }: { choices: ControlChoice[]; onUpdate
     <summary className="cw-button cw-primary">اقتراح مواءمة</summary>
     <form className="cw-form" onSubmit={event => void submit(event)}>
       {error && <p className="cw-error cw-wide" role="alert">{error}</p>}
+      <p className="cw-wide">المواءمة توثّق العلاقة بين الضابطين. يُراجع قرار الالتزام وقبول الدليل لكل ضابط على حدة.</p>
       <datalist id="cw-controls">{choices.map(choice => <option key={choice.id} value={choice.label}/>)}</datalist>
       <label>الضابط المصدر<input list="cw-controls" value={source} onChange={event => setSource(event.target.value)} required/></label>
       <label>الضابط المرتبط<input list="cw-controls" value={target} onChange={event => setTarget(event.target.value)} required/></label>

@@ -93,7 +93,7 @@ export default function AlertsPage() {
   const uniqueItems = new Set(groups.flatMap(group => group.items.map(item => item.key))).size;
   return (
     <main className={`workflow-page ${dailyStyles.dailyPage}`} dir="rtl">
-      <WorkflowHeading title="المتابعة اليومية" description="تابع التكليفات والتنبيهات التي تتطلب إجراءً." />
+      <WorkflowHeading title="المتابعة اليومية" />
       <DailyOperationsTabs current="alerts" />
       {error ? <p className="cgp-shell-error" role="alert">{error}</p> : <>
         <p className={dailyStyles.alertSummary}><strong>{uniqueItems}</strong> سجلات تحتاج متابعة، دون تكرار.</p>

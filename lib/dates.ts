@@ -1,8 +1,8 @@
 /** Calendar dates throughout the application are Gregorian. Timestamps are shown in Riyadh time. */
 const zone = 'Asia/Riyadh';
-const arabic = { calendar: 'gregory', timeZone: zone } as const;
-const date = new Intl.DateTimeFormat('ar-SA', { ...arabic, dateStyle: 'medium' });
-const dateTime = new Intl.DateTimeFormat('ar-SA', { ...arabic, dateStyle: 'medium', timeStyle: 'short' });
+const arabic = { calendar: 'gregory', numberingSystem: 'latn', timeZone: zone } as const;
+const date = new Intl.DateTimeFormat('ar-SA', { ...arabic, year: 'numeric', month: '2-digit', day: '2-digit' });
+const dateTime = new Intl.DateTimeFormat('ar-SA', { ...arabic, year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: '2-digit' });
 const time = new Intl.DateTimeFormat('ar-SA', { ...arabic, timeStyle: 'medium' });
 const iso = new Intl.DateTimeFormat('en-CA', {
   calendar: 'gregory', numberingSystem: 'latn', timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',

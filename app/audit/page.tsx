@@ -42,7 +42,7 @@ function AuditContent() {
     return () => { current = false; };
   }, [authorized, riskOpen]);
   return <main className="workflow-page audit-trail-page" dir="rtl">
-    <WorkflowHeading title="سجل التدقيق" description="راجع التغييرات المسجّلة في المنصة، ومن أجراها ومتى. افتح الحدث لمقارنة القيم قبل التغيير وبعده." />
+    <WorkflowHeading title="سجل التدقيق" />
     {loading && <p role="status">جارٍ تحميل سجل التدقيق…</p>}
     {error && <p className="cgp-shell-error" role="alert">{error}</p>}
     {authorized && <>

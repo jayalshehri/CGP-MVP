@@ -9,7 +9,7 @@ export const metadata = { title: "مؤشر نُضيء | مكتب إدارة ال
 export default function IndicatorPage() {
   return <main className={styles.root} dir="rtl">
     <header className="office-hero">
-      <div><h1>مؤشر نُضيء</h1><p>تابع جاهزية الأدلة ونتائج دورات التقييم.</p></div>
+      <div><h1>مؤشر نُضيء</h1></div>
     </header>
     <Suspense fallback={<p role="status">جارٍ تحميل مؤشر نُضيء…</p>}><IndicatorDashboard /></Suspense>
   </main>;

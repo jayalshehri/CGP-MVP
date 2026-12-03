@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { requireProfile } from "@/lib/auth";
@@ -64,7 +64,9 @@ function usePanel<T>(load:(a:Auth)=>Promise<T>){
  useEffect(()=>{const timeout=setTimeout(()=>void refresh(),0);return ()=>clearTimeout(timeout);},[refresh]);
  async function command(action:string,data:Values){
   if(busy)return false;setBusy(true);setNotice("");setError("");
-  try{const result=await supabase.rpc("cgp_assurance",{p_action:action,p_data:data});if(result.error)throw result.error;
+  try{const result=action==="document_control_protection"
+    ? await supabase.rpc(action,data)
+    : await supabase.rpc("cgp_assurance",{p_action:action,p_data:data});if(result.error)throw result.error;
    await refresh();setNotice("تم الحفظ.");return true;
   }catch(e){setError(msg(e));return false;}finally{setBusy(false);}
  }
@@ -110,13 +112,13 @@ function Named({items,id}:{items:Person[];id:string|null}){return <>{id?items.fi
 function Unlink({busy,command,kind,id,item}:{busy:boolean;command:Command;kind:string;id:number;item?:number}){
  return <button type="button" disabled={busy} onClick={()=>void command("unlink",{kind,id,item_id:item})}>فك الربط</button>;
 }
-function NewControl({people,busy,create}:{people:Person[];busy:boolean;create:(d:Values)=>Promise<unknown>}){
- return <Form label="تسجيل ضابط مطبّق" busy={busy} button="حفظ الضابط" onSubmit={d=>void create({name:val(d,"name"),scope:val(d,"scope"),owner_id:val(d,"owner"),due:val(d,"due")})}>
+function NewControl({people,busy,create,children}:{people:Person[];busy:boolean;create:(d:Values)=>Promise<unknown>;children?:ReactNode}){
+ return <Form label="تسجيل ضابط مطبّق" busy={busy} button="حفظ الإجراء" onSubmit={d=>void create({name:val(d,"name"),scope:val(d,"scope"),owner_id:val(d,"owner"),due:val(d,"due"),evidence_id:num(d,"evidence")})}>
   <F label="اسم الإجراء الفعلي"><input name="name" required maxLength={180}/></F>
   <F label="نطاق التنفيذ"><textarea name="scope" required maxLength={1200} rows={2}/></F>
-  <div className={s.grid}><F label="المسؤول"><select name="owner" required><option value="">اختر المسؤول</option>
+  <div className={s.grid}><F label="المسؤول"><select name="owner" required defaultValue={people.length===1?people[0].user_id:""}><option value="">اختر المسؤول</option>
    {people.map(x=><option key={x.user_id} value={x.user_id}>{x.display_name??"حساب دون اسم"}</option>)}</select></F>
-   <F label="موعد المراجعة"><input name="due" type="date" dir="ltr" required/></F></div>
+   <F label="موعد المراجعة"><input name="due" type="date" lang="en-GB" dir="ltr" required/></F></div>{children}
  </Form>;
 }
 export function AppliedRegister(){
@@ -146,23 +148,70 @@ export function AppliedRegister(){
       <td data-label="المسؤول"><Named items={state.value?.people??[]} id={x.owner_id}/></td><td data-label="المراجعة">{formatRiyadhDate(x.review_due)}{x.review_due<today&&" · متأخرة"}</td>
       <td data-label="التفاصيل"><button type="button" aria-expanded={selected===x.id} onClick={()=>setSelected(selected===x.id?null:x.id)}>
        {selected===x.id?"إخفاء التفاصيل":"فتح الإجراء"}</button></td></tr>)}</tbody></table>}
-   {item&&<article className={s.section} aria-label={item.name_ar}><h2 className={s.title}>{item.name_ar}</h2><p>{item.implementation_scope}</p>
+   {item&&<ProtectionRecord item={item} auth={state.auth} busy={state.busy} command={state.command}/>}
+  </PanelBody>
+ </main>;
+}
+
+function ProtectionRecord({item,auth,busy,command}:{item:Applied;auth:Auth|null;busy:boolean;command:Command}){
+ return <article className={s.section} aria-label={item.name_ar}><h2 className={s.title}>{item.name_ar}</h2><p>{item.implementation_scope}</p>
     <div className={s.meta}><Badge value={item.verification_state}/>آخر تحقق {formatRiyadhDate(item.verification_date)}</div>
     {item.verification_reason&&<p>{item.verification_reason}</p>}
-    {state.auth?.id===item.owner_id&&<Form label="تحديث التنفيذ" busy={state.busy} button="حفظ حالة التنفيذ"
-     onSubmit={d=>void state.command("implementation",{applied_id:item.id,outcome:val(d,"state")})}>
+    {auth?.id===item.owner_id&&<Form label="تحديث التنفيذ" busy={busy} button="حفظ حالة التنفيذ"
+     onSubmit={d=>void command("implementation",{applied_id:item.id,outcome:val(d,"state")})}>
      <F label="التنفيذ"><select name="state" defaultValue={item.implementation_state}>
       {["planned","in_progress","implemented"].map(x=><option key={x} value={x}>{status(x)}</option>)}</select></F>
     </Form>}
-    {state.auth?.team&&state.auth.id!==item.owner_id&&item.implementation_state==="implemented"&&
-     <Form label="تحقق الإجراء" busy={state.busy} button="تسجيل قرار التحقق"
-      onSubmit={d=>void state.command("verify_control",{applied_id:item.id,outcome:val(d,"state"),due:val(d,"due"),reason:val(d,"reason")})}>
+    {auth?.team&&auth.id!==item.owner_id&&item.implementation_state==="implemented"&&
+     <Form label="تحقق الإجراء" busy={busy} button="تسجيل قرار التحقق"
+      onSubmit={d=>void command("verify_control",{applied_id:item.id,outcome:val(d,"state"),due:val(d,"due"),reason:val(d,"reason")})}>
       <div className={s.grid}><F label="قرار التحقق"><select name="state"><option value="verified">تم التحقق</option><option value="returned">إعادة للاستكمال</option></select></F>
        <F label="المراجعة التالية"><input name="due" type="date" defaultValue={item.review_due} dir="ltr" required/></F></div><Reason/>
      </Form>}
-   </article>}
-  </PanelBody>
- </main>;
+   </article>;
+}
+
+type ControlProof = {id:number; evidence_name?:string|null; file_name?:string|null; is_current?:boolean};
+type ProtectionLink = {applied_id:number; evidence_id:number|null; applied_controls:Applied};
+
+export function ControlProtection({controlId,evidence,readOnly}:{controlId:number;evidence:ControlProof[];readOnly:boolean}){
+ const load=useCallback(async(actor:Auth)=>{
+  const [linked,available,owners]=await Promise.all([
+   supabase.from("control_protection_links").select(`applied_id,evidence_id,applied_controls!inner(${appliedFields})`).eq("control_id",controlId),
+   appliedQuery(),actor.team?peopleQuery():null,
+  ]);
+  return {links:tableRows<ProtectionLink>(linked),available:tableRows<Applied>(available),
+   people:owners?tableRows<Person>(owners):[{user_id:actor.id,display_name:"أنا"}]};
+ },[controlId]);
+ const state=usePanel(load);
+ const requestId=useRef<string|null>(null);
+ const [mode,setMode]=useState<"new"|"link"|null>(null);
+ async function save(data:Values){
+  requestId.current??=crypto.randomUUID();
+  if(await state.command("document_control_protection",{p_control:controlId,p_request:requestId.current,p_data:data})){
+   requestId.current=null;
+   setMode(null);
+  }
+ }
+ const proofField=<F label="الدليل المرتبط"><select name="evidence"><option value="">اختياري</option>
+  {evidence.filter(e=>e.is_current).map(e=><option key={e.id} value={e.id}>{e.evidence_name||e.file_name||e.id}</option>)}</select></F>;
+ return <PanelBody state={state}>
+  {state.value?.links.length===0&&<p>لم يُوثّق إجراء حماية لهذا الضابط بعد.</p>}
+  {state.value?.links.map(link=>{
+   const proof=evidence.find(e=>e.id===link.evidence_id);
+   return <div key={link.applied_id}><ProtectionRecord item={link.applied_controls} auth={readOnly?null:state.auth} busy={state.busy} command={state.command}/>
+    {proof&&<a href={`#control-evidence-${proof.id}`}>الدليل · {proof.evidence_name||proof.file_name||proof.id}</a>}</div>;
+  })}
+  {!readOnly&&state.value&&<>
+   <div className={s.head}>
+    <button type="button" disabled={state.busy} aria-expanded={mode==="new"} onClick={()=>setMode(mode==="new"?null:"new")}>توثيق إجراء حماية</button>
+    {!!state.value.available.length&&<button type="button" disabled={state.busy} aria-expanded={mode==="link"} onClick={()=>setMode(mode==="link"?null:"link")}>ربط إجراء قائم أو تحديث دليله</button>}
+   </div>
+   {mode==="new"&&<NewControl people={state.value.people} busy={state.busy} create={save}>{proofField}</NewControl>}
+   {mode==="link"&&<Form label="ربط إجراء بالضابط" busy={state.busy} button="حفظ الربط" onSubmit={d=>void save({applied_id:num(d,"applied"),evidence_id:num(d,"evidence")})}>
+    <ASelect items={state.value.available}/>{proofField}</Form>}
+  </>}
+ </PanelBody>;
 }
 
 export function AssessmentAssurance({itemId,controlId,cycle,actor,role}:{itemId:number;controlId:number;cycle:ScopeInfo;actor:string;role:string}){

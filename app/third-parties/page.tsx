@@ -210,7 +210,7 @@ export default function ThirdPartiesPage(){
     }catch(e){setError(messageFor(e));}finally{setBusy(false);}
   }
 
-  return <RegisterScreen title="سجل تقييم مخاطر الأطراف الخارجية" description="TPRA · قيّم الخدمة قبل التعاقد، وثّق القرار، وتابع المعالجات والمراجعات."
+  return <RegisterScreen title="سجل تقييم مخاطر الأطراف الخارجية"
     rows={rows} loading={loading} error={loadError} reload={()=>{setLoading(true);setRevision(v=>v+1);}} notice={notice}
     add={account?{label:"إضافة خدمة خارجية",run:()=>begin("new",null)}:undefined}
     searchHint="اسم الطرف أو الخدمة أو المالك أو مرجع العقد"

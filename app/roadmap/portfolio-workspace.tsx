@@ -53,7 +53,7 @@ export function PortfolioFilters({ current, params, count, total, compact = fals
     <Select label={label} value={value} choices={choices} set={next => updateStrategyQuery(key, next)} />;
   const resultLabel = count === null ? "عدد النتائج غير متاح" : count !== total ? `عرض ${projectCount(count)} من أصل ${total} في هذا النطاق` : projectCount(count);
   const fields = <>
-    <div className={styles.filterRow}>
+    <div data-filter-row="" className={styles.filterRow}>
       <label className={`${styles.field} ${styles.search}`}><span>بحث</span><input type="search" value={state.q} onChange={event => updateStrategyQuery("q", event.target.value)} placeholder="اسم المشروع أو رمزه" /></label>
       {select("الجهة المالكة", "owner", state.owner, withAll("كل الجهات", owners))}
       {select("الحالة", "status", state.status, withAll("كل الحالات", statusLabels))}
@@ -61,7 +61,7 @@ export function PortfolioFilters({ current, params, count, total, compact = fals
     </div>
     <details className={styles.more}>
       <summary>فلاتر إضافية</summary>
-      <div className={styles.advanced}>
+      <div data-filter-row="" className={styles.advanced}>
         <Select label="سنة التنفيذ والأولوية" value={phase} choices={withAll("كل السنوات", conflictingPhases ? { ...phases, conflict: "اختيار غير متطابق" } : phases)} set={setPhase} />
         {select("نوع العمل", "work_type", state.work_type, withAll("كل الأنواع", workTypes))}
         {select("اكتمال الربط", "mapping", state.mapping, withAll("كل الحالات", mappingCompletenessLabels))}

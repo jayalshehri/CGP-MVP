@@ -124,10 +124,6 @@ export default function PrivacyPage() {
         <div>
           <span>الخصوصية</span>
           <h1>سجل أنشطة معالجة البيانات الشخصية</h1>
-          <p>
-            توثيق الغرض والمسوغ النظامي وفئات البيانات والاحتفاظ والنقل لكل نشاط
-            معالجة.
-          </p>
         </div>
         <button
           className="workflow-button workflow-primary"

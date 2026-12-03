@@ -174,7 +174,6 @@ export default function ReviewPage() {
   return <main className="workflow-page review-page" dir="rtl">
     <header className="review-header">
       <h1>مراجعة الأدلة</h1>
-      <p>اتخذ قرارًا مستقلًا لكل ضابط، حتى لو كان الدليل مشتركًا. قبول الدليل لا يعني أن الضابط مطبّق.</p>
     </header>
     {error && <div className="review-notice review-error" role="alert">{error} <button type="button" className="review-button" onClick={() => void load()}>إعادة المحاولة</button></div>}
     {message && <p className="review-notice" role="status">{message}</p>}
@@ -263,7 +262,7 @@ function ReviewDrawer({ row, versions, reviewer, restriction, busy, error, reaso
         {error && <p className="review-notice review-error" role="alert">{error}</p>}
         {eligible ? <section className="review-decision" aria-label="اتخاذ قرار على الدليل">
           <h3>اتخاذ قرار بشأن الدليل</h3>
-          <p>قبول الدليل لا يعتمد امتثال الضابط.</p>
+          <p>يُراجع الدليل لكل ضابط على حدة، بما في ذلك الدليل المشترك. قبول الدليل لا يعتمد امتثال الضابط.</p>
           {row.link_id === null && row.status === "pending_review" &&
             <button type="button" className="review-button" disabled={busy} onClick={onStart}>بدء المراجعة</button>}
           {expired && <p className="review-inline-note">لا يمكن قبول دليل منتهي الصلاحية.</p>}

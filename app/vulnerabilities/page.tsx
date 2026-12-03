@@ -99,7 +99,7 @@ function VulnerabilityRegister(){
     ])]);
   }
 
-  return <RegisterScreen key={assetId??"all"} title="سجل الثغرات" description="تابع أولوية المعالجة والاستحقاق والتحقق لكل أصل متأثر."
+  return <RegisterScreen key={assetId??"all"} title="سجل الثغرات"
     rows={rows} loading={register.loading} error={register.error} reload={register.reload} notice={notice}
     add={register.manage?{label:"تسجيل ثغرة",run:()=>start("new",null)}:undefined}
     tools={<button type="button" className={ui.secondary} disabled={!rows.length} onClick={exportData}>تصدير قالب الهيئة</button>}
