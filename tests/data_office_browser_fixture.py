@@ -18,9 +18,12 @@ STAMP = "2026-01-04T08:00:00Z"
 
 def profile(role):
     office = role in ("office", "manager")
+    data_role = {"manager": "admin", "office": "data_governance_team", "owner": "nudee_owner"}[role]
     return {
         "user_id": OFFICE if office else OWNER,
-        "role": {"manager": "admin", "office": "data_governance_team", "owner": "nudee_owner"}[role],
+        "role": data_role,
+        "data_role": data_role, "data_active": True,
+        "cyber_role": "admin" if role == "manager" else None, "cyber_active": role == "manager",
         "display_name": "مسؤول المكتب التجريبي" if office else "مالك المتطلب التجريبي",
         "is_active": True,
     }
@@ -91,6 +94,8 @@ class Fixture:
                 result = session(role)
             elif path == "/auth/v1/user":
                 result = session(role)["user"]
+            elif path == "/rest/v1/rpc/can_administer_workspace_users":
+                result = role == "manager"
             elif path == "/rest/v1/profiles":
                 result = profile(role)
             elif path == "/rest/v1/rpc/nudee_question_overview" and role in ("office", "manager"):
