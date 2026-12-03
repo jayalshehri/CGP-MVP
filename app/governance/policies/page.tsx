@@ -6,14 +6,15 @@ import { requireProfile, type UserRole } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import DraftEditor from "./DraftEditor";
 import type { PolicyDocument } from "./policy-document";
+import { displayWord, signatureDate, type PolicySignatures } from "./policy-signatures";
 import styles from "./policies.module.css";
 
 const title = "سياسة الاستخدام المقبول للأصول";
 const word = "/nca/acceptable-use.docx";
 const pdf = "/nca/acceptable-use.pdf";
 const tabs = ["قوالب الهيئة", "المسودات", "الاعتماد", "السياسات المعتمدة"];
-const labels = { draft: "مسودة", review: "قيد المراجعة", approved: "بانتظار النشر", published: "سارية", archived: "إصدار سابق" };
-type Version = {
+const labels = { draft: "مسودة", review: "بانتظار توقيع المدير", approved: "بانتظار النشر", published: "معتمدة", archived: "إصدار سابق" };
+type Version = PolicySignatures & {
   version: number; revision: number; status: keyof typeof labels;
   assigned_approver_id: string | null; assigned_approver_name: string | null;
   filename: string | null; approval_reference: string | null; approved_at: string | null;
@@ -28,7 +29,7 @@ function stage(row: Version) {
 }
 async function versions() {
   const result = await supabase.from("cyber_policy_versions")
-    .select("version,revision,status,filename,approval_reference,approved_at,assigned_approver_id,assigned_approver_name").order("version", { ascending: false });
+    .select("version,revision,status,filename,approval_reference,approved_at,organization_name,document_author,prepared_name,prepared_at,approved_name,assigned_approver_id,assigned_approver_name").order("version", { ascending: false });
   if (result.error) throw result.error;
   return (result.data ?? []) as Version[];
 }
@@ -48,8 +49,12 @@ async function savedBytes(row: Version) {
   for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(2*i,2*i+2),16);
   return bytes;
 }
+async function versionBytes(row: Version) {
+  const bytes = await savedBytes(row);
+  return row.filename?.toLowerCase().endsWith(".docx") ? displayWord(bytes,row) : bytes;
+}
 async function download(row: Version) {
-  const url = URL.createObjectURL(new Blob([await savedBytes(row)]));
+  const url = URL.createObjectURL(new Blob([await versionBytes(row)]));
   const link = document.createElement("a");
   link.href = url;
   link.download = row.filename ?? title;
@@ -62,12 +67,13 @@ export default function PoliciesPage() {
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [viewerName,setViewerName] = useState("");
   const [viewerId, setViewerId] = useState("");
   const [approvers, setApprovers] = useState<{user_id: string; display_name: string; role_code: string}[]>([]);
   const [directoryError, setDirectoryError] = useState(false);
   const [recipient, setRecipient] = useState("");
   const [reference, setReference] = useState("");
-  const [editor,setEditor] = useState<{row: Version; doc: PolicyDocument} | null>(null);
+  const [editor,setEditor] = useState<{row: Version; doc: PolicyDocument; readOnly: boolean} | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const templateEditButton = useRef<HTMLButtonElement>(null);
   const fromTemplate = useRef(false);
@@ -80,20 +86,20 @@ export default function PoliciesPage() {
     fromTemplate.current = false;
     void versions().then(setRows).catch(() => setMessage("حدّث الصفحة لعرض آخر إصدار."));
   }
-  async function openEditor(row: Version) {
+  async function openEditor(row: Version, readOnly=false) {
     setBusy(true);
     setMessage("");
     try {
       const { readPolicyDocument } = await import("./policy-document");
       let bytes;
-      if (row.filename) bytes = await savedBytes(row);
+      if (row.filename) bytes = readOnly ? await versionBytes(row) : await savedBytes(row);
       else {
         const response = await fetch(word);
         if (!response.ok) throw new Error("template");
         bytes = new Uint8Array(await response.arrayBuffer());
       }
-      setEditor({row,doc:readPolicyDocument(bytes)});
-      setTab(1);
+      setEditor({row,doc:readPolicyDocument(bytes),readOnly});
+      setTab(stage(row));
     } catch { setMessage("تعذر فتح ملف Word. حدّث الصفحة وتحقق من النسخة المحفوظة."); }
     finally { setBusy(false); }
   }
@@ -106,6 +112,7 @@ export default function PoliciesPage() {
       const data = await versions();
       const directory = profile.role === "control_owner" ? null : await supabase.rpc("cyber_policy_approvers");
       if (live) {
+        setViewerName(profile.display_name ?? "");
         setViewerId(user.id);
         setApprovers(directory?.data ?? []);
         setDirectoryError(Boolean(directory?.error));
@@ -116,7 +123,7 @@ export default function PoliciesPage() {
     })().catch(() => { if (live) setMessage("تعذر فتح مركز السياسات. تحقق من صلاحية الدخول ثم حدّث الصفحة."); });
     return () => { live = false; };
   }, []);
-  async function act(action: string, row?: Version, file?: File) {
+  async function act(action: string, row?: Version, file?: File, fields?: {organization:string;author:string}) {
     if (busy) return false;
     setBusy(true);
     setMessage("");
@@ -127,8 +134,8 @@ export default function PoliciesPage() {
       const result = await supabase.rpc("cyber_policy_action", {
         p_action: action, p_version: row?.version ?? 0, p_revision: row?.revision ?? 0,
         p_content: file ? await encode(file) : null, p_filename: file?.name ?? null,
-        p_reference: action === "approve" ? reference.trim() : null,
-        ...(action === "submit" ? {p_recipient: recipient} : {})
+        p_reference: action === "approve" ? reference.trim() : fields ? JSON.stringify(fields) : null,
+        ...(action === "preparer_sign" ? {p_recipient: recipient} : {})
       });
       if (result.error) throw result.error;
       const data = await versions();
@@ -136,8 +143,9 @@ export default function PoliciesPage() {
       const current = data.find(item => item.version === result.data);
       if (current) setTab(stage(current));
       setReference("");
-      if (action === "submit") setRecipient("");
-      if (action === "submit" && current) setMessage("أُرسلت المسودة للاعتماد إلى " + current.assigned_approver_name + ".");
+      if (action === "preparer_sign") setRecipient("");
+      if (action === "preparer_sign" && current) setMessage("أُرسلت المسودة للاعتماد إلى " + current.assigned_approver_name + ".");
+      else if (action === "manager_sign") setMessage("اعتُمدت السياسة بتوقيع المدير.");
       else setMessage(action === "publish" ? "نُشرت النسخة السارية." : "حُفظت التغييرات.");
       if (action === "create" && current && editableDraft(current)) await openEditor(current);
       return true;
@@ -147,21 +155,22 @@ export default function PoliciesPage() {
       return false;
     } finally { setBusy(false); }
   }
+  const choices=approvers.filter(person=>person.user_id!==viewerId);
   function approvalForm(row: Version) {
     return <form className={styles.routing} onSubmit={event => {
       event.preventDefault();
-      if (recipient) void act("submit", row);
+      if (recipient) void act("preparer_sign", row);
     }}>
       <label>المُعتمِد
-        <select required value={recipient} disabled={busy || !approvers.length} onChange={event => setRecipient(event.target.value)}>
+        <select required value={recipient} disabled={busy || !choices.length} onChange={event => setRecipient(event.target.value)}>
           <option value="">اختر صاحب صلاحية الاعتماد</option>
-          {approvers.map(person => <option key={person.user_id} value={person.user_id}>
+          {choices.map(person => <option key={person.user_id} value={person.user_id}>
             {person.display_name} · {person.role_code === "admin" ? "مدير المنصة" : "مدير الأمن السيبراني"}
           </option>)}
         </select>
       </label>
-      <button className={styles.primary} disabled={busy || !recipient}>إرسال للاعتماد</button>
-      {!approvers.length && <p role="status">{directoryError ? "تعذر تحميل أسماء المعتمدين. حدّث الصفحة للمحاولة مجددًا." : "لا يوجد حاليًا مستخدم نشط بصلاحية الاعتماد."}</p>}
+      <button className={styles.primary} disabled={busy || !recipient}>توقيع وإرسال للمدير</button>
+      {!choices.length && <p role="status">{directoryError ? "تعذر تحميل أسماء المعتمدين. حدّث الصفحة للمحاولة مجددًا." : "يلزم وجود مُعتمِد نشط آخر للتوقيع بعدك."}</p>}
     </form>;
   }
   return <main className={styles.page} dir="rtl">
@@ -173,7 +182,7 @@ export default function PoliciesPage() {
         (role !== "control_owner" || index === 3) && <button key={label} disabled={busy || Boolean(editor)} aria-current={index === tab ? "page" : undefined}
           onClick={() => {setTab(index); setMessage("");}}>{label}</button>)}</nav>
       <section hidden={tab !== 0} aria-label="قوالب الهيئة">
-        {tab === 0 && previewOpen && pending?.status === "draft" && pending.filename && approvalForm(pending)}
+
         <div className={styles.templateLayout}>
           <div className={styles.templateList}>
             <button type="button" className={styles.templateName} aria-expanded={previewOpen}
@@ -203,12 +212,21 @@ export default function PoliciesPage() {
       </section>
       {editor ? <article className={styles.card}>
         <h2>{title}</h2>
-        <DraftEditor doc={editor.doc} name={editor.row.filename ?? title + ".docx"}
-          busy={busy} save={file => act("upload",editor.row,file)} close={closeEditor}/>
+        <DraftEditor key={editor.row.version+":"+editor.row.revision} initialOrganization={editor.row.organization_name ?? ""} initialAuthor={editor.row.document_author ?? viewerName} readOnly={editor.readOnly} doc={editor.doc} name={editor.row.filename ?? title + ".docx"}
+          busy={busy} save={async (file,organization,author) => {
+            const saved=await act("save_draft",editor.row,file,{organization,author});
+            if (saved) fromTemplate.current=false;
+            return saved;
+          }} close={closeEditor}/>
       </article> : tab !== 0 && <>
         {!rows.some(row => stage(row) === tab) && <p className={styles.card}>{["","لا توجد مسودات. ابدأ من قوالب الهيئة.","لا توجد سياسات بانتظار المراجعة أو النشر.","تظهر هنا النسخة السارية بعد الاعتماد والنشر."][tab]}</p>}
         {rows.filter(row => stage(row) === tab).map(row => <article key={row.version} className={styles.card}>
           <small>{labels[row.status]} · الإصدار {row.version}</small><h2>{title}</h2>
+          {row.prepared_at && <section className={styles.signatures} aria-label="توقيعات الإصدار">
+            <div><strong>توقيع المُعدّ</strong><span>{row.prepared_name}</span><small>{signatureDate(row.prepared_at)}</small></div>
+            <div><strong>توقيع المدير</strong><span>{row.approved_name || ("بانتظار "+row.assigned_approver_name)}</span><small>{signatureDate(row.approved_at)}</small></div>
+          </section>}
+          {row.filename?.toLowerCase().endsWith(".docx") && <button disabled={busy} onClick={()=>void openEditor(row,true)}>معاينة الإصدار المحفوظ</button>}
           {row.approval_reference && <p>مرجع الاعتماد · {row.approval_reference} · {row.approved_at?.slice(0,10)}</p>}
           {row.filename && <button onClick={() => download(row).catch(() => setMessage("تعذر تنزيل نسخة السياسة."))}>تنزيل {row.filename}</button>}
           {row.status === "draft" && <>
@@ -225,10 +243,10 @@ export default function PoliciesPage() {
             {row.filename && approvalForm(row)}
           </>}
           {row.status === "review" && row.assigned_approver_name && <p>بانتظار اعتماد {row.assigned_approver_name}</p>}
-          {row.status === "review" && (!row.assigned_approver_id || (!directoryError && !approvers.some(person => person.user_id === row.assigned_approver_id))) && approvalForm(row)}
+          {row.status === "review" && !directoryError && !approvers.some(person => person.user_id === row.assigned_approver_id) && <button disabled={busy} onClick={()=>act("recover_draft",row)}>إرجاع للمسودات واختيار مدير</button>}
           {row.status === "review" && approver && row.assigned_approver_id === viewerId && <>
-            <label>مرجع قرار الاعتماد<input value={reference} onChange={e => setReference(e.target.value)} maxLength={200}/></label>
-            <div className={styles.actions}><button disabled={busy || !reference.trim()} className={styles.primary} onClick={() => act("approve",row)}>توثيق الاعتماد</button>
+            {!row.prepared_at && <label>مرجع قرار الاعتماد<input value={reference} onChange={e => setReference(e.target.value)} maxLength={200}/></label>}
+            <div className={styles.actions}><button disabled={busy || (!row.prepared_at && !reference.trim())} className={styles.primary} onClick={() => act(row.prepared_at ? "manager_sign" : "approve",row)}>{row.prepared_at ? "توقيع واعتماد" : "توثيق الاعتماد"}</button>
             <button disabled={busy} onClick={() => act("return",row)}>إعادة للتعديل</button></div>
           </>}
           {row.status === "approved" && approver && <div className={styles.actions}><button className={styles.primary} disabled={busy} onClick={() => act("publish",row)}>نشر النسخة المعتمدة</button></div>}
