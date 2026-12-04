@@ -23,7 +23,10 @@ export default function PolicyPreview({ source, title }: { source: string; title
         const text = paragraph.textContent ?? "";
         if (/\p{Script=Arabic}/u.test(text)) paragraph.dir = "rtl";
         else if (/\p{Script=Latin}/u.test(text)) paragraph.dir = "ltr";
-        if (paragraph.style.textAlign === "left") paragraph.style.textAlign = "start";
+      }
+      // Word text boxes can set the alignment on an enclosing SVG rather than the paragraph.
+      for (const element of body.querySelectorAll<HTMLElement | SVGElement>("[style]")) {
+        if (element.style.textAlign === "left") element.style.textAlign = "start";
       }
       if (!controller.signal.aborted) setHtml(
         '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">' +
