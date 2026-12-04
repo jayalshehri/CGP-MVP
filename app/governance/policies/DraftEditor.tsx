@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 import type { PolicyDocument, PolicyLayout } from "./policy-document";
 import styles from "./policies.module.css";
 
-export default function DraftEditor({ doc, name, busy, save, close, initialOrganization="", initialAuthor="", readOnly=false }: {
-  doc: PolicyDocument; name: string; busy: boolean;
+export default function DraftEditor({ noun, doc, name, busy, save, close, initialOrganization="", initialAuthor="", readOnly=false }: {
+  noun: string; doc: PolicyDocument; name: string; busy: boolean;
   initialOrganization?: string; initialAuthor?: string; readOnly?: boolean;
   save: (file: File, organization:string, author:string) => Promise<boolean>; close: () => void;
 }) {
@@ -59,10 +59,10 @@ export default function DraftEditor({ doc, name, busy, save, close, initialOrgan
             : part)}</span>)}
     </div>;
   }
-  return <section className={styles.editor} aria-label="محرر مسودة السياسة">
+  return <section className={styles.editor} aria-label={"محرر مسودة " + noun}>
     {!readOnly && <div className={styles.fields}>
       <label>اسم الجهة<input maxLength={160} value={organization} onChange={e=>setOrganization(e.target.value)} /></label>
-      <label>اسم مُعدّ السياسة<input maxLength={160} value={author} onChange={e=>setAuthor(e.target.value)} /></label>
+      <label>اسم مُعدّ {noun}<input maxLength={160} value={author} onChange={e=>setAuthor(e.target.value)} /></label>
       {organization && <small>يظهر «{organization}» في جميع مواضع اسم الجهة بالنسخة المحفوظة.</small>}
     </div>}
     <div className={styles.editBar}>
@@ -73,7 +73,7 @@ export default function DraftEditor({ doc, name, busy, save, close, initialOrgan
       {dirty && <small role="status">تعديلات غير محفوظة</small>}
     </div>
     {error && <p role="alert">{error}</p>}
-    <article className={styles.paper} aria-label="نص السياسة الكامل" dir="rtl">
+    <article className={styles.paper} aria-label={"نص " + noun + " الكامل"} dir="rtl">
       {doc.layout.map(renderPart)}
     </article>
   </section>;

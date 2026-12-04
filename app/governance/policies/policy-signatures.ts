@@ -67,9 +67,13 @@ export function displayWord(bytes: Uint8Array, row: PolicySignatures) {
           const text=(tr.textContent ?? "").replace(/<[^>]+>|اختر الدور|اضغط هنا لإضافة تاريخ/g,"").trim();
           if (!text) tr.remove();
         }
+        const headers = Array.from(table.getElementsByTagNameNS(ns,"tr")[0].getElementsByTagNameNS(ns,"tc"), cell => cell.textContent?.trim());
         for (const [role,author,signer,date] of entries) {
           const tr=make("tr");
-          for (const value of [role,"",author || signer,signatureDate(date),date ? signer : "بانتظار التوقيع"]) {
+          const fields: Record<string, string | null> = { "الدور": role, "الاسم": author || signer,
+            "التاريخ": signatureDate(date), "التوقيع": date ? signer : "بانتظار التوقيع" };
+          for (const header of headers) {
+            const value = fields[header ?? ""];
             const tc=make("tc");tc.append(paragraph(value || "—"));tr.append(tc);
           }
           table.append(tr);
