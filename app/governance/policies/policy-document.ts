@@ -71,6 +71,9 @@ export function readPolicyDocument(bytes: Uint8Array) {
               span: Number(cell.getElementsByTagNameNS(wordNS,"gridSpan")[0]?.getAttributeNS(wordNS,"val")) || 1,
               content:layout(cell)
             })));
+        const firstCell = rows[0]?.[0]?.content[0];
+        if (firstCell?.type === "paragraph" && firstCell.indices.map(i => blocks[i].text).join("").trim() === "التوقيع")
+          rows.forEach(row => row.reverse());
         content.push({type:"table",rows});
       } else if (el.localName !== "del") content.push(...layout(el));
     }

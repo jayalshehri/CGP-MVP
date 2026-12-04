@@ -24,6 +24,10 @@ export default function PolicyPreview({ source, title }: { source: string; title
         if (/\p{Script=Arabic}/u.test(text)) paragraph.dir = "rtl";
         else if (/\p{Script=Latin}/u.test(text)) paragraph.dir = "ltr";
       }
+      // Some Arabic source files store the signing columns from left to right.
+      for (const table of body.querySelectorAll("table")) {
+        if (table.rows[0]?.cells[0]?.textContent?.trim() === "التوقيع") table.dir = "ltr";
+      }
       // Word text boxes can set the alignment on an enclosing SVG rather than the paragraph.
       for (const element of body.querySelectorAll<HTMLElement | SVGElement>("[style]")) {
         if (element.style.textAlign === "left") element.style.textAlign = "start";

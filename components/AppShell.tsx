@@ -17,6 +17,7 @@ const navigation = [
   { href: "/executive", label: "اللوحة التنفيذية", group: "", team: true },
   { href: "/reports", label: "التقارير", group: "", team: true },
   { href: "/governance/policies", label: "السياسات", group: "الحوكمة" },
+  { href: "/governance/standards", label: "المعايير", group: "الحوكمة" },
   { href: "/controls", label: "الضوابط", group: "الامتثال", auditor: true },
   { href: "/data-governance/nudee-dashboard", label: "الرئيسية", group: "", data: true },
   { href: "/data-governance/nudee-indicator", label: "مؤشر نُضيء", group: "", data: true },
@@ -46,6 +47,7 @@ function SearchIcon() {
 function NavIcon({ href }: { href: string }) {
   const paths: Record<string, string> = {
     "/": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+    "/governance/standards": "M4 4h15v16H4z M8 8h7 M8 12h7 M8 16h4",
     "/governance/policies": "M5 3h10l4 4v14H5z M15 3v5h4 M8 12h8 M8 16h6",
     "/controls": "M5 3h14v18H5z M8 7h8 M8 12h8 M8 17h5",
     "/tasks": "M5 4h14v17H5z M9 3h6v3H9z M8 13l3 3 5-6",
