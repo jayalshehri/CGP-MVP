@@ -237,7 +237,7 @@ export default function DocumentCenter({ kind }: { kind: Kind }) {
                     else if (editableDraft(pending)) void openEditor(pending);
                     else { fromTemplate.current = false; setTab(stage(pending)); }
                   }}>{pending && !editableDraft(pending) ? "فتح الإصدار قيد العمل" : pending ? "تعديل داخل مدار" : "إنشاء مسودة"}</button>
-                  {isStandard && <a href="/governance/policies?template=network-security">سياسة أمن الشبكات</a>}
+                  {selected === "standard-network-security" && <a href="/governance/policies?template=network-security">سياسة أمن الشبكات</a>}
                   <a href={wordUrl(selected)} download>تنزيل قالب Word</a>
                 </div>
               </div>
