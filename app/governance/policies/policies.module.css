@@ -54,3 +54,10 @@
 .fields,.signatures {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;padding:14px;border:1px solid #cbded7;border-radius:10px;background:#f1f7f5;margin:10px 0 18px}
 .fields label {margin:0}.fields small {grid-column:1/-1}
 .signatures div {display:grid;gap:2px;padding-inline-start:12px;border-inline-start:3px solid #478174}
+
+.wordPreview { width:100%; height:min(75vh,850px); border:0; border-top:1px solid #d4e1df; }
+.templateList { max-height:75vh; overflow:auto; }
+.additions,.deletions { margin-block:12px; padding:12px 16px; border-inline-start:4px solid; overflow-wrap:anywhere; }
+.additions { background:#edf8f0; border-color:#347447; }
+.deletions { background:#fbefef; border-color:#a45454; }
+@media(max-width:800px) { .templateList { max-height:30vh; } }
