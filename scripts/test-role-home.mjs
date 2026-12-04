@@ -31,3 +31,10 @@ assert.equal(canOpenPage("nca_external_auditor", "/audit-schedule"), false);
 assert.equal(canOpenPage("control_owner", "/controls/1/evidence/new"), true);
 assert.equal(canOpenPage("nudee_owner", "/data-governance/nudee-indicator"), false);
 assert.equal(canOpenPage("data_director", "/reports"), false);
+
+for (const path of ["/governance/policies", "/governance/standards"]) {
+  for (const role of ["admin", "cyber_director", "cybersecurity_team", "control_owner"])
+    assert.equal(canOpenPage(role, path), true);
+  for (const role of ["nca_external_auditor", "nudee_owner", "data_governance_team", "data_director"])
+    assert.equal(canOpenPage(role, path), false);
+}

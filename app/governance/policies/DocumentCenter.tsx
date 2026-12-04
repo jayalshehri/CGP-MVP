@@ -257,7 +257,7 @@ export default function DocumentCenter({ kind }: { kind: Kind }) {
       </article> : tab !== 0 && <>
         {!rows.some(row => stage(row) === tab) && <p className={styles.card}>{["","لا توجد مسودات. ابدأ من قوالب الهيئة.","لا توجد وثائق بانتظار المراجعة أو النشر.","تظهر هنا النسخة السارية بعد الاعتماد والنشر."][tab]}</p>}
         {rows.filter(row => stage(row) === tab).map(row => <article key={row.policy_id + ":" + row.version} className={styles.card}>
-          <small>{labels[row.status]} · الإصدار {row.version}</small><h2>{policyTitle(row.policy_id)}</h2>
+          <small>{isStandard && row.status === "published" ? "معتمد" : labels[row.status]} · الإصدار {row.version}</small><h2>{policyTitle(row.policy_id)}</h2>
           {row.prepared_at && <section className={styles.signatures} aria-label="توقيعات الإصدار">
             <div><strong>توقيع المُعدّ</strong><span>{row.prepared_name}</span><small>{signatureDate(row.prepared_at)}</small></div>
             <div><strong>توقيع المدير</strong><span>{row.approved_name || ("بانتظار "+row.assigned_approver_name)}</span><small>{signatureDate(row.approved_at)}</small></div>
