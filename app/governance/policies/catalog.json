@@ -1,0 +1,157 @@
+[
+  {
+    "id": "corporate-cybersecurity",
+    "title": "السياسة العامة للأمن السيبراني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/20baa197-457f-4089-b293-d71b417f9d04_POLICY_Corporate_Cybersecurity_template_ar_FINAL.docx"
+  },
+  {
+    "id": "compliance-with-cybersecurity-legislation-and-regulations",
+    "title": "سياسة الالتزام بتشريعات وتنظيمات الأمن السيبراني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/759b8012-03a8-49c5-9c1a-01daaf678fdb_POLICY_Compliance_With_Cybersecurity_Legislation_And_Regulations_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "configuration-and-hardening",
+    "title": "سياسة الإعدادات والتحصين",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/c29ce839-1be4-4355-9101-e2b8cdea800a_POLICY_Configuration_and_Hardening_template_ar_FINAL-.docx"
+  },
+  {
+    "id": "anti-malware",
+    "title": "سياسة الحماية من البرمجيات الضارة",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/50fa424d-2c0b-425f-8524-7a8186648447_POLICY_Anti-malware_template_ar_FINAL.docx"
+  },
+  {
+    "id": "servers-security",
+    "title": "سياسة أمن الخوادم",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/b098a92b-6672-4b24-ac5a-9ff56cf26eef_POLICY_Servers_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "network-security",
+    "title": "سياسة أمن الشبكات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/14a6a62b-1554-4706-986d-65bd52baf8f9_POLICY_Network_Security_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "email-security",
+    "title": "سياسة أمن البريد الإلكتروني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/50cd72e7-466f-41b1-bc4c-673a13131323_POLICY_Email_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "acceptable-use",
+    "title": "سياسة الاستخدام المقبول للأصول",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/f799bda8-0584-4240-9ce0-c79a6f9e96cd_POLICY_Asset_Acceptable_Use_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "cybersecurity-review-and-audit",
+    "title": "سياسة مراجعة وتدقيق الأمن السيبراني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/cb2b3f08-c863-4953-94c9-e9899cc47267_POLICY_Cybersecurity_Review_and_Audit_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "identity-and-access-management",
+    "title": "سياسة إدارة هويات الدخول والصلاحيات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/e7823fbb-4434-4a5a-9e7d-a01071ae5db0_POLICY_Identity_and_Access_Management_template_ar_FINAL.docx"
+  },
+  {
+    "id": "human-resources",
+    "title": "سياسة الأمن السيبراني للموارد البشرية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/35b9bde1-6531-4613-9f84-dbc1a1e2e7b7_POLICY_Human_Resources_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "cybersecurity-event-logs-and-monitoring-management",
+    "title": "سياسة إدارة سجلات الأحداث ومراقبة الأمن السيبراني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/6b705455-d868-4c1e-92f4-19ab6ed41850_POLICY_Cybersecurity_Event_Logs_and_Monitoring_Management_template_ar_FINAL.docx"
+  },
+  {
+    "id": "patch-management",
+    "title": "سياسة إدارة حزم التحديثات والإصلاحات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/6342048e-d4fa-48df-a998-359e2bdb75d6_POLICY_Patch_Management_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "workstations-and-mobile-devices-and-byod-security",
+    "title": "سياسة أمن أجهزة المستخدمين والأجهزة المحمولة والأجهزة الشخصية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/d5b118f0-95d7-4f71-b9d0-faca6a65e077_POLICY_Workstations_and_Mobile_Devices_and_BYOD_Security_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "third-party-cybersecurity",
+    "title": "سياسة الأمن السيبراني المتعلّق بالأطراف الخارجية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/a10a4244-25f3-41ec-8e8d-9ae7b43d5a1c_POLICY_Third_Party_Cybersecurity_template_ar_FINAL.docx"
+  },
+  {
+    "id": "penetration-testing",
+    "title": "سياسة اختبار الاختراق",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/6964f238-1cd3-45b4-8375-8f7149e2b1a8_POLICY_Penetration_Testing_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "vulnerabilities-management",
+    "title": "سياسة إدارة الثغرات الأمنية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/9bd21b34-efae-4b10-9440-4f141672e786_POLICY_Vulnerabilities_Management_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "cybersecurity-incident-and-threat-management",
+    "title": "سياسة إدارة حوادث وتهديدات الأمن السيبراني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/e0b8ee75-dfc6-4e9f-9d50-4744ec80a636_POLICY_Cybersecurity_Incident_and_Threat_Management_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "database-security",
+    "title": "سياسة أمن قواعد البيانات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/ad63b66c-37f1-460c-ae1c-54f5e7cdbcc0_POLICY_Database_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "web-applications-protection",
+    "title": "سياسة حماية تطبيقات الويب",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/1fafadf2-8b50-405f-9104-afabad20b4a9_POLICY_Web_Applications_Protection_template_ar_FINAL.docx"
+  },
+  {
+    "id": "cryptography",
+    "title": "سياسة التشفير",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/6ef95469-310b-49d1-a345-0299616c5e0f_POLICY_Cryptography_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "cybersecurity-risk-management",
+    "title": "سياسة إدارة مخاطر الأمن السيبراني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/5c271d83-2551-4dcd-8ed4-5679964b40ef_POLICY_Cybersecurity_Risk_Management_Template_ar_FINAL_1.1.docx"
+  },
+  {
+    "id": "cloud-computing-and-hosting-cybersecurity",
+    "title": "سياسة الأمن السيبراني المتعلق بالحوسبة السحابية والاستضافة",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/8043e792-2b6b-4f9a-8886-c56b4f6ea8e1_POLICY_Cloud_Computing_and_Hosting_Cybersecurity_template_ar_FINAL.docx"
+  },
+  {
+    "id": "cybersecurity-business-continuity",
+    "title": "سياسة الأمن السيبراني ضمن استمرارية الأعمال",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/b4228c33-a59b-413b-b554-2967a9dee4ea_POLICY_Cybersecurity_Business_Continuity_template_ar_FINAL-.docx"
+  },
+  {
+    "id": "physical-security",
+    "title": "سياسة الأمن السيبراني المتعلق بالأمن المادي",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/9df90020-116b-4188-9208-11549df34bdd_POLICY_Physical_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "cybersecurity-industrial-controls-systems",
+    "title": "سياسة الأمن السيبراني للأنظمة التشغيلية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/bc4c2a66-4261-490a-a29c-5ae3943796a7_POLICY_Cybersecurity_Industrial_Controls_Systems_template_ar_FINAL.docx"
+  },
+  {
+    "id": "asset-management",
+    "title": "سياسة إدارة الأصول",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/7e41fb97-3ac8-4182-b66d-673353eae4f5_POLICY_Asset_Management_template_ar_v0.3.docx"
+  },
+  {
+    "id": "backup-and-recovery",
+    "title": "سياسة النسخ الاحتياطية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/94270574-2050-4c23-b034-e5b990ad00c7_POLICY_Backup_and_Recovery_template_ar_v0.3.docx"
+  },
+  {
+    "id": "data-cybersecurity",
+    "title": "سياسة الأمن السيبراني للبيانات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/0a97a207-8b71-4b21-aadc-32225b715c15_POLICY_Data_Cybersecurity_template_ar_v0.3.docx"
+  },
+  {
+    "id": "ssdlc",
+    "title": "سياسة دورة حياة تطوير البرمجيات الآمنة",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/97676df1-ebb8-40d0-a703-2d9b148b7ec3_POLICY_SSDLC_Template_ar_v0.4.docx"
+  },
+  {
+    "id": "storage-media-policy",
+    "title": "سياسة أمن وسائط التخزين",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/152fb50a-18a0-4592-b165-b4e77f312f45_POLICY_Storage_Media_Policy_Template_ar_v0.3.docx"
+  }
+]
