@@ -3,5 +3,175 @@
     "id": "standard-network-security",
     "title": "معيار أمن الشبكات",
     "source": "https://cdn.nca.gov.sa/api/files/public/upload/e2f3c60e-12ff-403c-9bfa-b042a05a577e_STANDARD_Network_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-email-protection",
+    "title": "معيار حماية البريد الإلكتروني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/ded5169c-f4ba-4ef0-9a78-21016fcf0973_STANDARD_Email_Protection_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-cybersecurity-event-logs-and-monitoring-management",
+    "title": "معيار إدارة سجلات الأحداث ومراقبة الأمن السيبراني",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/0ca505b8-31dd-44e5-ac02-de5f43a4b7c8_STANDARD_Cybersecurity_Event_Logs_and_Monitoring_Management_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-malware-protection",
+    "title": "معيار الحماية من البرمجيات الضارة",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/a36b2f31-dc35-4f5f-9f10-539ec8b66814_STANDARD_Malware_Protection_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-workstations-security",
+    "title": "معيار أمن أجهزة المستخدمين",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/b059c052-c9b2-4b00-b586-72614b8fd2c0_STANDARD_Workstations_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-mobile-devices-security",
+    "title": "معيار أمن الأجهزة المحمولة",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/0476758c-85d5-4837-9d24-94228d688b98_STANDARD_Mobile_Devices_Security_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-virtualization-security",
+    "title": "معيار أمن البيئة الافتراضية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/67bf8405-aa1e-4eda-8037-8ea1f7e9f1a0_STANDARD_Virtualization_Security_Template_ar_v0.4.docx"
+  },
+  {
+    "id": "standard-servers-security",
+    "title": "معيار أمن الخوادم",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/16078d4c-e367-46ef-af7a-4a46960f8b71_STANDARD_Servers_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-database-security",
+    "title": "معيار أمن قواعد البيانات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/3164096f-d2d8-4827-8b65-64e1fb29fa93_STANDARD_Database_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-vulnerabilities-management",
+    "title": "معيار إدارة الثغرات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/1443a493-27cb-492d-a0c0-bfe94be3a6a0_STANDARD_Vulnerabilities_Management_template_ar_v0.11.docx"
+  },
+  {
+    "id": "standard-cybersecurity-incident-and-threat-management",
+    "title": "معيار إدارة حوادث وتهديدات الأمن السيبراني",
+    "source": "https://nca.gov.sa/cybersecurity_incident_and_threat_management_standard_template_v1.0.docx"
+  },
+  {
+    "id": "standard-penetration-testing",
+    "title": "معيار اختبار الاختراق",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/937753ea-5c2e-474e-9404-e019470a6072_STANDARD_Penetration_Testing_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-secure-coding",
+    "title": "معيار التطوير الآمن للتطبيقات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/94e7d2be-9e21-4c0b-b19e-f14f7a071898_STANDARD_Secure_Coding_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-web-applications-protection",
+    "title": "معيار حماية تطبيقات الويب",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/40d08162-241b-4d9f-9b18-74ee2ca08a80_STANDARD_Web_Applications_Protection_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-cryptography",
+    "title": "معيار التشفير",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/87eb1ba4-5e5d-4937-9dc3-120f42d964ea_STANDARD_Cryptography_Template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-wireless-network-security",
+    "title": "معيار أمن الشبكات اللاسلكية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/899a5792-59ca-431f-902b-4d72d3a1584a_STANDARD_Wireless_Network_Security_template_ar_FINAL.docx"
+  },
+  {
+    "id": "standard-apt",
+    "title": "معيار الحماية من التهديدات المستمرة المتقدمة (APT)",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/4371058a-fbc6-41a1-b5d1-de1381607cc9_STANDARD_APT_Template_ar_v0.4-.docx"
+  },
+  {
+    "id": "standard-asset-classification",
+    "title": "معيار تصنيف الأصول",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/60b79c08-4d36-4745-bb9b-98a8abb30b86_STANDARD_Asset_Classification_template_ar_v0.3-.docx"
+  },
+  {
+    "id": "standard-asset-management",
+    "title": "معيار إدارة الأصول",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/893336af-e3f8-45a5-ab9c-fe5be8b01923_STANDARD_Asset_Management_template_ar_v0.3.docx"
+  },
+  {
+    "id": "standard-backup-and-recovery",
+    "title": "معيار النسخ الاحتياطية",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/f00a123a-0170-4427-8498-45f3c6c3d8dd_STANDARD_Backup_and_Recovery_template_ar_v0.3.docx"
+  },
+  {
+    "id": "standard-data-diode",
+    "title": "معيار أجهزة نقل البيانات في اتجاه واحد",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/7f4b4bc0-8813-4e0e-9119-7d7affc15014_Standard_Data-Diode-Standard_Template_ar_v0.4.docx"
+  },
+  {
+    "id": "standard-data-loss-prevention",
+    "title": "معيار الحماية من فقدان البيانات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/80c6c9ce-71b8-46f8-af41-8e921f7450da_STANDARD_Data-Loss-Prevention_template_ar_v0.3.docx"
+  },
+  {
+    "id": "standard-data-protection",
+    "title": "معيار الأمن السيبراني للبيانات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/78185e4e-e598-49a6-8226-c95537176465_Standard_Data-Protection_Template_ar_v0.5.docx"
+  },
+  {
+    "id": "standard-ddos-protection",
+    "title": "معيار الحماية من هجمات حجب الخدمة الموزعة (DDoS Attacks)",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/e3440b91-20b5-46dd-934f-895bfbaca18d_STANDARD_DDoS_Protection_Template_ar_v0.6.docx"
+  },
+  {
+    "id": "standard-edr",
+    "title": "معيار الكشف عن تهديدات النقاط النهائية والاستجابة لها (EDR)",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/0bfe9896-fd8d-4e5d-ab87-7c97967a73b4_STANDARD_EDR_Template_ar_v0.5.docx"
+  },
+  {
+    "id": "standard-identity-and-access-management",
+    "title": "معيار إدارة هويات الدخول والصلاحيات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/b48aba7f-20a4-4bd1-8dd3-35dd2c9b18f9_STANDARD_Identity-and-Access-Management_template_ar_v0.3.docx"
+  },
+  {
+    "id": "standard-key-management",
+    "title": "معيار إدارة مفاتيح التشفير",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/24b0a874-e63c-452f-9bc0-321a582498cf_Standard_Key_Management_Template_ar_v0.4.docx"
+  },
+  {
+    "id": "standard-ndr",
+    "title": "معيار الكشف عن تهديدات الشبكات والاستجابة لها (NDR)",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/ab4f5a2e-0293-4e3e-8fcb-3d0e7e947a49_STANDARD_NDR_Template_ar_v0.5.docx"
+  },
+  {
+    "id": "standard-ot-ics-security",
+    "title": "معيار أمن أجهزة وأنظمة التحكم الصناعي (OT/ICS)",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/c7c62082-b020-41cd-ab8b-36b03f63a32f_STANDARD_OT_ICS_Security_Template_ar_v0.4.docx"
+  },
+  {
+    "id": "standard-patch-management",
+    "title": "معيار إدارة التحديثات والإصلاحات",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/a88e6b9d-efb6-4b37-ba43-e61d103ff9ae_STANDARD_Patch_Management_Template_ar_v0.3.docx"
+  },
+  {
+    "id": "standard-physical-security",
+    "title": "معيار الأمن المادي",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/ad3b6372-35b9-494a-baef-adafb1f67709_STANDARD_Physical-Security_template_ar_v0.3.docx"
+  },
+  {
+    "id": "standard-privileged-access-workstation",
+    "title": "معيار أجهزة المستخدمين ذات الصلاحيات الهامة والحساسة",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/a4d18e14-c0e8-4f9f-b43a-f74ab45b3c4e_Standard_Privileged_Access_Workstation_Template_ar_v0.4.docx.docx"
+  },
+  {
+    "id": "standard-proxy",
+    "title": "معيار أمن الخادم الوكيل",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/32663147-1480-4fa1-8b7a-4ba393f98ebb_Standard_Proxy_Template_ar_v0.4.docx"
+  },
+  {
+    "id": "standard-secure-configuration-and-hardening",
+    "title": "معيار الإعدادات والتحصين الآمن",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/c36a18b8-af19-43f0-b997-eac7f57e75b3_STANDARD_Secure-Configuration-and-Hardening_template_ar.docx"
+  },
+  {
+    "id": "standard-social-media-security",
+    "title": "معيار أمن وسائل التواصل الاجتماعي",
+    "source": "https://cdn.nca.gov.sa/api/files/public/upload/83b7cf97-f86e-4686-b322-e7ff23f5f67f_Standard_Social-Media-Security_Template_ar_v0.4-.docx"
   }
 ]
