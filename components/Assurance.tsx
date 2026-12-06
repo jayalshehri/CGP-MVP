@@ -135,7 +135,7 @@ export function AppliedRegister(){
  const rows=(state.value?.rows??[]).filter(x=>[x.name_ar,x.implementation_scope].join(" ").toLowerCase().includes(search.trim().toLowerCase())
   &&(!due||x.review_due<today)).sort((a,b)=>a.review_due.localeCompare(b.review_due));
  const item=state.value?.rows.find(x=>x.id===selected);
- return <main dir="rtl" className={s.panel} style={{padding:"16px"}}>
+ return <main dir="rtl" className={s.panel} style={{paddingBlock:16}}>
   <div className={s.head}><div><h1 className={s.title}>{protectionRegisterTitle}</h1><p className={s.note}>وثّق إجراءات الحماية الفعلية، مثل تشفير الأجهزة، وتابع نطاقها وحالة التحقق منها.</p></div>
    {state.auth?.team&&<button type="button" className="cgp-primary-button" onClick={()=>setOpen(v=>!v)}>{open?"إلغاء الإضافة":"تسجيل إجراء حماية"}</button>}</div>
   <PanelBody state={state}>
