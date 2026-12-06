@@ -1,5 +1,7 @@
+const inScope = {yes:"ضمن النطاق",no:"خارج النطاق"};
+const policyAction = {block:"منع وتسجيل",alert:"تنبيه وتسجيل",excluded:"خارج النطاق"};
 export const fields = {
-  kind: {label:"نوع المشروع", question:"هل المشروع منصة توقيع إلكتروني؟",values:{esign:"منصة توقيع إلكتروني",other:"مشروع آخر"}},
+  kind: {label:"نوع المشروع", question:"ما نوع المشروع؟",values:{dlp:"منع تسرب البيانات (DLP)",esign:"منصة توقيع إلكتروني",other:"مشروع آخر"}},
   stage:{label:"المرحلة الحالية",question:"في أي مرحلة المشروع الآن؟",values:{planning:"التخطيط",contracting:"التعاقد",design:"التصميم",implementation:"التنفيذ",go_live:"قبل الإطلاق",operation:"التشغيل"}},
   hosting:{label:"الاستضافة",question:"كيف ستُستضاف المنصة؟",values:{saas:"خدمة سحابية جاهزة (SaaS)",cloud:"بنية سحابية تديرها الجهة",on_prem:"داخل الجهة"}},
   data_class:{label:"تصنيف المستندات",question:"ما أعلى تصنيف للمستندات داخل المنصة؟",values:{public:"عام",restricted:"مقيد",secret:"سري",top_secret:"سري للغاية"}},
@@ -7,6 +9,18 @@ export const fields = {
   third_party:{label:"طرف خارجي",question:"هل يوجد مزوّد أو طرف خارجي في نطاق المشروع؟",values:{yes:"نعم",no:"لا"}},
   external_documents:{label:"معالجة المستندات خارجيًا",question:"هل يعالج المزوّد مستندات العمل؟",values:{yes:"نعم",no:"لا"}},
   integrations:{label:"التكاملات",question:"هل تتكامل المنصة مع أنظمة أخرى؟",values:{yes:"نعم",no:"لا"}},
+  dlp_email:{label:"البريد الإلكتروني",question:"هل يشمل النطاق البريد الإلكتروني؟",values:inScope},
+  dlp_endpoint:{label:"الأجهزة الطرفية",question:"هل يشمل النطاق الأجهزة الطرفية؟",values:inScope},
+  dlp_usb:{label:"وسائط USB",question:"هل يشمل النطاق وسائط USB؟",values:inScope},
+  dlp_web:{label:"الرفع للويب",question:"هل يشمل النطاق الرفع إلى مواقع الويب؟",values:inScope},
+  dlp_public:{label:"البيانات العامة",question:"كيف تُعامل البيانات العامة؟",values:policyAction},
+  dlp_restricted:{label:"البيانات المقيدة",question:"كيف تُعامل البيانات المقيدة؟",values:policyAction},
+  dlp_secret:{label:"البيانات السرية",question:"كيف تُعامل البيانات السرية؟",values:policyAction},
+  dlp_top_secret:{label:"البيانات السرية للغاية",question:"كيف تُعامل البيانات السرية للغاية؟",values:policyAction},
+  dlp_exceptions:{label:"الاستثناءات",question:"هل يُسمح باستثناءات من سياسات المنع؟",values:{yes:"نعم",no:"لا"}},
+  dlp_approver:{label:"اعتماد الاستثناء",question:"من يعتمد الاستثناء؟",values:{cyber:"الأمن السيبراني",owner:"مالك البيانات",joint:"اعتماد مشترك",delegated:"صاحب الصلاحية وفق التفويض"}},
+  dlp_expiry:{label:"انتهاء الاستثناء",question:"متى ينتهي الاستثناء؟",values:{date:"في تاريخ محدد",task:"عند انتهاء المهمة أو حلول الحد الزمني"}},
+  dlp_vendor:{label:"اطلاع المزوّد",question:"ما الذي يستطيع المزوّد الاطلاع عليه عند التحقيق؟",values:{content:"محتوى الملف",metadata:"بيانات الحادثة فقط",none:"لا يملك صلاحية الاطلاع"}},
 };
 export type Field = keyof typeof fields;
 export type Answers = Record<Field,string>;
@@ -46,22 +60,63 @@ export function extractCandidates(note:string,p:ProjectFacts):Partial<Answers>{
   const desc=normalize(note);
   const text=normalize([note,p.name_ar,p.description_ar,p.solution_scope].filter(Boolean).join(" "));
   const out:Partial<Answers>={};
-  if(/توقيع\s*(?:الكتروني|رقمي)|e[- ]?sign(?:ature|ing)/i.test(text))out.kind="esign";
+  function detectKind(value:string) {
+    const dlp=/\bdlp\b|data loss prevention|منع تس(?:رب|ريب) البيانات/.test(value);
+    const esign=/توقيع\s*(?:الكتروني|رقمي)|e[- ]?sign(?:ature|ing)/.test(value);
+    return dlp===esign ? undefined : dlp ? "dlp" : "esign";
+  }
+  const kind=detectKind(normalize(p.name_ar)) ?? detectKind(text);
+  if(kind) out.kind=kind;
   const hostingCandidates=[[/\bsaas\b|سحابي(?:ة|ه)\s+جاهز/i,"saas"],[/\bon[- ]?prem(?:ises)?\b|استضافة\s+داخلية/i,"on_prem"]] as const;
   const found=hostingCandidates.filter(([re])=>re.test(text));
   if(found.length===1&&!/(?:ليس|ليست|بدون|غير|not)\s+(?:\S+\s+)?(?:saas|استضافة)/i.test(desc))out.hosting=found[0][1];
   if(out.hosting==="saas")out.third_party="yes";
-  if(/قبل\s+(?:اطلاق|التشغيل)|pre[- ]?launch/.test(desc))out.stage="go_live";
-  else if(/بدأنا|بدانا|بدء التنفيذ|قيد التنفيذ/.test(desc)||p.status==="in_progress")out.stage="implementation";
-  else if(p.status==="planned")out.stage="planning";
+  const stage=describedStage(note) ?? describedStage(p.description_ar ?? "") ?? recordedStage(p.status);
+  if(stage) out.stage=stage;
   if(/مصنف(?:ة|ه)?\s+سري\s+للغاية/.test(desc))out.data_class="top_secret";
   else if(/مصنف(?:ة|ه)?\s+سري/.test(desc))out.data_class="secret";
   else if(/مصنف(?:ة|ه)?\s+مقيد/.test(desc))out.data_class="restricted";
   else if(/مصنف(?:ة|ه)?\s+عام/.test(desc))out.data_class="public";
   return out;
 }
+export function recordedStage(status:string) {
+  return ({planned:"planning",in_progress:"implementation"} as Record<string,string>)[status];
+}
+export function describedStage(text:string) {
+  const value=text.replace(/[أإآ]/g,"ا").toLowerCase();
+  if (/قبل (?:ال)?(?:اطلاق|تشغيل)|pre[- ]?launch/.test(value)) return "go_live";
+  if (/مرحلة التخطيط|قيد التخطيط|في التخطيط/.test(value)) return "planning";
+  if (/مرحلة التعاقد|قيد التعاقد/.test(value)) return "contracting";
+  if (/مرحلة التصميم|قيد التصميم/.test(value)) return "design";
+  if (/مرحلة التشغيل|قيد التشغيل/.test(value)) return "operation";
+  if (/لم (?:يبدا|نبدا) التنفيذ/.test(value)) return undefined;
+  if (/مرحلة التنفيذ|قيد التنفيذ|بدء التنفيذ|بدانا|بدا المشروع/.test(value)) return "implementation";
+}
+export function questionKeys(answers:Answers):Field[] {
+  if (answers.kind==="dlp") {
+    return fieldKeys.filter(k => k==="kind" || k==="stage" || k==="third_party" ||
+      (k.startsWith("dlp_") && !(k==="dlp_vendor" && answers.third_party!=="yes") &&
+        !(["dlp_approver","dlp_expiry"].includes(k) && answers.dlp_exceptions!=="yes")));
+  }
+  return fieldKeys.filter(k => !k.startsWith("dlp_") && (k!=="external_documents" || answers.third_party!=="no"));
+}
+export function questionText(key:Field,kind:string) {
+  if(kind==="esign") return fields[key].question;
+  const neutral:Partial<Record<Field,string>>={
+    hosting:"ما نموذج الاستضافة المستخدم في المشروع؟",data_class:"ما أعلى تصنيف للبيانات في النطاق؟",
+    internet:"هل توجد مكونات متاحة من الإنترنت؟",external_documents:"هل يعالج الطرف الخارجي بيانات العمل؟",
+    integrations:"هل يتكامل الحل مع أنظمة أخرى؟",
+  };
+  return neutral[key] ?? fields[key].question;
+}
+export function scopedAnswers(values:Answers):Answers {
+  const result=emptyAnswers();
+  for(const key of questionKeys(values)) result[key]=values[key] ?? "unknown";
+  if(values.third_party==="no") result.external_documents="no";
+  return result;
+}
 export function missingQuestions(answers:Answers){
-  return fieldKeys.filter(key=>answers[key]==="unknown" && (key!=="external_documents"||answers.third_party!=="no"));
+  return questionKeys(answers).filter(key=>!answers[key] || answers[key]==="unknown");
 }
 export function sameSnapshot(previous:Proposal,next:Proposal){
   return previous.id===next.id&&JSON.stringify(previous.basis)===JSON.stringify(next.basis)
