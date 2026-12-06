@@ -1,0 +1,22 @@
+.madar-card {background:var(--surface,#fff);color:var(--text,#153b37);border:1px solid #dbe5e1;border-radius:18px;padding:clamp(16px,2.4vw,30px);margin-block:16px;min-width:0}
+.madar-card h2{font-size:1.16rem;margin:0 0 14px}.madar-card small{font-size:.84rem}
+.madar-card button {font:inherit;color:inherit;cursor:pointer}.madar-card button:focus-visible,.madar-card a:focus-visible{outline:3px solid #916512;outline-offset:2px}
+.madar-track{height:9px;border-radius:9px;background:#e5ece9;overflow:hidden;position:relative}
+.madar-bar{background:#93701e;display:block;height:100%;border-radius:inherit;transition:width .48s ease-out;animation:madar-grow .48s ease-out;transform-origin:right}
+.madar-bar.secondary{background:#167365}.madar-ratio{display:grid;grid-template-columns:1fr auto;gap:5px 12px;margin-block:12px}.madar-ratio .madar-track{grid-column:1 / -1}
+.madar-frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}
+.madar-frames>button,.madar-legend button,.madar-filter{background:transparent;border:1px solid #d1ded9;border-radius:10px;padding:10px 14px;text-align:start}
+.madar-frames>button[aria-pressed=true],.madar-legend button[aria-pressed=true],.madar-filter[aria-pressed=true]{border-color:#227767;background:#edf6f3}
+.madar-ring-layout{display:flex;gap:clamp(15px,4vw,48px);align-items:center;flex-wrap:wrap;margin-block:12px 22px}
+.madar-ring{position:relative;width:min(180px,43vw);aspect-ratio:1}.madar-ring svg{width:100%;height:100%;overflow:visible}
+.madar-ring circle[stroke]{pointer-events:visibleStroke;cursor:pointer;transition:opacity .23s,stroke-width .23s;animation:madar-appear .45s ease-out}
+.madar-ring-base{fill:none;stroke:#e4ebe8;stroke-width:12}.madar-ring>div{position:absolute;inset:0;pointer-events:none;display:grid;align-content:center;text-align:center}
+.madar-ring strong,.madar-score{font-size:clamp(2rem,4vw,3.4rem);font-variant-numeric:tabular-nums;line-height:1.2}
+.madar-legend{display:grid;gap:4px;flex:1;max-width:340px}.madar-legend button{display:flex;align-items:center;gap:8px}.madar-legend b{margin-inline-start:auto}.madar-legend i{width:9px;height:9px;border-radius:100%}
+.madar-scroll{overflow:auto}.madar-scroll table{min-width:min(480px,90vw);width:100%}.madar-filters{display:flex;flex-wrap:wrap;gap:6px;margin-block:12px}
+.madar-target{position:relative;margin-block:20px}.madar-target::after{position:absolute;content:"";inset-inline-start:80%;top:-5px;height:19px;border-inline-start:2px solid currentColor}
+.madar-history{width:150px;height:42px;display:block;overflow:visible}.madar-history polyline{stroke:#167365;fill:none;stroke-width:3}
+@keyframes madar-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes madar-appear{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.madar-card *,.madar-card *::after{animation:none!important;transition:none!important}}
+@media print{.madar-card{break-inside:avoid}.madar-card *{animation:none!important}}

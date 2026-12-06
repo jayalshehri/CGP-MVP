@@ -48,17 +48,17 @@ const toForm=(event:FormEvent<HTMLFormElement>)=>{
 const statusText=(x:Item)=>executionLabels[x.security_state];
 const displayPerson=(people:Person[],id:string|null,self:string)=>!id?"غير معيّن":id===self?"أنت":people.find(p=>p.user_id===id)?.display_name??"مسؤول مسند";
 
-export default function ProjectSecurity({id,project,manager,user,archived,onApproved}:{
-  id:number;project:ProjectFacts;manager:boolean;user:string;archived:boolean;onApproved:()=>void;
+export default function ProjectSecurity({id,project,manager,user,archived,onApproved,initialRequirement=null}:{
+  id:number;project:ProjectFacts;manager:boolean;user:string;archived:boolean;onApproved:()=>void;initialRequirement?:number|null;
 }){
  const [libraryKind,setLibraryKind]=useState("all");
- const [screen,setScreen]=useState<Screen>(manager&&!archived?"scope":"follow");
+ const [screen,setScreen]=useState<Screen>(!initialRequirement&&manager&&!archived?"scope":"follow");
  const [assessment,setAssessment]=useState<Assessment|null>(null),[items,setItems]=useState<Item[]>([]);
  const [templates,setTemplates]=useState<Template[]>([]),[people,setPeople]=useState<Person[]>([]),[catalog,setCatalog]=useState<Catalog[]>([]);
  const [docs,setDocs]=useState<Evidence[]>([]);
  const [seed,setSeed]=useState<Answers|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[failedRead,setFailedRead]=useState(false);
- const [selected,setSelected]=useState<number|null>(null);
+ const [selected,setSelected]=useState<number|null>(initialRequirement);
  const load=useCallback(async()=>{
   const [active,attachments,latest,profile,library,owners,refs]=await Promise.all([
    supabase.from("cybersecurity_project_requirements").select(rowsSelect).eq("project_id",id).not("security_current","is",null).order("requirement_id"),

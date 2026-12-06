@@ -1,5 +1,7 @@
 "use client";
 import { riyadhIsoDate, formatRiyadhTime } from "@/lib/dates";
+import { EvidenceChart } from "@/components/DashboardCharts";
+import { evidenceState, loadControls, loadEvidence, type Evidence } from "@/lib/dashboard-data";
 import GrcAttention from "@/components/GrcAttention";
 
 import Link from "next/link";
@@ -12,7 +14,6 @@ import { WorkflowMetric } from "@/components/WorkflowUI";
 import { EVIDENCE_PRESENT, frameworkOf, isApplicable, isImplemented, isVerified, percentage } from "@/lib/compliance";
 
 type Dashboard = { total:number; compliance:number; waiting_evidence:number; overdue:number; pending_review:number; verified:number; domains:{name:string;total:number;done:number;percentage:number}[] };
-type DashboardControl = { id:number; domain_ar:string; implementation_status:string; evidence_status:string; verification_status:string; due_date:string|null; frameworks:unknown };
 
 export default function Home() {
   const router = useRouter();
@@ -22,6 +23,8 @@ export default function Home() {
 
 
   const [stats, setStats] = useState<Dashboard | null>(null);
+  const [pendingView,setPendingView] = useState(0);
+  const [evidence,setEvidence] = useState<Evidence[]>([]);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState("");
@@ -44,18 +47,13 @@ export default function Home() {
         setUserRole(profile.role);
 
         setAuthReady(true);
-        const [controlResult,evidenceResult] = await Promise.all([
-          supabase.from("controls").select("id,domain_ar,implementation_status,evidence_status,verification_status,due_date,frameworks!inner(code,name_ar,is_active)").eq("frameworks.is_active",true).eq("hierarchy_level","control"),
-          supabase.from("evidence").select("id,controls!inner(frameworks!inner(is_active))",{count:"exact",head:true}).eq("controls.frameworks.is_active",true).eq("is_current",true).in("status",["pending_review","under_review"]),
-        ]);
-        if (controlResult.error || evidenceResult.error) throw controlResult.error || evidenceResult.error;
-        const controls=(controlResult.data??[]) as DashboardControl[];
+        const [controls,docs] = await Promise.all([loadControls(),loadEvidence()]);
         const applicable=controls.filter(c=>isApplicable(c.implementation_status));
         const today=riyadhIsoDate();
         const domainMap=new Map<string,{name:string;total:number;done:number;percentage:number}>();
         applicable.forEach(c=>{const f=frameworkOf(c.frameworks);const name=`${f.code} · ${f.name_ar}`;const row=domainMap.get(name)??{name,total:0,done:0,percentage:0};row.total++;if(isImplemented(c.implementation_status))row.done++;row.percentage=percentage(row.done,row.total);domainMap.set(name,row)});
-        const dashboard:Dashboard={total:applicable.length,compliance:percentage(applicable.filter(c=>isImplemented(c.implementation_status)).length,applicable.length),waiting_evidence:applicable.filter(c=>!EVIDENCE_PRESENT.has((c.evidence_status||"").toLowerCase())).length,overdue:applicable.filter(c=>Boolean(c.due_date&&c.due_date<today&&!isImplemented(c.implementation_status))).length,pending_review:evidenceResult.count??0,verified:applicable.filter(c=>isVerified(c.verification_status)).length,domains:[...domainMap.values()]};
-        if (mounted) { setStats(dashboard); setError(""); setUpdatedAt(formatRiyadhTime(new Date())); }
+        const dashboard:Dashboard={total:applicable.length,compliance:percentage(applicable.filter(c=>isImplemented(c.implementation_status)).length,applicable.length),waiting_evidence:applicable.filter(c=>!EVIDENCE_PRESENT.has((c.evidence_status||"").toLowerCase())).length,overdue:applicable.filter(c=>Boolean(c.due_date&&c.due_date<today&&!isImplemented(c.implementation_status))).length,pending_review:docs.filter(e=>evidenceState(e.status)==="pending").length,verified:applicable.filter(c=>isVerified(c.verification_status)).length,domains:[...domainMap.values()]};
+        if (mounted) { setStats(dashboard); setEvidence(docs); setError(""); setUpdatedAt(formatRiyadhTime(new Date())); }
       } catch (e) {
         if (mounted) { setStats(null); setError(e instanceof Error ? e.message : "تعذر تحميل البيانات. حاول مرة أخرى."); setAuthReady(true); }
         const { data } = await supabase.auth.getSession();
@@ -88,23 +86,24 @@ export default function Home() {
         <section className="cgp-content cgp-ops-content">
           <header className="cgp-dashboard-hero">
             <div className="cgp-dashboard-hero-copy"><span className="cgp-dashboard-eyebrow"><i aria-hidden="true"/>متابعة تشغيلية مباشرة</span><h1>لوحة المتابعة التشغيلية</h1><small>{userRole==="control_owner"?"الضوابط المسندة إليك فقط":"جميع الضوابط ضمن نطاقك"}{updatedAt&&` · آخر تحديث ${updatedAt}`}</small></div>
-            <div className="cgp-dashboard-hero-score"><span>نسبة الالتزام</span><strong>{stats ? `${stats.compliance}%` : "—"}</strong><progress value={stats?.compliance ?? 0} max="100" aria-label="نسبة الالتزام الحالية"/><button type="button" disabled={refreshing} onClick={()=>setRefreshKey(k=>k+1)}>{refreshing?"جاري التحديث...":"تحديث البيانات"}</button></div>
+            <div className="cgp-dashboard-hero-score"><span>نسبة تطبيق الضوابط</span><strong>{stats ? `${stats.compliance}%` : "—"}</strong><progress value={stats?.compliance ?? 0} max="100" aria-label="نسبة تطبيق الضوابط"/><button type="button" disabled={refreshing} onClick={()=>setRefreshKey(k=>k+1)}>{refreshing?"جاري التحديث...":"تحديث البيانات"}</button></div>
           </header>
           {error&&<div role="alert" style={{background:"#fff2f0",color:"#b42318",padding:16,marginBottom:18,borderRadius:9}}>{error}</div>}
           {userRole==="nca_external_auditor"&&stats&&<div className="workflow-metrics"><WorkflowMetric label="الضوابط المطبقة ضمن نطاق التدقيق" value={stats.domains.reduce((sum,d)=>sum+d.done,0)}/><WorkflowMetric label="الضوابط غير المطبقة ضمن نطاق التدقيق" value={stats.total-stats.domains.reduce((sum,d)=>sum+d.done,0)}/></div>}
           {stats?.total===0&&<p>لا توجد ضوابط ضمن نطاق صلاحيتك حاليًا.</p>}
-          <div className="workflow-metrics cgp-ops-metrics"><WorkflowMetric label="مهام متأخرة" value={stats ? stats.overdue : "—"} tone={stats?.overdue?"danger":"neutral"} icon={<MetricIcon name="clock"/>}/><WorkflowMetric label="تحتاج دليلًا" value={stats ? stats.waiting_evidence : "—"} tone={stats?.waiting_evidence?"warning":"neutral"} icon={<MetricIcon name="evidence"/>}/><WorkflowMetric label="بانتظار قرار مراجعة" value={stats ? stats.pending_review : "—"} tone={stats?.pending_review?"warning":"neutral"} icon={<MetricIcon name="review"/>}/><WorkflowMetric label="تم التحقق" value={stats ? stats.verified : "—"} tone="success" icon={<MetricIcon name="verified"/>}/></div>
+          <div className="workflow-metrics cgp-ops-metrics"><WorkflowMetric label="مهام متأخرة" value={stats ? stats.overdue : "—"} tone={stats?.overdue?"danger":"neutral"} icon={<MetricIcon name="clock"/>}/><WorkflowMetric label="تحتاج دليلًا" value={stats ? stats.waiting_evidence : "—"} tone={stats?.waiting_evidence?"warning":"neutral"} icon={<MetricIcon name="evidence"/>}/><a href="#dashboard-evidence" onClick={()=>setPendingView(v=>v+1)}><WorkflowMetric label="أدلة تنتظر القرار" value={stats ? stats.pending_review : "—"} tone={stats?.pending_review?"warning":"neutral"} icon={<MetricIcon name="review"/>}/></a><WorkflowMetric label="تم التحقق" value={stats ? stats.verified : "—"} tone="success" icon={<MetricIcon name="verified"/>}/></div>
           {userRole!=="nca_external_auditor"&&userRole!=="cyber_director"&&<section className="cgp-priority-card cgp-ops-priority"><div><span className="cgp-card-eyebrow">القرار التالي</span><h2>إجراء واحد واضح</h2><p>رتّبنا الأولوية حسب التأخير، ثم قرار المراجعة، ثم الأدلة الناقصة.</p></div>{(userRole==="admin"||userRole==="cybersecurity_team"||userRole==="control_owner")&&stats&&<NextDecision stats={stats} role={userRole}/>}</section>}
           <section className="cgp-ops-insight-grid" aria-label="ملخص الالتزام">
             <article className="cgp-ops-insight-card cgp-compliance-score">
-              <div className="cgp-ops-insight-heading"><div><span>صورة الالتزام</span><h2>مؤشر الالتزام الحالي</h2></div>{(userRole==="admin"||userRole==="cybersecurity_team"||userRole==="cyber_director")&&<Link href="/reports">التقارير ←</Link>}</div>
-              <div className="cgp-compliance-score-body"><strong>{stats ? `${stats.compliance}%` : "—"}</strong><div><progress value={stats?.compliance ?? 0} max="100" aria-label="نسبة الالتزام الحالية"/><p>{stats ? `${stats.verified} ضابطاً تم التحقق منه من أصل ${stats.total} ضمن نطاقك.` : "جاري احتساب مؤشر الالتزام."}</p></div></div>
+              <div className="cgp-ops-insight-heading"><div><span>صورة الالتزام</span><h2>نسبة التحقق من الضوابط</h2></div>{(userRole==="admin"||userRole==="cybersecurity_team"||userRole==="cyber_director")&&<Link href="/reports">التقارير ←</Link>}</div>
+              <div className="cgp-compliance-score-body"><strong>{stats ? `${percentage(stats.verified,stats.total)}%` : "—"}</strong><div><progress value={stats ? percentage(stats.verified,stats.total) : 0} max="100" aria-label="نسبة التحقق من الضوابط"/><p>{stats ? `${stats.verified} ضابطاً تم التحقق منه من أصل ${stats.total} ضمن نطاقك.` : "جاري احتساب نسبة التحقق."}</p></div></div>
             </article>
             <article className="cgp-ops-insight-card">
               <div className="cgp-ops-insight-heading"><div><span>التغطية التنظيمية</span><h2>حالة الأطر</h2></div><Link href="/controls">عرض الضوابط ←</Link></div>
               <div className="cgp-framework-bars">{stats?.domains.length ? stats.domains.slice(0, 5).map(domain=><div key={domain.name}><div><b>{domain.name}</b><strong>{domain.percentage}%</strong></div><progress value={domain.percentage} max="100" aria-label={`نسبة الالتزام في ${domain.name}`}/><small>{domain.done} من {domain.total} ضابط مطبق</small></div>) : <p className="cgp-ops-empty">لا توجد بيانات كافية لعرض الأطر التنظيمية.</p>}</div>
             </article>
           </section>
+          {stats&&<div id="dashboard-evidence" style={{scrollMarginTop:90}}><EvidenceChart key={pendingView} initial={pendingView?"pending":"all"} rows={evidence} canReview={["admin","cybersecurity_team","cyber_director"].includes(userRole)}/></div>}
           {userRole!=="nca_external_auditor"&&<GrcAttention key={refreshKey} compact/>}<div className="cgp-ops-actions">
             {userRole!=="nca_external_auditor"&&<Link href="/tasks" className="primary">فتح مهامي / التكليفات ←</Link>}
             <Link href="/controls" className="secondary">عرض جميع الضوابط</Link>

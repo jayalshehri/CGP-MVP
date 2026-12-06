@@ -1,92 +1,97 @@
 "use client";
-import { riyadhIsoDate, formatRiyadhDateTime } from "@/lib/dates";
-import AssessmentPortfolio from "@/components/AssessmentPortfolio";
-
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+import AssessmentPortfolio from "@/components/AssessmentPortfolio";
+import { Bar, EvidenceChart, Ratio } from "@/components/DashboardCharts";
 import { requireProfile } from "@/lib/auth";
-import { frameworkOf, isApplicable, isImplemented, isVerified, percentage as percent } from "@/lib/compliance";
+import { frameworkOf } from "@/lib/compliance";
+import { formatRiyadhDate, formatRiyadhDateTime } from "@/lib/dates";
+import { controlLabels, evidenceState, filterControls, loadControls, loadEvidence,
+  type Control, type ControlFilter, type Evidence } from "@/lib/dashboard-data";
+import { supabase } from "@/lib/supabase";
 
-type Control = { id: number; domain_ar: string; implementation_status: string; evidence_status: string; verification_status: string; due_date: string | null; frameworks: unknown };
+type Cycle={id:number; framework:string; framework_version:string; scope_name:string; scope_signature?:string|null; status:string; approved_at:string|null; compliance:number|null};
+type Selection=ControlFilter|"pending";
+
+function ApprovedScore({cycles,framework,failed}:{cycles:Cycle[];framework:string;failed:boolean}) {
+  const approved=cycles.filter(c=>(framework==="all"||c.framework===framework)&&["approved","closed"].includes(c.status)
+    && c.approved_at && c.compliance!==null).sort((a,b)=>b.approved_at!.localeCompare(a.approved_at!)||b.id-a.id);
+  const latest=approved[0];
+  const history=latest?approved.filter(c=>c.framework===latest.framework&&c.scope_name===latest.scope_name&&c.framework_version===latest.framework_version&&!!latest.scope_signature&&c.scope_signature===latest.scope_signature).slice(0,8).reverse():[];
+  return <section className="madar-card"><h2>آخر نتيجة التزام معتمدة</h2>
+    {failed?<p role="alert">تعذر تحميل نتائج التقييم المعتمدة.</p>:latest?<><strong className="madar-score">{Math.round(latest.compliance!)}%</strong>
+      <p>{latest.framework} · {latest.scope_name} · اعتماد {formatRiyadhDate(latest.approved_at)}</p>
+      <div className="madar-target"><Bar value={latest.compliance!} label="نتيجة الدورة المعتمدة"/></div>
+      {history.length>1&&<details><summary>تطور النتيجة لنفس النطاق والإصدار</summary><svg className="madar-history" viewBox="0 0 150 42" aria-hidden="true"><polyline points={history.map((c,i)=>`${3+i*144/(history.length-1)},${39-(c.compliance!*.36)}`).join(" ")}/></svg>
+        <ul>{history.map(c=><li key={c.id}>{formatRiyadhDate(c.approved_at)} · {Math.round(c.compliance!)}%</li>)}</ul></details>}</>:<p>بانتظار نتيجة تقييم معتمدة ضمن النطاق المحدد.</p>}
+    <small>المستهدف المؤسسي المرجعي · 80%</small>
+  </section>;
+}
 
 export default function ExecutivePage() {
-  const router = useRouter();
-  const [loading, setLoading] = useState(true);
-  const [controls, setControls] = useState<Control[]>([]);
-  const [error, setError] = useState("");
-  const [updated, setUpdated] = useState<Date | null>(null);
-  const [revision, setRevision] = useState(0);
-  const [framework, setFramework] = useState("all");
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        await requireProfile(["admin", "cybersecurity_team", "cyber_director"]);
-        const controlResult = await supabase.from("controls").select("id,domain_ar,implementation_status,evidence_status,verification_status,due_date,frameworks!inner(code,name_ar,is_active)").eq("frameworks.is_active",true).eq("hierarchy_level","control");
-        if (controlResult.error) throw new Error("تعذر تحديث البيانات. حاول مرة أخرى.");
-        if (active) { setControls((controlResult.data ?? []) as Control[]); setUpdated(new Date()); setError(""); }
-      } catch (loadError) {
-        if (!active) return;
-        const message = loadError instanceof Error ? loadError.message : "";
-        if (message.includes("تسجيل الدخول")) { router.replace("/login"); return; }
-        if (message.includes("الصلاحية") || message.includes("غير نشط")) { router.replace("/"); return; }
-        setError("تعذر تحميل الملخص التنفيذي. تحقق من الاتصال وأعد المحاولة.");
-      } finally { if (active) setLoading(false); }
-    })();
-    return () => { active = false; };
-  }, [router, revision]);
-
-  const frameworks = useMemo(() => [...new Map(controls.map(c => { const f = frameworkOf(c.frameworks); return [f.code, f]; })).values()].sort((a,b)=>a.code.localeCompare(b.code)), [controls]);
-  const scopedControls = useMemo(() => controls.filter(c => framework === "all" || frameworkOf(c.frameworks).code === framework), [controls, framework]);
-  const summary = useMemo(() => {
-    const today = riyadhIsoDate(updated ?? undefined);
-    const domains = new Map<string, { name: string; total: number; done: number; verified: number; overdue: number }>();
-    let done = 0, checked = 0, overdue = 0, inProgress = 0;
-    for (const c of scopedControls) {
-      if (!isApplicable(c.implementation_status)) continue;
-      const complete = isImplemented(c.implementation_status); const checkedControl = isVerified(c.verification_status); const late = Boolean(c.due_date && c.due_date < today && !complete);
-      if (complete) done++; else if (c.implementation_status === "in_progress") inProgress++; if (checkedControl) checked++; if (late) overdue++;
-      const name = c.domain_ar || "غير مصنف"; const domain = domains.get(name) ?? { name, total: 0, done: 0, verified: 0, overdue: 0 };
-      domain.total++; domain.done += Number(complete); domain.verified += Number(checkedControl); domain.overdue += Number(late); domains.set(name, domain);
+  const router=useRouter();
+  const [controls,setControls]=useState<Control[]>([]);
+  const [evidence,setEvidence]=useState<Evidence[]>([]);
+  const [cycles,setCycles]=useState<Cycle[]>([]);
+  const [cycleError,setCycleError]=useState(false);
+  const [error,setError]=useState(false),[loading,setLoading]=useState(true);
+  const [updated,setUpdated]=useState<Date|null>(null),[revision,setRevision]=useState(0);
+  const [framework,setFramework]=useState("all"),[selection,setSelection]=useState<Selection>("all");
+  const [limit,setLimit]=useState(10);
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      try{
+        await requireProfile(["admin","cybersecurity_team","cyber_director"]);
+        const [controlRows,docs,assessments]=await Promise.all([loadControls(),loadEvidence(),
+          supabase.rpc("cgp_assessment_summary").then(r=>({data:(r.data??[]) as Cycle[],failed:!!r.error}))]);
+        if(active){setControls(controlRows);setEvidence(docs);setCycles(assessments.data);setCycleError(assessments.failed);setUpdated(new Date());setError(false);}
+      }catch(cause){
+        if(!active)return;
+        const message=cause instanceof Error?cause.message:"";
+        if(message.includes("تسجيل الدخول"))router.replace("/login/cyber");
+        else if(message.includes("الصلاحية")||message.includes("غير نشط"))router.replace("/");
+        else setError(true);
+      }finally{if(active)setLoading(false);}
     }
-    const total=[...domains.values()].reduce((sum,d)=>sum+d.total,0);
-    return { total, done, checked, overdue, inProgress, remaining: total - done - inProgress, domains: [...domains.values()] };
-  }, [scopedControls, updated]);
-  const refresh = () => { setLoading(true); setRevision(value => value + 1); };
-  const compliance = percent(summary.done, summary.total); const verification = percent(summary.checked, summary.total);
-  const pending = scopedControls.filter(c=>["pending_review","under_review"].includes((c.evidence_status||"").toLowerCase())).length;
-
+    void load();return()=>{active=false;};
+  },[router,revision]);
+  const frames=[...new Map(controls.map(c=>{const f=frameworkOf(c.frameworks);return [f.code,f] as const;})).values()].sort((a,b)=>a.code.localeCompare(b.code));
+  const forFrame=(code:string)=>controls.filter(c=>code==="all"||frameworkOf(c.frameworks).code===code);
+  const scoped=forFrame(framework),docs=evidence.filter(e=>framework==="all"||e.framework===framework);
+  const selectedRows=filterControls(scoped,selection==="pending"?"all":selection);
+  const pending=docs.filter(e=>evidenceState(e.status)==="pending");
+  const domainNames=[...new Set(scoped.map(c=>c.domain_ar).filter(Boolean))];
+  function chooseFrame(code:string){setFramework(code);setSelection("all");setLimit(10);}
+  function choose(filter:Selection){setSelection(filter);setLimit(10);}
+  function refresh(){setLoading(true);setRevision(v=>v+1);}
   return <main dir="rtl" className="exec-page cgp-visual-exec" aria-busy={loading}>
-    <header className="exec-heading cgp-exec-hero">
-      <div><span className="exec-eyebrow">ملخص الإدارة · بيانات حية</span><h1>اللوحة التنفيذية</h1></div>
-      <div className="exec-tools cgp-print-action"><button onClick={refresh} disabled={loading} aria-label="تحديث بيانات اللوحة">↻ <span>{loading ? "جاري التحديث…" : "تحديث"}</span></button><details className="exec-more"><summary aria-label="إجراءات إضافية">•••</summary><button onClick={() => window.print()} disabled={!updated || loading || Boolean(error)}>طباعة الملخص</button></details></div>
-    </header>
-    <div className="exec-dateline"><label className="exec-sort">نطاق الإطار<select value={framework} onChange={event=>setFramework(event.target.value)}><option value="all">جميع الأطر</option>{frameworks.map(item=><option key={item.code} value={item.code}>{item.code} — {item.name_ar}</option>)}</select></label><span>{updated ? `آخر تحديث: ${formatRiyadhDateTime(updated)}` : "جاري جلب البيانات"}</span></div>
-    {error ? <section className="exec-panel exec-empty" role="alert"><h2>تعذر عرض البيانات</h2><p>{error}</p><button onClick={refresh}>إعادة المحاولة</button></section> : loading ? <section className="exec-panel exec-empty" role="status">جاري إعداد الملخص التنفيذي…</section> : summary.total === 0 ? <section className="exec-panel exec-empty"><h2>يبدأ الملخص بإضافة الضوابط</h2><p>ستظهر نسب التنفيذ والتحقق والأولويات عند توفر بيانات ضمن نطاقك.</p><Link href="/controls">فتح الضوابط ←</Link></section> : <>
-      <section className="exec-overview" aria-label="المؤشرات الرئيسية"><div className="exec-spotlight"><span className="exec-eyebrow">نسبة التنفيذ</span><div className="exec-score">{compliance}<span>%</span></div><p><strong>{summary.done}</strong> من أصل <strong>{summary.total}</strong> ضابط منطبق ومطبق كليًا</p><Meter value={compliance} label="نسبة التنفيذ"/><div className="exec-spotlight-footer">لا تدخل الضوابط المصنفة «لا ينطبق» في مقام نسبة الالتزام.</div></div><div className="exec-metrics"><Metric label="نسبة التحقق" value={`${verification}%`} note={`${summary.checked} من ${summary.total} ضابط تم التحقق منها`} href={`/controls${framework!=="all"?`?framework=${framework}`:""}`}/><Metric label="ضوابط متأخرة" value={summary.overdue} note={summary.overdue ? "تجاوزت موعدها ولم يكتمل تنفيذها" : "لا توجد متأخرات حاليًا"} href={`/tasks?filter=overdue${framework!=="all"?`&framework=${framework}`:""}`} tone={summary.overdue ? "danger" : "neutral"}/><Metric label="أدلة تنتظر القرار" value={pending} note="الإرسالات الحالية بانتظار المراجعة" href="/review" tone={pending ? "warning" : "neutral"}/></div></section>
-      <section className="exec-visual-grid" aria-label="تحليل تنفيذي مرئي">
-        <section className="exec-visual-card">
-          <div className="exec-visual-heading"><div><span className="exec-eyebrow">الأداء حسب المجال</span><h2>مسار الالتزام</h2></div><Link href={`/reports${framework!=="all"?`?framework=${framework}`:""}`}>عرض التقارير ←</Link></div>
-          <div className="exec-domain-chart">
-            {summary.domains.slice(0,6).map(domain=>{const value=percent(domain.done,domain.total);return <Link key={domain.name} href={`/controls?framework=${framework==="all"?"":framework}&domain=${encodeURIComponent(domain.name)}`} className="exec-domain-bar"><span>{domain.name}</span><div><i style={{width:`${value}%`}}/><b>{value}%</b></div><small>{domain.done} من {domain.total} ضابط مكتمل</small></Link>})}
-          </div>
-        </section>
-        <section className="exec-visual-card exec-risk-card">
-          <div className="exec-visual-heading"><div><span className="exec-eyebrow">تركيز الإدارة</span><h2>خريطة الأولويات</h2></div><Link href="/risks">سجل المخاطر ←</Link></div>
-          <div className="exec-priority-map">
-            <Link href="/tasks?filter=overdue" className={summary.overdue?"high":"low"}><strong>{summary.overdue}</strong><span>مهام متأخرة</span><small>{summary.overdue?"تحتاج تصعيدًا ومتابعة":"لا توجد متأخرات"}</small></Link>
-            <Link href="/review" className={pending?"medium":"low"}><strong>{pending}</strong><span>أدلة بانتظار قرار</span><small>{pending?"قبول أو إرجاع الأدلة":"المراجعة مكتملة"}</small></Link>
-            <Link href="/controls" className={summary.remaining?"medium":"low"}><strong>{summary.remaining}</strong><span>ضوابط لم تبدأ</span><small>تحتاج خطة تنفيذ ومالكًا</small></Link>
-            <Link href="/controls" className={summary.inProgress?"medium":"low"}><strong>{summary.inProgress}</strong><span>ضوابط قيد التنفيذ</span><small>تابع التقدم والأدلة</small></Link>
-          </div>
-        </section>
-      </section>
-      <section className="exec-panel exec-report-bridge"><div><span className="exec-eyebrow">التحليل والتقارير</span><h2>القرار هنا، والتحليل في التقارير</h2><p>استخدم هذه اللوحة لتحديد ما يحتاج تدخلاً. تعرض التقارير المقارنات حسب الإطار والمجال والرسوم التفصيلية.</p></div><Link className="exec-text-link" href="/reports">فتح تقارير الالتزام ←</Link></section>
-    </>}
-  <AssessmentPortfolio/></main>;
+    <header className="exec-heading cgp-exec-hero"><div><span className="exec-eyebrow">ملخص الإدارة</span><h1>اللوحة التنفيذية</h1></div>
+      <div className="exec-tools cgp-print-action"><button disabled={loading} onClick={refresh}>تحديث البيانات</button>
+        <button disabled={!updated||loading||error} onClick={()=>window.print()}>طباعة الملخص</button></div></header>
+    {loading?<p role="status">جاري تحميل المؤشرات…</p>:error?<p role="alert">تعذر تحميل المؤشرات. <button onClick={refresh}>إعادة المحاولة</button></p>:<>
+    <div className="exec-dateline"><label>نطاق الإطار <select value={framework} onChange={e=>chooseFrame(e.target.value)}><option value="all">جميع الأطر</option>
+      {Array.from(new Set([...frames.map(f=>f.code),...cycles.map(c=>c.framework)])).map(code=><option key={code}>{code}</option>)}</select></label><small>آخر تحديث {formatRiyadhDateTime(updated)}</small></div>
+    <ApprovedScore cycles={cycles} framework={framework} failed={cycleError}/>
+    <section className="madar-card"><h2>تطبيق الضوابط والتحقق منها</h2><div className="madar-frames">{frames.map(f=>{
+      const rows=forFrame(f.code),total=filterControls(rows,"all").length;
+      return <button key={f.code} type="button" aria-pressed={framework===f.code} onClick={()=>chooseFrame(framework===f.code?"all":f.code)}><strong>{f.name_ar} · <bdi>{f.code}</bdi></strong>
+        <Ratio label="التطبيق" count={filterControls(rows,"done").length} total={total}/><Ratio label="التحقق" count={filterControls(rows,"verified").length} total={total} secondary/></button>;
+    })}</div></section>
+    <section className="madar-card"><h2>تفاصيل المتابعة · {framework==="all"?"جميع الأطر":framework}</h2><div className="madar-filters">
+      {(Object.keys(controlLabels) as ControlFilter[]).map(key=><button className="madar-filter" key={key} aria-pressed={selection===key} onClick={()=>choose(key)}>{controlLabels[key]} · {filterControls(scoped,key).length}</button>)}
+      <button className="madar-filter" aria-pressed={selection==="pending"} onClick={()=>choose("pending")}>أدلة تنتظر القرار · {pending.length}</button></div>
+      {selection==="pending"?<EvidenceChart key={framework} rows={docs} canReview initial="pending"/>:<><p aria-live="polite">{controlLabels[selection]} · {selectedRows.length}</p>
+        <div className="madar-scroll"><table className="workflow-table"><thead><tr><th>رقم الضابط</th><th>الضابط</th><th>الإطار</th><th>الموعد</th></tr></thead><tbody>
+          {selectedRows.slice(0,limit).map(c=><tr key={c.id}><td><Link href={`/controls/${c.id}`}><bdi>{c.control_code}</bdi></Link></td><td>{c.title_ar}</td><td>{frameworkOf(c.frameworks).code}</td><td>{formatRiyadhDate(c.due_date)}</td></tr>)}</tbody></table></div>
+        {!selectedRows.length&&<p>لا توجد ضوابط مطابقة.</p>}{selectedRows.length>limit&&<button onClick={()=>setLimit(limit+20)}>عرض المزيد ({selectedRows.length-limit})</button>}</>}
+    </section>
+    <details className="madar-card"><summary>الأداء حسب المجال</summary>{domainNames.map(name=>{
+      const domain=filterControls(scoped.filter(c=>c.domain_ar===name),"all");
+      return <div key={name}><Ratio label={name} count={filterControls(domain,"done").length} total={domain.length}/>
+        <Link href={`/controls?framework=${framework==="all"?"":encodeURIComponent(framework)}&domain=${encodeURIComponent(name)}`}>عرض ضوابط المجال ←</Link></div>;
+    })}</details><div className="madar-filters"><Link href="/reports">تقارير الالتزام ←</Link><Link href="/risks">سجل المخاطر ←</Link></div>
+    <AssessmentPortfolio framework={framework==="all"?undefined:framework}/></>}
+  </main>;
 }
-function Meter({value,label,blue=false}:{value:number;label:string;blue?:boolean}) { return <progress className={blue ? "exec-meter blue" : "exec-meter"} value={value} max={100} aria-label={label}>{value}%</progress>; }
-function Metric({label,value,note,href,tone="neutral"}:{label:string;value:string|number;note:string;href:string;tone?:string}) { return <Link className={`exec-metric exec-${tone}`} href={href}><span>{label}</span><strong>{value}</strong><small>{note}</small><span className="exec-metric-arrow">فتح التفاصيل ←</span></Link>; }
