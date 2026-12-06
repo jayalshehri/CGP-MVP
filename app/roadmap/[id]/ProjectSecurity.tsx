@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { formatRiyadhDate, formatRiyadhDateTime } from "@/lib/dates";
 import {
   dueStage, emptyAnswers, executionLabels, extractCandidates, fields, fieldKeys, fieldValue, finalOutcome, missingQuestions,
-  outcomeLabels, projectCompletion, scopeDiff, type Answers, type Assessment, type Field, type Item, type Outcome,
+  outcomeLabels, projectCompletion, scopeDiff, questionKeys, questionText, scopedAnswers, describedStage, recordedStage, type Answers, type Assessment, type Field, type Item, type Outcome,
   type ProjectFacts, type Proposal, type Template,
 } from "@/lib/project-security";
 import s from "./project-security.module.css";
@@ -48,6 +48,7 @@ const displayPerson=(people:Person[],id:string|null,self:string)=>!id?"غير م
 export default function ProjectSecurity({id,project,manager,user,archived,onApproved}:{
   id:number;project:ProjectFacts;manager:boolean;user:string;archived:boolean;onApproved:()=>void;
 }){
+ const [libraryKind,setLibraryKind]=useState("all");
  const [screen,setScreen]=useState<Screen>(manager&&!archived?"scope":"follow");
  const [assessment,setAssessment]=useState<Assessment|null>(null),[items,setItems]=useState<Item[]>([]);
  const [templates,setTemplates]=useState<Template[]>([]),[people,setPeople]=useState<Person[]>([]),[catalog,setCatalog]=useState<Catalog[]>([]);
@@ -121,17 +122,17 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
    <div><h2>متطلبات الأمن السيبراني للمشروع</h2><p>تحديد النطاق، اعتماد المتطلبات، ثم التحقق من تنفيذها.</p></div>
    {manager&&!archived&&<div className={s.actions}>
     {screen!=="scope"&&<button className="roadmap-primary" type="button" onClick={()=>setScreen("scope")}>تحديد المتطلبات</button>}
-    {screen!=="templates"&&<button className="roadmap-secondary" type="button" onClick={()=>setScreen("templates")}>مكتبة القوالب</button>}
+    {screen!=="templates"&&<button className="roadmap-secondary" type="button" onClick={()=>{setLibraryKind(extractCandidates("",project).kind??"all");setScreen("templates");}}>مكتبة القوالب</button>}
    </div>}
   </header>
   {manager&&<nav aria-label="خطوات متطلبات المشروع" className={s.steps}>{screens.map(key=>
    <button type="button" key={key} aria-current={screen===key?"step":undefined} onClick={()=>{setScreen(key);setError("");setNotice("");}}>{labels[key]}</button>)}</nav>}
   {error&&<p className={s.alert} role="alert">{error}</p>}
   {notice&&<p className={s.notice} role="status">{notice}</p>}
-  {screen==="scope"&&manager&&!archived&&<ScopeEditor key={assessment?.id??"first"} project={project} initial={seed}
-   busy={busy} generate={async (answers)=>{
+  {manager&&!archived&&<div hidden={screen!=="scope"}><ScopeEditor key={assessment?.id??"first"} project={project} initial={seed}
+   templates={templates} openLibrary={kind=>{setLibraryKind(kind);setScreen("templates");}} busy={busy} generate={async (answers)=>{
     if(await command("generate",{answers,confirmed:true},"حُفظت المسودة. راجع البنود قبل الاعتماد.")){setScreen("review");}
-   }}/>}
+   }}/></div>}
   {screen==="review"&&manager&&<section className={s.panel}>
    <h3>مراجعة المسودة</h3>
    {!assessment?<p>لا توجد مسودة بعد. ابدأ من «تقييم المشروع».</p>:<>
@@ -167,35 +168,53 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
     docs={docs.filter(e=>e.project_requirement_id===selectedItem.requirement_id)} user={user} manager={manager}
     people={people} editable={!archived&&selectedItem.security_current} busy={busy} command={command} submitFile={submitFile} openFile={openFile}/>}
   </section>}
-  {screen==="templates"&&manager&&!archived&&<TemplateLibrary templates={templates} catalog={catalog} busy={busy} command={command}/>}
+  {screen==="templates"&&manager&&!archived&&<TemplateLibrary initialKind={libraryKind} templates={templates} catalog={catalog} busy={busy} command={command}/>}
  </section>;
 }
 
-function ScopeEditor({project,initial,busy,generate}:{project:ProjectFacts;initial:Answers|null;busy:boolean;generate:(a:Answers)=>void}){
- const [note,setNote]=useState(""),[values,setValues]=useState<Answers>(()=>initial??{...emptyAnswers(),...extractCandidates("",project)});
- const [confirmed,setConfirmed]=useState(false),[ready,setReady]=useState(false);
+function ScopeEditor({project,initial,busy,generate,templates,openLibrary}:{templates:Template[];openLibrary:(kind:string)=>void;project:ProjectFacts;initial:Answers|null;busy:boolean;generate:(a:Answers)=>void}){
+ const [note,setNote]=useState(""),[values,setValues]=useState<Answers>(()=>{const inferred=extractCandidates("",project);return {...emptyAnswers(),...inferred,...initial,kind:(initial?.kind && initial.kind!=="unknown" && !(initial.kind==="other" && inferred.kind==="dlp"))?initial.kind:(inferred.kind??"unknown")};});
+ const [confirmed,setConfirmed]=useState(false),[ready,setReady]=useState(true);
+ const [stageResolved,setStageResolved]=useState(false);
+ const described=describedStage(note)??describedStage(project.description_ar??"");
+ const recorded=recordedStage(project.status);
+ const conflict=!!(described && recorded && described!==recorded && !stageResolved);
+ const eligible=templates.filter(t=>!t.conditions.kind || t.conditions.kind.includes(values.kind));
+ const available=eligible.some(t=>t.state==="approved");
+ const keys=questionKeys(values);
+ const groups:{title:string;keys:Field[]}[]=values.kind==="dlp"?[
+   {title:"نطاق المشروع",keys:["kind","stage"]},
+   {title:"القنوات المشمولة",keys:["dlp_email","dlp_endpoint","dlp_usb","dlp_web"]},
+   {title:"الإجراء حسب تصنيف البيانات",keys:["dlp_public","dlp_restricted","dlp_secret","dlp_top_secret"]},
+   {title:"الاستثناءات واطلاع المزوّد",keys:["dlp_exceptions","dlp_approver","dlp_expiry","third_party","dlp_vendor"]},
+ ]:[{title:"",keys}];
  const missing=missingQuestions(values);
- const update=(k:Field,v:string)=>{setValues(old=>({...old,[k]:v,...(k==="third_party"&&v==="no"?{external_documents:"no"}:{})}));setConfirmed(false);};
+ const chooseStage=(v:string)=>{setValues(old=>({...old,stage:v}));setStageResolved(true);setConfirmed(false);};
+ const update=(k:Field,v:string)=>{setValues(old=>scopedAnswers({...old,...(k==="third_party" && old.third_party==="no" && v!=="no"?{external_documents:"unknown"}:{}),[k]:v}));if(k==="stage")setStageResolved(v!=="unknown");setConfirmed(false);};
  return <section className={s.panel}>
   <h3>تقييم المشروع</h3>
   <p className={s.note}>يستخدم المساعد اسم المشروع ووصفه ونطاقه المسجّل. النص الحر يُحلّل في الصفحة ولا يُحفظ أو يُرسل إلى مزوّد خارجي.</p>
   <div className={s.projectFact}><strong>{project.name_ar}</strong> <bdi>{project.project_code}</bdi> {project.actual_start_date&&<small>بدأ في {formatRiyadhDate(project.actual_start_date)}</small>}</div>
-  <label className={s.field}>وصف المشروع<textarea value={note} onChange={e=>{setNote(e.target.value);setConfirmed(false);setReady(false);}} rows={3} maxLength={1800}
-    placeholder="مثال: بدأنا اليوم مشروع منصة توقيع إلكتروني."/></label>
+  <label className={s.field}>وصف المشروع<textarea value={note} onChange={e=>{setNote(e.target.value);setConfirmed(false);setReady(false);setStageResolved(false);}} rows={3} maxLength={1800}
+    placeholder="أضف ما تغيّر في نطاق المشروع أو مرحلة تنفيذه."/></label>
   <div className={s.actions}><button type="button" className="roadmap-secondary" disabled={busy} onClick={()=>{
-    setValues(old=>{const found=extractCandidates(note,project);return {...old,...found};});setReady(true);setConfirmed(false);
+    setValues(old=>{const found=extractCandidates(note,project);return scopedAnswers({...old,...found});});setReady(true);setConfirmed(false);
    }}>استخراج المعلومات والأسئلة</button>
    {!ready&&<button className="roadmap-secondary" type="button" onClick={()=>setReady(true)}>إدخال الإجابات يدويًا</button>}
   </div>
   {ready&&<>
    <div className={s.sectionTitle}><h4>راجع الإجابات قبل التوليد</h4><small>{missing.length} معلومات غير معروفة</small></div>
-   <div className={s.grid}>{[...missing,...fieldKeys.filter(k=>!missing.includes(k))].filter(k=>k!=="external_documents"||values.third_party!=="no").map(k=>
-    <label className={s.field} key={k}>{fields[k].question}<select value={values[k]} onChange={e=>update(k,e.target.value)}>
+   {conflict&&<div className={s.alert} role="alert"><strong>أي مرحلة نستخدم في هذا التقييم؟</strong><p>السجل يشير إلى {dueStage(recorded!)} والوصف يشير إلى {dueStage(described!)}.</p><div className={s.actions}>
+    <button type="button" className="roadmap-secondary" onClick={()=>chooseStage(recorded!)}>استخدام مرحلة السجل</button>
+    <button type="button" className="roadmap-secondary" onClick={()=>chooseStage(described!)}>استخدام مرحلة الوصف</button></div></div>}
+   {groups.map(group=><div key={group.title}>{group.title&&<h4>{group.title}</h4>}<div className={s.grid}>{group.keys.filter(k=>keys.includes(k)).map(k=>
+    <label className={s.field} key={k}>{questionText(k,values.kind)}<select value={values[k]} onChange={e=>update(k,e.target.value)}>
      <option value="unknown">غير معروف</option>{Object.entries(fields[k].values).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
-    </label>)}</div>
+    </label>)}</div></div>)}
    <p className={s.note}>إذا لم تتوفر الإجابة، اتركها «غير معروف». سيُعرض ما يعتمد عليها كبند معلّق.</p>
+   {!available&&<div className={s.note}>لا يوجد إصدار معتمد من القوالب لهذا النطاق. <button type="button" className="roadmap-secondary" onClick={()=>openLibrary(values.kind==="unknown"?"all":values.kind)}>مراجعة قوالب المشروع</button></div>}
    <label className={s.confirm}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>راجعت القيم وأؤكد استخدامها في التقييم</label>
-   <div className={s.actions}><button type="button" className="roadmap-primary" disabled={!confirmed||busy} onClick={()=>generate(values)}>توليد مسودة المتطلبات</button></div>
+   <div className={s.actions}><button type="button" className="roadmap-primary" disabled={!confirmed||busy||conflict||!available} onClick={()=>generate(scopedAnswers(values))}>توليد مسودة المتطلبات</button></div>
   </>}
  </section>;
 }
@@ -333,15 +352,20 @@ function Execution({projectId,item,docs,user,manager,people,editable,busy,comman
  </section>;
 }
 
-function TemplateLibrary({templates,catalog,busy,command}:{templates:Template[];catalog:Catalog[];busy:boolean;command:Command}){
+function TemplateLibrary({templates,catalog,busy,command,initialKind}:{initialKind:string;templates:Template[];catalog:Catalog[];busy:boolean;command:Command}){
  const [draft,setDraft]=useState<Template|null|"new">(null);
+ const [kind,setKind]=useState(initialKind);
+ const visible=templates.filter(t=>kind==="all" || !t.conditions.kind || t.conditions.kind.includes(kind));
+ const dlpDrafts=visible.filter(t=>kind==="dlp" && t.state==="draft" && t.code.startsWith("DLP-") && t.version===1 && !t.demo);
  const states={draft:"مسودة",approved:"معتمد",retired:"متقاعد"};
  const edited=typeof draft==="object"?draft:null;
  return <section className={s.panel}>
   <div className={s.itemHeading}><h3>مكتبة القوالب</h3><button className="roadmap-secondary" type="button" onClick={()=>setDraft("new")}>قالب جديد</button></div>
-  <p className={s.note}>التوليد يستخدم الإصدارات المعتمدة فقط. قوالب التوقيع المرفقة أمثلة تجريبية وتحتاج اعتمادًا صريحًا.</p>
+  <p className={s.note}>التوليد يستخدم الإصدارات المعتمدة فقط. راجع شروط الانطباق ومعيار القبول والدليل المتوقع قبل اعتماد القالب.</p>
+  <label className={s.field}>نوع المشروع<select value={kind} onChange={e=>setKind(e.target.value)}><option value="all">جميع القوالب</option>{Object.entries(fields.kind.values).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+  {dlpDrafts.length>0&&<button type="button" className="roadmap-primary" disabled={busy} onClick={()=>void command("publish_dlp_pack",{ids:dlpDrafts.map(t=>t.id)},"اعتُمدت قوالب DLP المحددة وأصبحت متاحة لتوليد المسودة.")}>اعتماد قوالب DLP المعروضة ({dlpDrafts.length})</button>}
   {draft&&<TemplateEditor key={edited?.id??"new"} template={edited} catalog={catalog} busy={busy} close={()=>setDraft(null)} command={command}/>}
-  {templates.map(t=><article className={s.record} key={t.id}>
+  {visible.map(t=><article className={s.record} key={t.id}>
    <div className={s.itemHeading}><h4>{t.title}</h4><span className={s.tag} data-status={t.state==="approved"?"verified":""}>{states[t.state]}</span></div>
    <div className={s.metadata}><bdi>{t.code} · v{t.version}</bdi><span>{dueStage(t.due_stage)}</span>{t.demo&&<span>قالب تجريبي</span>}</div>
    <details className={s.disclosure}><summary>عرض محتوى القالب</summary>

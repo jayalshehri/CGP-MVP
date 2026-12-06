@@ -31,3 +31,24 @@ test("scope diff distinguishes unresolved, preserved, and replaced requirements"
   assert.match(scopeDiff({...original,outcome:"not_applicable"},current),/قرارًا مسببًا/);
   assert.equal(finalOutcome({...original,override:{outcome:"reset"}}),"applies");
 });
+
+test("DLP uses the project name, scopes vendor and exception questions, and clears hidden answers", async()=>{
+  const {questionKeys,questionText,scopedAnswers,describedStage,recordedStage} = await import("../lib/project-security.ts");
+  const dlp={name_ar:"DLP — منع تسرب البيانات",project_code:"PF-TEST",status:"planned"};
+  const note="بدأ المشروع وهو في مرحلة التنفيذ";
+  const answers={...emptyAnswers(),...extractCandidates(note,dlp)};
+  assert.equal(answers.kind,"dlp");
+  assert.equal(describedStage(note),"implementation");
+  assert.equal(recordedStage(dlp.status),"planning");
+  assert.equal(questionKeys(answers).includes("hosting"),false);
+  assert.ok(questionKeys(answers).every(k=>!questionText(k,answers.kind).includes("توقيع")));
+  assert.ok(!questionKeys(answers).includes("dlp_vendor"));
+  const scoped=scopedAnswers({...answers,third_party:"yes",dlp_vendor:"metadata",dlp_exceptions:"yes",dlp_expiry:"date"});
+  assert.equal(scoped.dlp_vendor,"metadata");
+  assert.equal(scoped.dlp_expiry,"date");
+  assert.equal(scopedAnswers({...scoped,third_party:"no"}).dlp_vendor,"unknown");
+  assert.equal(scopedAnswers({...scoped,dlp_exceptions:"no"}).dlp_expiry,"unknown");
+  assert.equal(scopedAnswers({...scoped,kind:"esign"}).dlp_vendor,"unknown");
+  assert.equal(extractCandidates("تكامل مع التوقيع الإلكتروني",dlp).kind,"dlp");
+  assert.ok(!questionKeys({...answers,kind:"other"}).some(k=>questionText(k,"other").includes("توقيع")));
+});
