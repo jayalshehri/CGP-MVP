@@ -52,3 +52,18 @@ test("DLP uses the project name, scopes vendor and exception questions, and clea
   assert.equal(extractCandidates("تكامل مع التوقيع الإلكتروني",dlp).kind,"dlp");
   assert.ok(!questionKeys({...answers,kind:"other"}).some(k=>questionText(k,"other").includes("توقيع")));
 });
+
+test("regulatory applicability follows confirmed facts and keeps missing scope pending", async()=>{
+  const { ruleOutcome, scopedAnswers }=await import("../lib/project-security.ts");
+  const vendor={conditions:{technical_work:["yes"],third_party:["yes"],supplier_impact:["yes"]}};
+  for(const kind of ["dlp","esign","other"]){
+    const answers={...emptyAnswers(),kind,technical_work:"yes",third_party:"yes"};
+    assert.equal(ruleOutcome(vendor,answers),"pending");
+    assert.equal(ruleOutcome(vendor,{...answers,supplier_impact:"yes"}),"applies");
+    assert.equal(ruleOutcome(vendor,{...answers,third_party:"no"}),"not_applicable");
+    assert.equal(scopedAnswers({...answers,supplier_impact:"yes",technical_work:"no"}).supplier_impact,"unknown");
+  }
+  const old={id:100,basis:{},references:[],outcome:"applies",declaration:{status:"documented"}};
+  const current={cybersecurity_requirements:{security_snapshot:old}};
+  assert.match(scopeDiff({...old,declaration:{status:"gap"}},current),/نسخة جديدة/);
+});

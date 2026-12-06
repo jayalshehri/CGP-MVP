@@ -11,7 +11,7 @@ import {
   type ProjectFacts, type Proposal, type Template,
 } from "@/lib/project-security";
 import { ApplicabilityRegister, RegulatoryRef, RegulatoryQuestions } from "./RegulatoryReview";
-import { regulatoryFields, ruleOutcome, declarationLabels, type Declarations } from "@/lib/project-security";
+import { ruleOutcome, declarationLabels, type Declarations } from "@/lib/project-security";
 import s from "./project-security.module.css";
 
 type Person={user_id:string;display_name:string|null};
