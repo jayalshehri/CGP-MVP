@@ -2,6 +2,7 @@
 import { controlFrameworkLabel } from "@/lib/control-presentation";
 import { formatRiyadhDateTime } from "@/lib/dates";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import ProjectEvidenceList from "./ProjectEvidenceList";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { projectIdFromPath, projectReturn, projectTabs, projectView, updateStrategyQuery } from "@/lib/strategy-navigation";
 import Link from "next/link";
@@ -91,6 +92,7 @@ function ProjectDetailContent({ id }: { id: string }) {
   const params = useSearchParams();
   const returnContext = projectReturn(params);
   const [project, setProject] = useState<Project | null>(null);
+  const [evidenceRequirement,setEvidenceRequirement] = useState<number|null>(null);
   const [projectRequirements, setProjectRequirements] = useState<ProjectRequirement[]>([]);
   const [requirementControls, setRequirementControls] = useState<RequirementControl[]>([]);
   const [legacyLinks, setLegacyLinks] = useState<LegacyLink[]>([]);
@@ -549,7 +551,9 @@ function ProjectDetailContent({ id }: { id: string }) {
               <p className={styles.muted}>الربط المباشر مستقل عن الربط عبر المتطلبات. الربط وقبول الدليل لا يساويان التحقق من الضابط، ولا يثبتان أن المشروع سبّب تحققه.</p>
             </details>}
 
-            {tab === 3 && canSeeProjectSecurity && <p className={styles.muted}>أدلة تنفيذ المشروع موجودة في <button type="button" className="roadmap-secondary" onClick={() => setTab(6)}>متطلبات الأمن السيبراني</button>.</p>}
+            {tab === 3 && canSeeProjectSecurity && <ProjectEvidenceList key={project.id} projectId={project.id}
+              names={new Map(projectRequirements.map(row=>[row.requirement_id,single(row.cybersecurity_requirements)?.title_ar || String(row.requirement_id)]))}
+              open={id=>{setEvidenceRequirement(id);setTab(6);}}/>}
             {tab === 3 && (<ReadSection available={controlsReady}>
               <section className="detail-card">
                 <h2>الأدلة</h2>
@@ -635,7 +639,7 @@ function ProjectDetailContent({ id }: { id: string }) {
                 })}
               </section></ReadSection>
             )}
-            {tab === 6 && canSeeProjectSecurity && <ProjectSecurity id={project.id} project={project}
+            {tab === 6 && canSeeProjectSecurity && <ProjectSecurity initialRequirement={evidenceRequirement} id={project.id} project={project}
               manager={canManage} user={userId} archived={Boolean(project.archived_at)}
               onApproved={() => setRequirementRevision(value => value + 1)} />}
         </div>
