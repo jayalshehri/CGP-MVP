@@ -31,3 +31,6 @@
 .chart .track{display:block;border-radius:6px;background:#edf2f2;height:10px;overflow:hidden}.chart i{display:block;height:100%;background:currentColor;border-radius:inherit}
 .chart .clearBand{display:inline-block;width:auto;margin-top:6px;color:#195d55;text-decoration:underline}
 @media(max-width:540px){.chart button{grid-template-columns:8rem 1fr 2ch;gap:6px}.chart header{flex-wrap:wrap;gap:2px}}
+
+.coverage,.distribution{margin:0 0 12px;color:#365958;font-size:.9rem}
+.coverage{padding:6px 0}.distribution summary{padding:8px 0;cursor:pointer;color:#195d55;font-weight:650}

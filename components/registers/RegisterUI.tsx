@@ -90,7 +90,7 @@ export type RegisterColumn<T> = { label: string; view: (row: T) => ReactNode; mo
 type Props<T> = {
   title: string; rows: T[]; loading: boolean; error: boolean; reload: () => void;
   add?: { label: string; run: () => void }; secondary?: ReactNode; tools?: ReactNode | ((filtered: T[]) => ReactNode); context?: ReactNode;
-  section?: string;
+  section?: string; followUp?: QuickFilter<T>[];
   chart?: { match:(row:T,bucket:string)=>boolean; render:(rows:T[],bucket:string,select:(value:string)=>void)=>ReactNode };
   quick: QuickFilter<T>[]; filters: RegisterFilter<T>[]; columns: RegisterColumn<T>[]; searchText: (row: T) => string;
   searchHint: string; initialQuick?: string; notice?: string; children?: ReactNode;
@@ -102,11 +102,11 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
   const [filters, setFilters] = useState<Record<number, string>>({});
   const [page, setPage] = useState(0);
   const [bucket,setBucket] = useState("");
-  const selected = p.quick.find(q => q.key === quick);
+  const selected = p.followUp?.find(q => q.key === quick) ?? p.quick.find(q => q.key === quick);
   const query = search.trim().toLocaleLowerCase();
-  const candidates = p.rows.filter(r => (!selected || selected.match(r)) &&
-    (!query || p.searchText(r).toLocaleLowerCase().includes(query)) &&
+  const matching = p.rows.filter(r => (!query || p.searchText(r).toLocaleLowerCase().includes(query)) &&
     p.filters.every((f, i) => !filters[i] || f.value(r) === filters[i]));
+  const candidates = selected ? matching.filter(selected.match) : matching;
   const filtered = p.chart && bucket ? candidates.filter(row => p.chart!.match(row,bucket)) : candidates;
   const hasFilters = !!bucket || quick !== "all" || !!query || Object.values(filters).some(Boolean);
   const last = Math.max(0, Math.ceil(filtered.length / cap) - 1);
@@ -122,10 +122,17 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
     {p.loading ? <p className={s.blank} role="status">جارٍ تحميل السجل…</p> : p.error
       ? <div className={s.blank} role="alert">تعذر تحميل السجل. <button className={s.secondary} onClick={p.reload}>إعادة المحاولة</button></div>
       : <>
+        {p.followUp && <section className={s.followUp} aria-label="متابعة المخاطر">
+          <h2>متابعة المخاطر</h2>
+          <div>{p.followUp.map(q=><button key={q.key} type="button" aria-pressed={quick===q.key}
+            onClick={()=>{setQuick(quick===q.key?"all":q.key);setBucket("");setPage(0);}}>
+            <b>{matching.filter(q.match).length}</b><span>{q.label}</span>
+          </button>)}</div>
+        </section>}
         {p.chart?.render(candidates,bucket,value=>{setBucket(value===bucket?"":value);setPage(0);})}
         <div className={s.quick} role="group" aria-label="عروض السجل">
-          <button className={s.chip} type="button" aria-pressed={quick === "all" && !bucket} onClick={() => {setQuick("all");setBucket("");setPage(0);}}>الكل <b>{p.rows.length}</b></button>
-          {p.quick.map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setPage(0);}}>{q.label} <b>{p.rows.filter(q.match).length}</b></button>)}
+          <button className={s.chip} type="button" aria-pressed={quick === "all" && !bucket} onClick={() => {setQuick("all");setBucket("");setPage(0);}}>الكل <b>{p.followUp ? matching.length : p.rows.length}</b></button>
+          {p.quick.map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setBucket("");setPage(0);}}>{q.label} <b>{(p.followUp ? matching : p.rows).filter(q.match).length}</b></button>)}
         </div>
         <section className={s.panel} aria-label={p.title}>
           <div data-filter-row="" className={s.toolbar}><input type="search" aria-label="البحث في السجل" placeholder={p.searchHint} value={search} onChange={e => {setSearch(e.target.value);setPage(0);}} />{typeof p.tools==="function"?p.tools(filtered):p.tools}</div>
