@@ -10,18 +10,21 @@ import {
   outcomeLabels, projectCompletion, scopeDiff, questionKeys, questionText, scopedAnswers, describedStage, recordedStage, type Answers, type Assessment, type Field, type Item, type Outcome,
   type ProjectFacts, type Proposal, type Template,
 } from "@/lib/project-security";
+import { ApplicabilityRegister, RegulatoryRef, RegulatoryQuestions } from "./RegulatoryReview";
+import { ruleOutcome, declarationLabels, type Declarations } from "@/lib/project-security";
 import s from "./project-security.module.css";
 
 type Person={user_id:string;display_name:string|null};
 type Catalog={id:number;title_ar:string;requirement_code:string};
 type Evidence={id:number;project_requirement_id:number;evidence_name:string;file_name:string;file_path:string;status:string;
   is_current:boolean;version_number:number;uploaded_by:string;review_notes:string|null};
-type Screen="scope"|"review"|"follow"|"templates";
+type Screen="scope"|"review"|"follow"|"templates"|"register";
 type Command=(action:string,data:Record<string,unknown>,message?:string)=>Promise<boolean>;
 const evidenceNames:Record<string,string>={pending_review:"بانتظار التحقق",accepted:"مقبول",rejected:"أُعيد للاستكمال"};
-const rowsSelect="requirement_id,security_current,security_state,security_owner,security_due,security_note,security_exception,security_exception_reason,security_exception_decision,cybersecurity_requirements(id,title_ar,requirement_code,security_template_code,security_snapshot)";
-const labels:Record<Screen,string>={scope:"تقييم المشروع",review:"مراجعة المسودة",follow:"متابعة التنفيذ",templates:"مكتبة القوالب"};
+const rowsSelect="requirement_id,security_current,security_state,security_owner,security_due,security_note,security_exception,security_exception_reason,security_exception_decision,cybersecurity_requirements(id,title_ar,requirement_code,security_template_code,security_assessment_id,security_snapshot)";
+const labels:Record<Screen,string>={register:"سجل الانطباق",scope:"تقييم المشروع",review:"مراجعة المسودة",follow:"متابعة التنفيذ",templates:"مكتبة القوالب"};
 const messages:Record<string,string>={
+ ps_cloud_scope:"راجع اتساق الاستضافة السحابية ووجود مزوّد خارجي.",ps_declaration:"أدخل تاريخ الإجراء ومرجعه لإثبات إفادة الفريق.",ps_ecc_source:"تعذّر التحقق من مرجع الضابط وإصداره في المكتبة.",
  ps_forbidden:"هذا الإجراء غير مسموح لحسابك أو لبند غير مسند إليك.",ps_project:"المشروع غير متاح للتعديل.",
  ps_answers:"راجع إجابات التقييم. استخدم «غير معروف» عندما لا تتوفر الإجابة.",ps_confirm:"أكدت المنصة الحاجة إلى مراجعة الإجابات قبل التوليد.",
  ps_inconsistent_answers:"خدمة SaaS تعني وجود مزوّد، ولا يمكن اختيار معالجة خارجية دون طرف خارجي.",
@@ -59,7 +62,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
  const load=useCallback(async()=>{
   const [active,attachments,latest,profile,library,owners,refs]=await Promise.all([
    supabase.from("cybersecurity_project_requirements").select(rowsSelect).eq("project_id",id).not("security_current","is",null).order("requirement_id"),
-   supabase.from("evidence").select("id,project_requirement_id,evidence_name,file_name,file_path,status,is_current,version_number,uploaded_by,review_notes").eq("project_id",id).order("id",{ascending:false}),
+   supabase.from("evidence").select("id,project_requirement_id,evidence_name,file_name,file_path,status,is_current,version_number,uploaded_by,review_notes,uploaded_at,reviewed_at,reviewer_display_name").eq("project_id",id).order("id",{ascending:false}),
    manager?supabase.from("project_security_assessments").select("id,revision,state,answers,results,approved_at,approved_by").eq("project_id",id).neq("state","superseded").order("id",{ascending:false}).limit(1).maybeSingle():null,
    manager?supabase.from("project_security_profiles").select("answers").eq("project_id",id).maybeSingle():null,
    manager?supabase.from("security_requirement_templates").select("*").order("code").order("version",{ascending:false}):null,
@@ -112,7 +115,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
  }
  if(loading)return <p role="status">جارٍ تحميل متطلبات الأمن السيبراني…</p>;
  if(failedRead)return <p className={s.alert} role="alert">تعذّر تحميل متطلبات الأمن السيبراني. <button type="button" className="roadmap-secondary" onClick={()=>void refresh()}>إعادة المحاولة</button></p>;
- const screens:Screen[]=manager?(archived?["review","follow"]:["scope","review","follow"]):["follow"];
+ const screens:Screen[]=manager?(archived?["review","follow","register"]:["scope","review","follow","register"]):["follow"];
  const current=items.filter(x=>x.security_current), history=items.filter(x=>!x.security_current);
  const selectedItem=items.find(x=>x.requirement_id===selected);
  const pending=assessment?.results.filter(x=>finalOutcome(x)==="pending").length??0;
@@ -129,9 +132,9 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
    <button type="button" key={key} aria-current={screen===key?"step":undefined} onClick={()=>{setScreen(key);setError("");setNotice("");}}>{labels[key]}</button>)}</nav>}
   {error&&<p className={s.alert} role="alert">{error}</p>}
   {notice&&<p className={s.notice} role="status">{notice}</p>}
-  {manager&&!archived&&<div hidden={screen!=="scope"}><ScopeEditor key={assessment?.id??"first"} project={project} initial={seed}
-   templates={templates} openLibrary={kind=>{setLibraryKind(kind);setScreen("templates");}} busy={busy} generate={async (answers)=>{
-    if(await command("generate",{answers,confirmed:true},"حُفظت المسودة. راجع البنود قبل الاعتماد.")){setScreen("review");}
+  {manager&&!archived&&<div hidden={screen!=="scope"}><ScopeEditor key={assessment?.id??"first"} project={project} initial={seed} prior={assessment?.results??[]}
+   templates={templates} openLibrary={kind=>{setLibraryKind(kind);setScreen("templates");}} busy={busy} generate={async (answers,declarations)=>{
+    if(await command("generate",{answers,declarations,confirmed:true},"حُفظت المسودة. راجع البنود قبل الاعتماد.")){setScreen("review");}
    }}/></div>}
   {screen==="review"&&manager&&<section className={s.panel}>
    <h3>مراجعة المسودة</h3>
@@ -168,13 +171,15 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
     docs={docs.filter(e=>e.project_requirement_id===selectedItem.requirement_id)} user={user} manager={manager}
     people={people} editable={!archived&&selectedItem.security_current} busy={busy} command={command} submitFile={submitFile} openFile={openFile}/>}
   </section>}
+  {screen==="register"&&manager&&<ApplicabilityRegister projectId={id} latestId={assessment?.id} items={items} docs={docs} people={people} openItem={req=>{setSelected(req);setScreen("follow");}}/>}
   {screen==="templates"&&manager&&!archived&&<TemplateLibrary initialKind={libraryKind} templates={templates} catalog={catalog} busy={busy} command={command}/>}
  </section>;
 }
 
-function ScopeEditor({project,initial,busy,generate,templates,openLibrary}:{templates:Template[];openLibrary:(kind:string)=>void;project:ProjectFacts;initial:Answers|null;busy:boolean;generate:(a:Answers)=>void}){
+function ScopeEditor({project,initial,prior,busy,generate,templates,openLibrary}:{prior:Proposal[];templates:Template[];openLibrary:(kind:string)=>void;project:ProjectFacts;initial:Answers|null;busy:boolean;generate:(a:Answers,responses:Declarations)=>void}){
  const [note,setNote]=useState(""),[values,setValues]=useState<Answers>(()=>{const inferred=extractCandidates("",project);return {...emptyAnswers(),...inferred,...initial,kind:(initial?.kind && initial.kind!=="unknown" && !(initial.kind==="other" && inferred.kind==="dlp"))?initial.kind:(inferred.kind??"unknown")};});
  const [confirmed,setConfirmed]=useState(false),[ready,setReady]=useState(true);
+ const [responses,setResponses]=useState<Declarations>(()=>Object.fromEntries(prior.filter(x=>x.declaration).map(x=>[x.code,x.declaration!])));
  const [stageResolved,setStageResolved]=useState(false);
  const described=describedStage(note)??describedStage(project.description_ar??"");
  const recorded=recordedStage(project.status);
@@ -182,12 +187,17 @@ function ScopeEditor({project,initial,busy,generate,templates,openLibrary}:{temp
  const eligible=templates.filter(t=>!t.conditions.kind || t.conditions.kind.includes(values.kind));
  const available=eligible.some(t=>t.state==="approved");
  const keys=questionKeys(values);
+ const common:Field[]=["kind","stage","technical_work","major_change","new_service","bespoke","third_party","supplier_impact","external_cloud","integrations"];
+ const commonGroup={title:"نطاق المشروع",keys:common};
+ const activeResponses:Declarations=Object.fromEntries(eligible.filter(t=>t.regulatory_ref&&t.state==="approved"&&ruleOutcome(t,values)==="applies"&&responses[t.code]).map(t=>[t.code,responses[t.code]]));
+ const invalid=Object.values(activeResponses).some(x=>x.status==="documented"&&(!x.note.trim()||!x.date));
  const groups:{title:string;keys:Field[]}[]=values.kind==="dlp"?[
-   {title:"نطاق المشروع",keys:["kind","stage"]},
+   commonGroup,
+   {title:"البيانات المشمولة",keys:["data_class"]},
    {title:"القنوات المشمولة",keys:["dlp_email","dlp_endpoint","dlp_usb","dlp_web"]},
    {title:"الإجراء حسب تصنيف البيانات",keys:["dlp_public","dlp_restricted","dlp_secret","dlp_top_secret"]},
-   {title:"الاستثناءات واطلاع المزوّد",keys:["dlp_exceptions","dlp_approver","dlp_expiry","third_party","dlp_vendor"]},
- ]:[{title:"",keys}];
+   {title:"الاستثناءات واطلاع المزوّد",keys:["dlp_exceptions","dlp_approver","dlp_expiry","dlp_vendor"]},
+ ]:[commonGroup,{title:"بيئة المشروع والبيانات",keys:keys.filter(k=>!common.includes(k))}];
  const missing=missingQuestions(values);
  const chooseStage=(v:string)=>{setValues(old=>({...old,stage:v}));setStageResolved(true);setConfirmed(false);};
  const update=(k:Field,v:string)=>{setValues(old=>scopedAnswers({...old,...(k==="third_party" && old.third_party==="no" && v!=="no"?{external_documents:"unknown"}:{}),[k]:v}));if(k==="stage")setStageResolved(v!=="unknown");setConfirmed(false);};
@@ -212,9 +222,11 @@ function ScopeEditor({project,initial,busy,generate,templates,openLibrary}:{temp
      <option value="unknown">غير معروف</option>{Object.entries(fields[k].values).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
     </label>)}</div></div>)}
    <p className={s.note}>إذا لم تتوفر الإجابة، اتركها «غير معروف». سيُعرض ما يعتمد عليها كبند معلّق.</p>
+   <RegulatoryQuestions templates={eligible} answers={values} responses={responses} onChange={(code,value)=>{setResponses(old=>({...old,[code]:value}));setConfirmed(false);}} openLibrary={()=>openLibrary("regulatory")}/>
+   {invalid&&<p className={s.warn}>أكمل مرجع الوثيقة وتاريخها في الأسئلة التي اخترت لها إفادة موثّقة.</p>}
    {!available&&<div className={s.note}>لا يوجد إصدار معتمد من القوالب لهذا النطاق. <button type="button" className="roadmap-secondary" onClick={()=>openLibrary(values.kind==="unknown"?"all":values.kind)}>مراجعة قوالب المشروع</button></div>}
    <label className={s.confirm}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>راجعت القيم وأؤكد استخدامها في التقييم</label>
-   <div className={s.actions}><button type="button" className="roadmap-primary" disabled={!confirmed||busy||conflict||!available} onClick={()=>generate(scopedAnswers(values))}>توليد مسودة المتطلبات</button></div>
+   <div className={s.actions}><button type="button" className="roadmap-primary" disabled={!confirmed||busy||conflict||!available||invalid} onClick={()=>generate(scopedAnswers(values),activeResponses)}>توليد مسودة المتطلبات</button></div>
   </>}
  </section>;
 }
@@ -227,6 +239,7 @@ function ProposalRow({item,current,change,busy}:{item:Proposal;current?:Item;cha
  return <article className={s.record}>
   <div className={s.itemHeading}><h4>{item.title}</h4><span className={s.tag} data-status={result}>{outcomeLabels[result]}</span></div>
   <p>{reason}</p>
+  {item.regulatory_ref&&<p><RegulatoryRef code={item.regulatory_ref}/> · {declarationLabels[item.declaration?.status??"unknown"]} {item.declaration?.note} {item.declaration?.date}</p>}
   <div className={s.metadata}><span>{dueStage(item.due_stage)}</span><bdi>{item.code} · v{item.version}</bdi>
    {item.demo&&<span>قالب تجريبي</span>}<span>{scopeDiff(item,current)}</span></div>
   {item.override&&<p className={s.note}>قرار المراجع · {item.override.reason}</p>}
@@ -355,14 +368,16 @@ function Execution({projectId,item,docs,user,manager,people,editable,busy,comman
 function TemplateLibrary({templates,catalog,busy,command,initialKind}:{initialKind:string;templates:Template[];catalog:Catalog[];busy:boolean;command:Command}){
  const [draft,setDraft]=useState<Template|null|"new">(null);
  const [kind,setKind]=useState(initialKind);
- const visible=templates.filter(t=>kind==="all" || !t.conditions.kind || t.conditions.kind.includes(kind));
+ const visible=templates.filter(t=>kind==="regulatory"?!!t.regulatory_ref:kind==="all" || !t.conditions.kind || t.conditions.kind.includes(kind));
+ const regulatoryDrafts=visible.filter(t=>kind==="regulatory" && t.regulatory_ref && t.state==="draft");
  const dlpDrafts=visible.filter(t=>kind==="dlp" && t.state==="draft" && t.code.startsWith("DLP-") && t.version===1 && !t.demo);
  const states={draft:"مسودة",approved:"معتمد",retired:"متقاعد"};
  const edited=typeof draft==="object"?draft:null;
  return <section className={s.panel}>
   <div className={s.itemHeading}><h3>مكتبة القوالب</h3><button className="roadmap-secondary" type="button" onClick={()=>setDraft("new")}>قالب جديد</button></div>
   <p className={s.note}>التوليد يستخدم الإصدارات المعتمدة فقط. راجع شروط الانطباق ومعيار القبول والدليل المتوقع قبل اعتماد القالب.</p>
-  <label className={s.field}>نوع المشروع<select value={kind} onChange={e=>setKind(e.target.value)}><option value="all">جميع القوالب</option>{Object.entries(fields.kind.values).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+  <label className={s.field}>نوع المشروع<select value={kind} onChange={e=>setKind(e.target.value)}><option value="all">جميع القوالب</option><option value="regulatory">الأسئلة المرتبطة بضوابط الهيئة</option>{Object.entries(fields.kind.values).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+  {regulatoryDrafts.length>0&&<button type="button" className="roadmap-primary" disabled={busy} onClick={()=>void command("publish_ecc_pack",{ids:regulatoryDrafts.map(t=>t.id)},"اعتُمدت الأسئلة التنظيمية للتوليد.")}>اعتماد الأسئلة التنظيمية المعروضة ({regulatoryDrafts.length})</button>}
   {dlpDrafts.length>0&&<button type="button" className="roadmap-primary" disabled={busy} onClick={()=>void command("publish_dlp_pack",{ids:dlpDrafts.map(t=>t.id)},"اعتُمدت قوالب DLP المحددة وأصبحت متاحة لتوليد المسودة.")}>اعتماد قوالب DLP المعروضة ({dlpDrafts.length})</button>}
   {draft&&<TemplateEditor key={edited?.id??"new"} template={edited} catalog={catalog} busy={busy} close={()=>setDraft(null)} command={command}/>}
   {visible.map(t=><article className={s.record} key={t.id}>
@@ -372,7 +387,7 @@ function TemplateLibrary({templates,catalog,busy,command,initialKind}:{initialKi
     <p>{t.description}</p>
     <ul>{Object.entries(t.conditions).map(([key,values])=><li key={key}>{fields[key as Field].label} · {values.map(x=>fieldValue(key as Field,x)).join(" أو ")}</li>)}</ul>
     <p><strong>معيار القبول</strong> {t.acceptance}</p><p><strong>الدليل المتوقع</strong> {t.expected_evidence}</p>
-    <p><strong>مرجع المكتبة</strong> {catalog.find(x=>x.id===t.catalog_id)?.title_ar??"لا يوجد مرجع"}</p>
+    {t.regulatory_ref?<p><RegulatoryRef code={t.regulatory_ref}/></p>:<p><strong>مرجع المكتبة</strong> {catalog.find(x=>x.id===t.catalog_id)?.title_ar??"لا يوجد مرجع"}</p>}
    </details>
    {t.state==="draft"&&<div className={s.actions}>
     <button className="roadmap-secondary" type="button" disabled={busy} onClick={()=>setDraft(t)}>تعديل القالب</button>

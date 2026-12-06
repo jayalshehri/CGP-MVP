@@ -9,6 +9,12 @@ export const fields = {
   third_party:{label:"طرف خارجي",question:"هل يوجد مزوّد أو طرف خارجي في نطاق المشروع؟",values:{yes:"نعم",no:"لا"}},
   external_documents:{label:"معالجة المستندات خارجيًا",question:"هل يعالج المزوّد مستندات العمل؟",values:{yes:"نعم",no:"لا"}},
   integrations:{label:"التكاملات",question:"هل تتكامل المنصة مع أنظمة أخرى؟",values:{yes:"نعم",no:"لا"}},
+  technical_work:{label:"نطاق العمل التقني",question:"هل ينشئ المشروع خدمة تقنية أو يغيّر أصلًا معلوماتيًا أو تقنيًا؟",values:{yes:"نعم",no:"لا"}},
+  bespoke:{label:"تطوير برمجي",question:"هل يشمل النطاق تطوير تطبيق أو مكوّن برمجي خاص بالجهة؟",values:{yes:"نعم",no:"لا"}},
+  major_change:{label:"تغيير جوهري",question:"هل تتغير البنية التحتية التقنية تغييرًا جوهريًا؟",values:{yes:"نعم",no:"لا"}},
+  new_service:{label:"خدمة أو منتج جديد",question:"هل سيُطلق المشروع خدمة أو منتجًا تقنيًا جديدًا؟",values:{yes:"نعم",no:"لا"}},
+  external_cloud:{label:"استخدام مزوّد سحابي",question:"هل يستضيف مزوّد سحابي بيانات الجهة أو يعالجها أو يديرها ضمن المشروع؟",values:{yes:"نعم",no:"لا"}},
+  supplier_impact:{label:"أثر تعطل الطرف الخارجي",question:"هل قد يؤثر إخلال الطرف الخارجي بالتزاماته على بيانات الجهة أو خدماتها؟",values:{yes:"نعم",no:"لا"}},
   dlp_email:{label:"البريد الإلكتروني",question:"هل يشمل النطاق البريد الإلكتروني؟",values:inScope},
   dlp_endpoint:{label:"الأجهزة الطرفية",question:"هل يشمل النطاق الأجهزة الطرفية؟",values:inScope},
   dlp_usb:{label:"وسائط USB",question:"هل يشمل النطاق وسائط USB؟",values:inScope},
@@ -30,17 +36,19 @@ export const outcomeLabels = {applies:"ينطبق",not_applicable:"لا ينطب
 export type Outcome=keyof typeof outcomeLabels;
 export type Ref={id:number;code:string;title:string;framework:string;version:string;coverage:string;confidence:string};
 export type Template={
+  regulatory_ref?:string|null;
   id:number;code:string;version:number;title:string;description:string;conditions:Partial<Record<Field,string[]>>;due_stage:string;
   acceptance:string;expected_evidence:string;catalog_id:number|null;demo:boolean;state:"draft"|"approved"|"retired";
 };
 export type Proposal=Omit<Template,"state">&{
+  declaration?:Declaration|null;
   references:Ref[];outcome:Outcome;missing:Field[];mismatch:Field[];matched:Field[];basis:Partial<Answers>;
   override?:{outcome:Outcome|"reset";reason:string;by:string;at:string};
 };
 export const finalOutcome=(x:Proposal):Outcome=>x.override&&x.override.outcome!=="reset"?x.override.outcome:x.outcome;
 export type Assessment={id:number;revision:number;state:"draft"|"approved"|"superseded";answers:Answers;results:Proposal[];approved_at:string|null;approved_by:string|null};
 export type Requirement={
-  id:number;title_ar:string;requirement_code:string;security_template_code:string;security_snapshot:Proposal;
+  id:number;title_ar:string;requirement_code:string;security_template_code:string;security_assessment_id:number;security_snapshot:Proposal;
 };
 export type Item={
   requirement_id:number;security_current:boolean;security_state:"not_started"|"in_progress"|"to_verify"|"verified"|"returned"|"not_applicable";
@@ -92,13 +100,20 @@ export function describedStage(text:string) {
   if (/لم (?:يبدا|نبدا) التنفيذ/.test(value)) return undefined;
   if (/مرحلة التنفيذ|قيد التنفيذ|بدء التنفيذ|بدانا|بدا المشروع/.test(value)) return "implementation";
 }
+export const regulatoryFields:Field[] = ["technical_work","bespoke","major_change","new_service","external_cloud","supplier_impact"];
+export function scopeVisible(key:Field, answers:Answers) {
+  if (key==="supplier_impact") return answers.technical_work!=="no" && answers.third_party==="yes";
+  if (key==="integrations" && answers.kind==="dlp") return answers.bespoke==="yes";
+  if (regulatoryFields.includes(key) && key!=="technical_work") return answers.technical_work!=="no";
+  return true;
+}
 export function questionKeys(answers:Answers):Field[] {
   if (answers.kind==="dlp") {
-    return fieldKeys.filter(k => k==="kind" || k==="stage" || k==="third_party" ||
+    return fieldKeys.filter(k => scopeVisible(k,answers) && (regulatoryFields.includes(k) || k==="data_class" || k==="integrations" || k==="kind" || k==="stage" || k==="third_party" ||
       (k.startsWith("dlp_") && !(k==="dlp_vendor" && answers.third_party!=="yes") &&
-        !(["dlp_approver","dlp_expiry"].includes(k) && answers.dlp_exceptions!=="yes")));
+        !(["dlp_approver","dlp_expiry"].includes(k) && answers.dlp_exceptions!=="yes"))));
   }
-  return fieldKeys.filter(k => !k.startsWith("dlp_") && (k!=="external_documents" || answers.third_party!=="no"));
+  return fieldKeys.filter(k => scopeVisible(k,answers) && !k.startsWith("dlp_") && (k!=="external_documents" || answers.third_party!=="no"));
 }
 export function questionText(key:Field,kind:string) {
   if(kind==="esign") return fields[key].question;
@@ -119,7 +134,7 @@ export function missingQuestions(answers:Answers){
   return questionKeys(answers).filter(key=>!answers[key] || answers[key]==="unknown");
 }
 export function sameSnapshot(previous:Proposal,next:Proposal){
-  return previous.id===next.id&&JSON.stringify(previous.basis)===JSON.stringify(next.basis)
+  return (next.declaration?.status!=="gap" || previous.declaration?.status==="gap") && previous.id===next.id&&JSON.stringify(previous.basis)===JSON.stringify(next.basis)
     &&JSON.stringify(previous.references)===JSON.stringify(next.references)
     &&(previous.override?.outcome??"reset")===(next.override?.outcome??"reset");
 }
@@ -136,4 +151,18 @@ export function projectCompletion(items:Item[]){
   return {total:active.length,verified,pending:active.filter(x=>x.security_state==="to_verify").length,
     exceptions:active.filter(x=>x.security_exception==="approved"||x.security_exception==="requested").length,
     percentage:active.length?Math.round(100*verified/active.length):null};
+}
+
+export type Declaration = { status:"unknown"|"gap"|"documented"; note:string; date:string };
+export type Declarations = Record<string,Declaration>;
+export const declarationLabels = {unknown:"لم يُحسم",gap:"فجوة معروفة",documented:"توثيق أفاد به الفريق"};
+export const eccSource = "https://cdn.nca.gov.sa/api/files/public/upload/e4c81aa9-a609-4823-abab-347283e29731_ECC-2-2024-AR-19092024-.pdf";
+export function ruleOutcome(t:Template,answers:Answers):Outcome {
+  let pending=false;
+  for (const [key,allowed] of Object.entries(t.conditions)) {
+    const answer=answers[key as Field];
+    if (!answer || answer==="unknown") pending=true;
+    else if (!allowed.includes(answer)) return "not_applicable";
+  }
+  return pending?"pending":"applies";
 }
