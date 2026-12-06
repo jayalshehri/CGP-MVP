@@ -30,8 +30,8 @@ const navigation = [
   { href: "/roadmap", label: "المشاريع السيبرانية", group: "العمليات", team: true },
   { href: "/assets", label: "سجل الأصول", group: "العمليات", subgroup: "الأصول والثغرات", team: true },
   { href: "/vulnerabilities", label: "سجل الثغرات", group: "العمليات", subgroup: "الأصول والثغرات" },
-  { href: "/risks", label: "سجل المخاطر", group: "العمليات", subgroup: "المخاطر والأطراف الخارجية" },
-  { href: "/third-parties", label: "مخاطر الأطراف الخارجية", group: "العمليات", subgroup: "المخاطر والأطراف الخارجية", team: true },
+  { href: "/risks", label: "سجل المخاطر", group: "المخاطر" },
+  { href: "/third-parties", label: "مخاطر الأطراف الخارجية", group: "المخاطر", team: true },
   { href: "/evidence", label: "سجل الأدلة", group: "الامتثال", auditor: true },
   { href: "/review", label: "مراجعة الأدلة", group: "الامتثال", team: true },
   { href: "/audit", label: "سجل التدقيق", group: "الامتثال", team: true },
@@ -171,7 +171,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   };
   const links = items.map(linkFor);
   const ungroupedItems = items.filter(item => !item.group);
-  const groupOrder = workspace === "cyber" ? ["الحوكمة", "الامتثال", "قياس الالتزام", "العمليات", "الإدارة"] : [...new Set(items.map(item=>item.group).filter(Boolean))];
+  const groupOrder = workspace === "cyber" ? ["الحوكمة", "الامتثال", "المخاطر", "قياس الالتزام", "العمليات", "الإدارة"] : [...new Set(items.map(item=>item.group).filter(Boolean))];
   const groups = groupOrder.filter(group=>items.some(item=>item.group===group));
   const activeGroup = currentItem?.group ?? "";
   const normalized = searchQuery.trim().toLowerCase();
@@ -286,7 +286,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
         <details key={pathname} className="cgp-mobile-navigation" onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary>القائمة <span>{current}</span></summary><nav aria-label="التنقل على الجوال">{links}<Link className="cgp-nav-link" href={passwordHref}>إعدادات كلمة المرور</Link></nav></details>
         {workspace !== "data" && (isProjectDetail ? <Suspense fallback={<nav className="cgp-breadcrumb" aria-label="مسار الصفحة"><Link href={homeHref}>الرئيسية</Link><span aria-hidden="true">/</span><span aria-current="page">تفاصيل المشروع</span></nav>}><ProjectBreadcrumb /></Suspense> : <nav className="cgp-breadcrumb" aria-label="مسار الصفحة"><Link href={homeHref}>الرئيسية</Link>{pathname !== "/" && <><span aria-hidden="true">/</span>{(controlId || isProtectionRegister) && <><Link href="/controls">الضوابط</Link><span aria-hidden="true">/</span></>}{controlId && leaf !== "تفاصيل الضابط" && <><Link href={`/controls/${controlId}`}>تفاصيل الضابط</Link><span aria-hidden="true">/</span></>}<span aria-current="page">{leaf}</span></>}</nav>)}
         {error && <p role="alert" className="cgp-shell-error">{error}</p>}
-        <div id="cgp-content" tabIndex={-1} className="cgp-route" data-cgp-section={activeGroup === "العمليات" ? "operations" : undefined}>{children}</div>
+        <div id="cgp-content" tabIndex={-1} className="cgp-route" data-cgp-section={activeGroup === "العمليات" || activeGroup === "المخاطر" ? "operations" : undefined}>{children}</div>
       </div>
     </div>
   </div>;
