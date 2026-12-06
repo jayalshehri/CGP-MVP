@@ -143,7 +143,8 @@ export default function DocumentCenter({ kind }: { kind: Kind }) {
       const data = await versions(kind);
       const directory = profile.role === "control_owner" ? null : await supabase.rpc("cyber_policy_approvers");
       if (live) {
-        const template = new URLSearchParams(window.location.search).get("template");
+        const query = new URLSearchParams(window.location.search);
+        const template = query.get("template");
         if (profile.role !== "control_owner" && catalog.some(item => item.id === template)) setSelected(template);
         setViewerName(profile.display_name ?? "");
         setViewerId(user.id);
@@ -151,7 +152,7 @@ export default function DocumentCenter({ kind }: { kind: Kind }) {
         setDirectoryError(Boolean(directory?.error));
         setRows(data);
         setRole(profile.role);
-        setTab(profile.role === "control_owner" ? 3 : 0);
+        setTab(profile.role === "control_owner" || query.get("view") === "approved" ? 3 : 0);
       }
     })().catch(() => { if (live) setMessage("تعذر فتح مركز " + plural + ". تحقق من صلاحية الدخول ثم حدّث الصفحة."); });
     return () => { live = false; };
@@ -256,7 +257,7 @@ export default function DocumentCenter({ kind }: { kind: Kind }) {
           }} close={closeEditor}/>
       </article> : tab !== 0 && <>
         {!rows.some(row => stage(row) === tab) && <p className={styles.card}>{["","لا توجد مسودات. ابدأ من قوالب الهيئة.","لا توجد وثائق بانتظار المراجعة أو النشر.","تظهر هنا النسخة السارية بعد الاعتماد والنشر."][tab]}</p>}
-        {rows.filter(row => stage(row) === tab).map(row => <article key={row.policy_id + ":" + row.version} className={styles.card}>
+        {rows.filter(row => stage(row) === tab).map(row => <article key={row.policy_id + ":" + row.version} id={row.policy_id + "-" + row.version} className={styles.card}>
           <small>{isStandard && row.status === "published" ? "معتمد" : labels[row.status]} · الإصدار {row.version}</small><h2>{policyTitle(row.policy_id)}</h2>
           {row.prepared_at && <section className={styles.signatures} aria-label="توقيعات الإصدار">
             <div><strong>توقيع المُعدّ</strong><span>{row.prepared_name}</span><small>{signatureDate(row.prepared_at)}</small></div>
@@ -264,6 +265,10 @@ export default function DocumentCenter({ kind }: { kind: Kind }) {
           </section>}
           {row.filename?.toLowerCase().endsWith(".docx") && <button disabled={busy} onClick={()=>void openEditor(row,true)}>معاينة الإصدار المحفوظ</button>}
           {row.filename?.toLowerCase().endsWith(".docx") && <button disabled={busy} onClick={() => void compare(row)}>مقارنة التغييرات</button>}
+          {!isStandard && row.status === "published" && <div className={styles.actions}>
+            <a href={`/governance/procedures?policy=${encodeURIComponent(row.policy_id)}&version=${row.version}`}>الإجراءات المرتبطة</a>
+            {role === "cybersecurity_team" && <a href={`/governance/procedures?policy=${encodeURIComponent(row.policy_id)}&version=${row.version}&create=1`}>إنشاء إجراء مرتبط</a>}
+          </div>}
           {row.approval_reference && <p>مرجع الاعتماد · {row.approval_reference} · {row.approved_at?.slice(0,10)}</p>}
           {row.filename && <button onClick={() => download(row).catch(() => setMessage("تعذر تنزيل نسخة الوثيقة."))}>تنزيل {row.filename}</button>}
           {row.status === "draft" && <>
