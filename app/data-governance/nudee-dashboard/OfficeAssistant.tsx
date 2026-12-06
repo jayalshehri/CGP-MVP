@@ -38,7 +38,7 @@ export default function OfficeAssistant({items,today,userId}:{items:WorkItem[];t
       <button type="submit" disabled={busy||!question.trim()}>إرسال <span aria-hidden="true">←</span></button>
     </form>
     <div className={styles.prompts}>{prompts.map(q=><button type="button" key={q} disabled={busy} onClick={()=>void ask(q,true)}>{q}</button>)}</div>
-    {turns.length>1&&<details className={styles.history}><summary>الأسئلة السابقة ({(turns.length-1).toLocaleString("ar-SA")})</summary>{turns.slice(0,-1).map((turn,i)=><div key={i}>{exchange(turn)}</div>)}</details>}
+    {turns.length>1&&<details className={styles.history}><summary>الأسئلة السابقة ({(turns.length-1).toLocaleString("ar-SA-u-nu-latn")})</summary>{turns.slice(0,-1).map((turn,i)=><div key={i}>{exchange(turn)}</div>)}</details>}
     <div aria-live="polite" aria-busy={busy}>{busy?<p>جارٍ قراءة السجل…</p>:latest&&exchange(latest)}</div>
     {latest&&<button className={styles.reset} disabled={busy} onClick={()=>{setTurns([]);setQuestion("");input.current?.focus();}}>محادثة جديدة</button>}
   </section>;

@@ -53,7 +53,7 @@ export default function DataGovernancePage() {
   if (accessError) return <main className="dg-page"><div role="alert" className="dg-loading"><h1>تعذر فتح مكتب إدارة البيانات</h1><p>{accessError}</p><p>تأكد من أن دور حسابك في قاعدة البيانات هو مدير النظام أو فريق إدارة البيانات، ثم أعد تسجيل الدخول.</p></div></main>;
   if (!ready) return <main className="dg-page"><p className="dg-loading" role="status">جاري فتح مساحة إدارة البيانات والحوكمة…</p></main>;
 
-  const metricText = (value: number | null | undefined) => !metrics ? "…" : value == null ? "غير متاح" : new Intl.NumberFormat("ar-SA").format(value);
+  const metricText = (value: number | null | undefined) => !metrics ? "…" : value == null ? "غير متاح" : new Intl.NumberFormat("ar-SA-u-nu-latn").format(value);
 
   return <main className="dg-page">
     <div className="dg-eyebrow">مساحة عمل مستقلة</div>

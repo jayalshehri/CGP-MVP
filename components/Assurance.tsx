@@ -381,7 +381,7 @@ export function RiskAssurance({riskId,nfcrm,onReviewed,reviewEnabled=true}:{risk
  </PanelBody>;
 }
 function MatrixSelect({field,label,impact=false}:{field:string;label:string;impact?:boolean}){
- return <F label={label}><select name={field} required><option value="">اختر من ١ إلى ٥</option>
+ return <F label={label}><select name={field} required><option value="">اختر من 1 إلى 5</option>
   {(impact?riskImpactValues:likelihoodValues).map(([x,t])=><option key={x} value={x}>{t}</option>)}</select></F>;
 }
 

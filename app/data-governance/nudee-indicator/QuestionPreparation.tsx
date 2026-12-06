@@ -9,7 +9,7 @@ import styles from "./indicator.module.css";
 export type QuestionRecord = { id: number; standard_code: string; requirement_title: string; domain_name: string; maturity_level: string };
 import { baselineLevel, localLevels as levels } from "../nudee/reference";
 type Decision = { id: number; target_level: string; confirmed: boolean; evidence_ids: number[] };
-const numbers = new Intl.NumberFormat("ar-SA");
+const numbers = new Intl.NumberFormat("ar-SA-u-nu-latn");
 async function manifest(domain: string, records: QuestionRecord[], exporting=false) {
   const { data, error } = await supabase.rpc(exporting?"nudee_export_manifest":"nudee_preparation_manifest", { p_domain: domain });
   const rows = (data ?? []) as ManifestRow[];

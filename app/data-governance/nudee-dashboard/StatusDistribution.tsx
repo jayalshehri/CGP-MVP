@@ -9,8 +9,8 @@ const statuses = [
   { view: "changes_requested", label: "معاد للتعديل", color: "#c6663d" },
   { view: "approved", label: "معتمد", color: "#23775f" },
 ];
-const number = new Intl.NumberFormat("ar-SA");
-const percent = new Intl.NumberFormat("ar-SA", { style: "percent", maximumFractionDigits: 1 });
+const number = new Intl.NumberFormat("ar-SA-u-nu-latn");
+const percent = new Intl.NumberFormat("ar-SA-u-nu-latn", { style: "percent", maximumFractionDigits: 1 });
 
 // Draw two arcs so that a single status can occupy the entire circle.
 function arc(start: number, end: number) {

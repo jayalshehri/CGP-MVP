@@ -303,7 +303,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
   {!embedded&&role&&<div className="nr-quick" role="group" aria-label="قوائم العمل">
    {shortcuts.map(([key,label])=><button key={key} type="button" aria-pressed={view===key&&!domain&&!filter&&!ownerFilter&&!evidenceId}
     onClick={()=>{setFilter("");setOwnerFilter("");changeScope(key,"","list");}}>
-    <strong>{scoped.filter(r=>inView(byRequirement.get(r.id),key,today,currentUserId)).length.toLocaleString("ar-SA")}</strong><span>{label}</span>
+    <strong>{scoped.filter(r=>inView(byRequirement.get(r.id),key,today,currentUserId)).length.toLocaleString("ar-SA-u-nu-latn")}</strong><span>{label}</span>
    </button>)}
   </div>}
   {role==="assignee"&&currentUserId&&<MyImprovements userId={currentUserId}/>}
@@ -432,7 +432,7 @@ export default function NudeeRegister({ embedded = false, renderPreparation }: {
      disabled={busy||needsRefresh} onChange={e=>setFile(e.target.files?.[0]||null)} /></label>
     <small id="nr-file-formats">PDF أو DOCX أو PNG أو JPEG، بحد أقصى 20 ميجابايت.</small>
     <label htmlFor="nr-upload-locator">موضع الإثبات في الملف <small>(الصفحة أو البند)</small>
-     <input id="nr-upload-locator" required value={uploadLocator} maxLength={300} disabled={busy||needsRefresh} onChange={e=>setUploadLocator(e.target.value)} placeholder="مثال: صفحة ٤، بند اعتماد السياسة"/></label>
+     <input id="nr-upload-locator" required value={uploadLocator} maxLength={300} disabled={busy||needsRefresh} onChange={e=>setUploadLocator(e.target.value)} placeholder="مثال: صفحة 4، بند اعتماد السياسة"/></label>
     <button className="nr-primary" disabled={busy||needsRefresh||!file||!uploadLocator.trim()} onClick={upload}>رفع وإرسال للمراجعة</button>
    </section>}
    {canUpload&&reusable.length>0&&<details className="nr-detail-section"><summary>استخدام دليل معتمد من تكليفاتي</summary>

@@ -89,7 +89,7 @@ def check_layout(browser, revision, size, target):
         expect(office).to_have_url(APP + INDICATOR)
         expect(office.get_by_role("heading", name="مؤشر نُضيء", exact=True)).to_be_visible()
         readiness = office.get_by_role("region", name="جاهزية الأدلة داخل المكتب")
-        expect(readiness.get_by_text(re.compile("[٢2][٥5][٪%]"))).to_be_visible()
+        expect(readiness.get_by_text(re.compile("25[٪%]"))).to_be_visible()
         by_domain = office.get_by_role("region", name="جاهزية الأدلة حسب المجال")
         tabs = office.get_by_role("navigation", name="تبويبات مؤشر نُضيء")
         expect(tabs.get_by_role("link")).to_have_count(3)
@@ -338,7 +338,7 @@ def evidence_distribution(browser):
     chart = page.get_by_role("region", name="توزيع المتطلبات حسب حالة الدليل")
     legend = chart.get_by_role("list")
     states = ["unassigned", "assigned", "submitted", "changes_requested", "approved"]
-    expect(chart.get_by_text("إجمالي المتطلبات").locator("..").locator("strong")).to_have_text("٥")
+    expect(chart.get_by_text("إجمالي المتطلبات").locator("..").locator("strong")).to_have_text("5")
     expect(legend.get_by_role("link")).to_have_count(5)
     expect(chart.locator("svg path")).to_have_count(5)
     priorities = page.get_by_role("region", name="أولويات اليوم")
@@ -352,8 +352,8 @@ def evidence_distribution(browser):
     page.go_back()
     for state in states:
         row = legend.locator(f'a[href*="view={state}"]')
-        expect(row.locator("b")).to_have_text("١")
-        expect(row.locator("small")).to_contain_text("٢٠")
+        expect(row.locator("b")).to_have_text("1")
+        expect(row.locator("small")).to_contain_text("20")
         row.focus()
         page.keyboard.press("Enter")
         expect(page.locator("#nudee-view")).to_have_value(state)
@@ -363,16 +363,16 @@ def evidence_distribution(browser):
     # A change of state shifts exactly one requirement when the dashboard refreshes.
     fixture.assignments[-1]["status"] = "approved"
     page.get_by_role("button", name="تحديث اللوحة").click()
-    expect(legend.locator('a[href*="view=approved"] b')).to_have_text("٢")
-    expect(legend.locator('a[href*="view=approved"] small')).to_contain_text("٤٠")
-    expect(legend.locator('a[href*="view=changes_requested"] b')).to_have_text("٠")
+    expect(legend.locator('a[href*="view=approved"] b')).to_have_text("2")
+    expect(legend.locator('a[href*="view=approved"] small')).to_contain_text("40")
+    expect(legend.locator('a[href*="view=changes_requested"] b')).to_have_text("0")
     expect(chart.locator("svg path")).to_have_count(4)
 
     fixture.assignments.clear()
     page.get_by_role("button", name="تحديث اللوحة").click()
     arc = chart.locator('svg a[href*="view=unassigned"] path')
     expect(chart.locator("svg path")).to_have_count(1)
-    expect(legend.locator('a[href*="view=unassigned"] small')).to_contain_text("١٠٠")
+    expect(legend.locator('a[href*="view=unassigned"] small')).to_contain_text("100")
     # Click the actual painted ring, outside its transparent center.
     arc.scroll_into_view_if_needed()
     point = arc.evaluate("""path => {
@@ -510,7 +510,7 @@ def lifecycle(browser, target):
     field = office.get_by_role("textbox", name="مساعد المكتب")
     field.fill("كم عدد الأدلة المعتمدة؟")
     field.press("Enter")
-    expect(office.locator("[aria-live=polite]").filter(has_text="أدلة معتمدة")).to_contain_text("٢")
+    expect(office.locator("[aria-live=polite]").filter(has_text="أدلة معتمدة")).to_contain_text("2")
     office.get_by_text("سجل النشاط الأخير", exact=True).click()
     expect(office.get_by_text("اعتماد دليل", exact=True)).to_be_visible()
     assert [item["action"] for item in reversed(fixture.audit[:5])] == [
@@ -569,3 +569,4 @@ if __name__ == "__main__":
             print("PASS assignment, upload, return, resubmission, approval, home refresh", flush=True)
         (args.output / "results.json").write_text(json.dumps(results, indent=2))
         browser.close()
+

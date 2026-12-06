@@ -4,7 +4,7 @@ import { cyclesPath } from "../nudee-indicator/routes";
 import { latestMaturity } from "../nudee-indicator/latestMaturity";
 import { findWork, labels, recordLink, workLink, type Scope, type WorkItem } from "./officeWork";
 
-const number = new Intl.NumberFormat("ar-SA");
+const number = new Intl.NumberFormat("ar-SA-u-nu-latn");
 export type Reply = { text: string; sources?: { title: string; href: string }[]; scope?: Scope };
 export const prompts = ["ما المتأخر؟", "ماذا ينتظر مراجعتي؟", "لخّص هذا الأسبوع"];
 function normalize(text: string) {
