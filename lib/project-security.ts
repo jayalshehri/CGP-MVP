@@ -48,7 +48,7 @@ export type Proposal=Omit<Template,"state">&{
 export const finalOutcome=(x:Proposal):Outcome=>x.override&&x.override.outcome!=="reset"?x.override.outcome:x.outcome;
 export type Assessment={id:number;revision:number;state:"draft"|"approved"|"superseded";answers:Answers;results:Proposal[];approved_at:string|null;approved_by:string|null};
 export type Requirement={
-  id:number;title_ar:string;requirement_code:string;security_template_code:string;security_snapshot:Proposal;
+  id:number;title_ar:string;requirement_code:string;security_template_code:string;security_assessment_id:number;security_snapshot:Proposal;
 };
 export type Item={
   requirement_id:number;security_current:boolean;security_state:"not_started"|"in_progress"|"to_verify"|"verified"|"returned"|"not_applicable";

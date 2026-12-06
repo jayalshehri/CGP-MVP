@@ -6,7 +6,7 @@ import { declarationLabels, dueStage, eccSource, executionLabels, fields, fieldV
   type Answers, type Assessment, type Declaration, type Declarations, type Field, type Item, type Proposal, type Template } from "@/lib/project-security";
 import s from "./project-security.module.css";
 
-export function EccRef({code}:{code:string}) {
+export function RegulatoryRef({code}:{code:string}) {
   const [family,control]=code.split(":");
   const dcc=family==="DCC";
   return <a href={dcc?"https://nca.gov.sa/ar/regulatory-documents/controls-list/dcc/":eccSource} target="_blank" rel="noreferrer"><bdi>{dcc?"DCC‑1:2022":"ECC‑2:2024"} · {control}</bdi></a>;
@@ -26,7 +26,7 @@ export function RegulatoryQuestions({templates,answers,responses,onChange,openLi
     {visible.map(t=>{
       const value=responses[t.code]??{status:"unknown",note:"",date:""};
       return <details className={s.disclosure} key={t.id}><summary>{t.title} · {declarationLabels[value.status]}</summary>
-        <p><EccRef code={t.regulatory_ref!}/> · الاستحقاق {dueStage(t.due_stage)}{t.state==="draft"&&" · قالب بانتظار الاعتماد"}</p>
+        <p><RegulatoryRef code={t.regulatory_ref!}/> · الاستحقاق {dueStage(t.due_stage)}{t.state==="draft"&&" · قالب بانتظار الاعتماد"}</p>
         <p><strong>لماذا ظهر السؤال؟ </strong>{t.description}</p>
         <p><strong>ما الذي يُراجع؟ </strong>{t.acceptance}</p>
         <p><strong>الدليل المتوقع </strong>{t.expected_evidence}</p>
@@ -82,10 +82,10 @@ export function ApplicabilityRegister({projectId,items,docs,people,latestId,open
       {regulatory?.length===0&&<p>هذه النسخة لا تتضمن أسئلة تنظيمية. راجع اعتماد القوالب ثم أنشئ تقييمًا جديدًا.</p>}
       {regulatory?.filter(x=>filter==="all"||finalOutcome(x)===filter).map(x=>{
         const outcome=finalOutcome(x);
-        const related=entry.state==="approved"&&outcome==="applies"?items.find(i=>i.cybersecurity_requirements.security_template_code===x.code && sameSnapshot(x,i.cybersecurity_requirements.security_snapshot)):undefined;
+        const related=entry.state==="approved"&&outcome==="applies"?items.filter(i=>i.cybersecurity_requirements.security_template_code===x.code && i.cybersecurity_requirements.security_assessment_id<=entry.id).sort((a,b)=>b.cybersecurity_requirements.security_assessment_id-a.cybersecurity_requirements.security_assessment_id).find(i=>sameSnapshot(i.cybersecurity_requirements.security_snapshot,x)):undefined;
         const evidence=related?docs.find(d=>d.project_requirement_id===related.requirement_id&&d.is_current):undefined;
         return <details className={s.record} key={x.id}><summary><bdi>{x.regulatory_ref}</bdi> · {x.title} · {outcomeLabels[outcome]}</summary>
-          <p><EccRef code={x.regulatory_ref!}/> · إصدار السؤال {x.version} · {dueStage(x.due_stage)}</p>
+          <p><RegulatoryRef code={x.regulatory_ref!}/> · إصدار السؤال {x.version} · {dueStage(x.due_stage)}</p>
           <p>أساس القرار: {Object.entries(x.basis).map(([key,v])=>fields[key as Field].label+" — "+fieldValue(key as Field,v)).join("، ")}</p>
           {x.override&&<p>مبرر المراجع: {x.override.reason} · {name(x.override.by)} · {formatRiyadhDateTime(x.override.at)}</p>}
           <p>الإفادة عند التقييم: {declarationLabels[x.declaration?.status??"unknown"]} {x.declaration?.note} {x.declaration?.date}</p>

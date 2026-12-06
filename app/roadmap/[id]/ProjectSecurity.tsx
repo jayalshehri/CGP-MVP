@@ -10,7 +10,7 @@ import {
   outcomeLabels, projectCompletion, scopeDiff, questionKeys, questionText, scopedAnswers, describedStage, recordedStage, type Answers, type Assessment, type Field, type Item, type Outcome,
   type ProjectFacts, type Proposal, type Template,
 } from "@/lib/project-security";
-import { ApplicabilityRegister, EccRef, RegulatoryQuestions } from "./RegulatoryReview";
+import { ApplicabilityRegister, RegulatoryRef, RegulatoryQuestions } from "./RegulatoryReview";
 import { regulatoryFields, ruleOutcome, declarationLabels, type Declarations } from "@/lib/project-security";
 import s from "./project-security.module.css";
 
@@ -21,7 +21,7 @@ type Evidence={id:number;project_requirement_id:number;evidence_name:string;file
 type Screen="scope"|"review"|"follow"|"templates"|"register";
 type Command=(action:string,data:Record<string,unknown>,message?:string)=>Promise<boolean>;
 const evidenceNames:Record<string,string>={pending_review:"بانتظار التحقق",accepted:"مقبول",rejected:"أُعيد للاستكمال"};
-const rowsSelect="requirement_id,security_current,security_state,security_owner,security_due,security_note,security_exception,security_exception_reason,security_exception_decision,cybersecurity_requirements(id,title_ar,requirement_code,security_template_code,security_snapshot)";
+const rowsSelect="requirement_id,security_current,security_state,security_owner,security_due,security_note,security_exception,security_exception_reason,security_exception_decision,cybersecurity_requirements(id,title_ar,requirement_code,security_template_code,security_assessment_id,security_snapshot)";
 const labels:Record<Screen,string>={register:"سجل الانطباق",scope:"تقييم المشروع",review:"مراجعة المسودة",follow:"متابعة التنفيذ",templates:"مكتبة القوالب"};
 const messages:Record<string,string>={
  ps_cloud_scope:"راجع اتساق الاستضافة السحابية ووجود مزوّد خارجي.",ps_declaration:"أدخل تاريخ الإجراء ومرجعه لإثبات إفادة الفريق.",ps_ecc_source:"تعذّر التحقق من مرجع الضابط وإصداره في المكتبة.",
@@ -239,7 +239,7 @@ function ProposalRow({item,current,change,busy}:{item:Proposal;current?:Item;cha
  return <article className={s.record}>
   <div className={s.itemHeading}><h4>{item.title}</h4><span className={s.tag} data-status={result}>{outcomeLabels[result]}</span></div>
   <p>{reason}</p>
-  {item.regulatory_ref&&<p><EccRef code={item.regulatory_ref}/> · {declarationLabels[item.declaration?.status??"unknown"]} {item.declaration?.note} {item.declaration?.date}</p>}
+  {item.regulatory_ref&&<p><RegulatoryRef code={item.regulatory_ref}/> · {declarationLabels[item.declaration?.status??"unknown"]} {item.declaration?.note} {item.declaration?.date}</p>}
   <div className={s.metadata}><span>{dueStage(item.due_stage)}</span><bdi>{item.code} · v{item.version}</bdi>
    {item.demo&&<span>قالب تجريبي</span>}<span>{scopeDiff(item,current)}</span></div>
   {item.override&&<p className={s.note}>قرار المراجع · {item.override.reason}</p>}
@@ -387,7 +387,7 @@ function TemplateLibrary({templates,catalog,busy,command,initialKind}:{initialKi
     <p>{t.description}</p>
     <ul>{Object.entries(t.conditions).map(([key,values])=><li key={key}>{fields[key as Field].label} · {values.map(x=>fieldValue(key as Field,x)).join(" أو ")}</li>)}</ul>
     <p><strong>معيار القبول</strong> {t.acceptance}</p><p><strong>الدليل المتوقع</strong> {t.expected_evidence}</p>
-    {t.regulatory_ref?<p><EccRef code={t.regulatory_ref}/></p>:<p><strong>مرجع المكتبة</strong> {catalog.find(x=>x.id===t.catalog_id)?.title_ar??"لا يوجد مرجع"}</p>}
+    {t.regulatory_ref?<p><RegulatoryRef code={t.regulatory_ref}/></p>:<p><strong>مرجع المكتبة</strong> {catalog.find(x=>x.id===t.catalog_id)?.title_ar??"لا يوجد مرجع"}</p>}
    </details>
    {t.state==="draft"&&<div className={s.actions}>
     <button className="roadmap-secondary" type="button" disabled={busy} onClick={()=>setDraft(t)}>تعديل القالب</button>
