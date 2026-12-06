@@ -9,6 +9,8 @@ import { controlFrameworkLabel, controlHeading, crosswalkTypeLabels as types } f
 import { formatRiyadhDate } from '@/lib/dates';
 import { csvDownload } from '@/lib/grc';
 import { supabase } from '@/lib/supabase';
+import { ControlComparison } from './ControlComparison';
+import { recommendationFor, referenceFor, verdictLabel } from './dcc-review';
 import './crosswalk.css';
 
 type Mapping = {
@@ -79,7 +81,8 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
   const [refresh, setRefresh] = useState(0);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(initialFilters);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(controlId ? '' : 'pending');
+  const [recommendedOnly, setRecommendedOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [openSource, setOpenSource] = useState<number | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -110,7 +113,9 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
   }, [refresh]);
 
   const scoped = controlId ? rows.filter(row => row.source_id === controlId || row.target_id === controlId) : rows;
-  const visible = filterMappings(scoped, filters, status, search);
+  const recommendations = scoped.filter(row => recommendationFor(row));
+  const pendingRecommendations = recommendations.filter(row => row.validation_status === 'pending');
+  const visible = filterMappings(recommendedOnly ? recommendations : scoped, filters, status, search);
   const groups = groupMappings(visible);
   const sources = [...new Set(scoped.map(row => row.source_framework))].sort(frameworkOrder);
   const targets = [...new Set(scoped.map(row => row.target_framework))].sort(frameworkOrder);
@@ -125,7 +130,7 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
   }, new Map<string, number>());
   const pageCount = Math.max(1, Math.ceil(groups.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
-  const filtered = Boolean(search.trim() || status || filters.source || filters.target || filters.type);
+  const filtered = Boolean(recommendedOnly || search.trim() || status || filters.source || filters.target || filters.type);
   const filterCount = Object.values(filters).filter(Boolean).length;
 
   function updated(message: string) {
@@ -133,6 +138,7 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
     setRefresh(value => value + 1);
   }
   function clearFilters() {
+    setRecommendedOnly(false);
     setFilters(initialFilters);
     setSearch('');
     setStatus('');
@@ -140,17 +146,20 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
   }
   function exportResults() {
     csvDownload('control-crosswalk.csv', [
-      ['الضابط المصدر', 'الضابط المرتبط', 'نوع العلاقة', 'حالة المواءمة', 'المرجع', 'حدود التغطية'],
-      ...visible.map(row => [
+      ['الضابط المصدر', 'الضابط المرتبط', 'نوع العلاقة', 'حالة المواءمة', 'المرجع', 'حدود التغطية', 'التوصية المقترحة', 'مرجع المقارنة', 'أساس التوصية وحدودها', 'الدليل المقترح'],
+      ...visible.map(row => {
+        const rec = recommendationFor(row);
+        return [
         codeLabel(row.source_framework, row.source_code), codeLabel(row.target_framework, row.target_code),
         coverageLabel(row.coverage_type), statusLabel(row.validation_status), row.source_reference ?? '', row.coverage_notes ?? '',
-      ]),
+        rec ? verdictLabel(rec) : '', rec ? referenceFor(row,rec) : '', rec ? rec.common + ' ' + rec.limit : '', rec?.evidence ?? '',
+      ]; }),
     ]);
   }
 
   return <main className="cw-page" dir="rtl" aria-labelledby="crosswalk-title">
     <header className="cw-header">
-      <div><h1 id="crosswalk-title">خريطة مواءمة الضوابط</h1></div>
+      <div><h1 id="crosswalk-title">مواءمة الضوابط</h1></div>
       {actor && !error && <NewMapping choices={choices} onUpdated={updated}/>}
     </header>
     {controlId && <div className="cw-scope"><p>المواءمات المرتبطة بالضابط{scopedLabel && <> · <bdi>{scopedLabel}</bdi></>}</p><Link href="/mappings">عرض الخريطة كاملة</Link></div>}
@@ -158,6 +167,12 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
     {error && <div className="cw-message" role="alert">{error} <button type="button" className="cw-button" onClick={() => { setLoading(true); setRefresh(value => value + 1); }}>إعادة المحاولة</button></div>}
     {loading ? <p className="cw-message" role="status">جارٍ تحميل المواءمات…</p> : !error && <>
       <section className="cw-screen" aria-label="استعراض المواءمات">
+        {pendingRecommendations.length > 0 && <div className="cw-queue">
+          <div><strong>مراجعة مواءمات ضوابط البيانات</strong><p>{pendingRecommendations.length} توصية بانتظار القرار بين <bdi>DCC-1:2022</bdi> و<bdi>ECC-2:2024</bdi></p></div>
+          <button className="cw-button" type="button" aria-pressed={recommendedOnly} onClick={()=>{
+            clearFilters(); setStatus('pending'); setRecommendedOnly(!recommendedOnly); setOpenSource(null);
+          }}>{recommendedOnly ? 'عرض جميع الأطر' : 'عرض التوصيات'}</button>
+        </div>}
         <div className="cw-toolbar">
           <label className="cw-search">بحث في الخريطة<input type="search" placeholder="رقم الضابط أو اسمه أو الإطار" value={search} onChange={event => { setSearch(event.target.value); setPage(0); }}/></label>
           <details className="cw-filters">
@@ -180,8 +195,8 @@ function MappingsContent({ controlId }: { controlId: number | null }) {
           </div></details>
         </div>
         <div className="cw-status-filters" aria-label="حالة المواءمة">
-          <button type="button" aria-pressed={!status} onClick={() => { setStatus(''); setPage(0); }}>الكل <bdi>{scoped.length}</bdi></button>
-          {statusOrder.map(value => <button key={value} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(0); }}>
+          <button type="button" aria-pressed={!status} onClick={() => { setRecommendedOnly(false); setStatus(''); setPage(0); }}>الكل <bdi>{scoped.length}</bdi></button>
+          {statusOrder.map(value => <button key={value} type="button" aria-pressed={status === value} onClick={() => { setRecommendedOnly(false); setStatus(value); setPage(0); }}>
             {value === 'pending' ? 'بانتظار المراجعة' : statusLabel(value)} <bdi>{statusCounts.get(value) ?? 0}</bdi>
           </button>)}
           {filtered && <button className="cw-clear" type="button" onClick={clearFilters}>مسح التصفية</button>}
@@ -213,10 +228,14 @@ function MappingGroup({ group, open, onToggle, actor, onUpdated }: {
       <span className="cw-source"><bdi dir="ltr">{codeLabel(source.source_framework, source.source_code)}</bdi>
         <strong>{controlHeading(source.source_framework, source.source_code, source.source_title)}</strong></span>
       <span className="cw-targets">
-        {group.links.slice(0, previewSize).map(row => <span className="cw-preview" key={row.id}>
+        {group.links.slice(0, previewSize).map(row => {
+          const rec = recommendationFor(row);
+          return <span className="cw-preview" key={row.id}>
           <bdi dir="ltr">{codeLabel(row.target_framework, row.target_code)}</bdi>
-          <span>{coverageLabel(row.coverage_type)}</span><StatusBadge value={row.validation_status}/>
-        </span>)}
+          {rec && row.validation_status==='pending' && !row.reviewed_by
+            ? <span className="cw-suggestion" data-verdict={rec.verdict}>مقترح · {verdictLabel(rec)}</span>
+            : <span>{coverageLabel(row.coverage_type)}</span>}<StatusBadge value={row.validation_status}/>
+        </span>; })}
         {group.links.length > previewSize && <span className="cw-more">و{group.links.length - previewSize} أخرى</span>}
       </span>
       <span className="cw-chevron" aria-hidden="true"/>
@@ -240,7 +259,9 @@ function MappingDetails({ row, actor, onUpdated }: { row: Mapping; actor: string
   const [type, setType] = useState(row.coverage_type);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const mayApprove = row.validation_status === 'pending' && Boolean(row.reviewed_by) && row.reviewed_by !== actor;
+  const rec = recommendationFor(row);
+  const changed = reference !== (row.source_reference ?? '') || notes !== (row.coverage_notes ?? '') || type !== row.coverage_type;
+  const mayApprove = !changed && row.validation_status === 'pending' && Boolean(row.reviewed_by) && row.reviewed_by !== actor;
 
   async function act(action: 'review' | 'approve' | 'reject') {
     if (busy || (action === 'approve' && !mayApprove)) return;
@@ -265,9 +286,10 @@ function MappingDetails({ row, actor, onUpdated }: { row: Mapping; actor: string
     <div className="cw-relation-header"><Link className="cw-link" href={`/controls/${row.target_id}`}>
       <bdi dir="ltr">{codeLabel(row.target_framework, row.target_code)}</bdi> · {controlHeading(row.target_framework, row.target_code, row.target_title)}
     </Link><span>{coverageLabel(row.coverage_type)} <StatusBadge value={row.validation_status}/></span></div>
+    {rec && <ControlComparison row={row} recommendation={rec}/>}
     <dl className="cw-reference">
-      <div><dt>المرجع</dt><dd>{row.source_reference || 'غير موثّق'}</dd></div>
-      <div><dt>حدود التغطية</dt><dd>{row.coverage_notes || 'غير موثّقة'}</dd></div>
+      <div><dt>المرجع المسجّل</dt><dd>{row.source_reference || 'غير موثّق'}</dd></div>
+      <div><dt>حدود التغطية المسجّلة</dt><dd>{row.coverage_notes || 'غير موثّقة'}</dd></div>
     </dl>
     <p className="cw-versions">الإصدارات المرتبطة <bdi dir="ltr">{row.source_version ? controlFrameworkLabel(row.source_framework, row.source_version) : row.source_framework + ' —'}</bdi>
       {' / '}<bdi dir="ltr">{row.target_version ? controlFrameworkLabel(row.target_framework, row.target_version) : row.target_framework + ' —'}</bdi></p>
@@ -275,6 +297,9 @@ function MappingDetails({ row, actor, onUpdated }: { row: Mapping; actor: string
       <summary>مراجعة العلاقة</summary>
       <div className="cw-form">
         {error && <p role="alert" className="cw-error">{error}</p>}
+        {rec && row.validation_status === 'pending' && <div className="cw-wide"><button type="button" disabled={busy} className="cw-button" onClick={()=>{
+          setReference(referenceFor(row,rec)); setNotes([rec.common,rec.limit,rec.evidence].join('\n')); setType(rec.verdict==='partial'?'partial':'reference');
+        }}>نسخ التوصية إلى نموذج المراجعة</button></div>}
         <label>كيف يرتبط الضابطان؟<select value={type} onChange={event => setType(event.target.value)}>
           {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
@@ -286,7 +311,7 @@ function MappingDetails({ row, actor, onUpdated }: { row: Mapping; actor: string
           <button type="button" className="cw-button" disabled={busy || !mayApprove} onClick={() => void act('approve')}>اعتماد المراجعة المحفوظة</button>
           <button type="button" className="cw-button" disabled={busy} onClick={() => void act('reject')}>رفض العلاقة</button>
         </div>
-        {!mayApprove && row.validation_status === 'pending' && <p className="cw-wide cw-hint">الاعتماد متاح لمراجع آخر بعد حفظ المراجعة.</p>}
+        {!mayApprove && row.validation_status === 'pending' && <p className="cw-wide cw-hint">{changed ? 'احفظ التعديلات قبل الاعتماد المستقل.' : 'الاعتماد متاح لمراجع آخر بعد حفظ المراجعة.'}</p>}
       </div>
     </details>}
   </>;
@@ -352,7 +377,12 @@ function PrintMappings({ rows }: { rows: Mapping[] }) {
       <td><bdi dir="ltr">{codeLabel(row.source_framework, row.source_code)}</bdi><p>{row.source_title}</p></td>
       <td><bdi dir="ltr">{codeLabel(row.target_framework, row.target_code)}</bdi><p>{row.target_title}</p></td>
       <td>{coverageLabel(row.coverage_type)} · {statusLabel(row.validation_status)}</td>
-      <td>{row.source_reference || 'غير موثّق'}<p>{row.coverage_notes}</p></td>
+      <td>{row.source_reference || 'غير موثّق'}<p>{row.coverage_notes}</p><PrintedRecommendation row={row}/></td>
     </tr>)}</tbody>
   </table>;
+}
+
+function PrintedRecommendation({row}:{row:Mapping}){
+  const rec=recommendationFor(row);
+  return rec ? <div><strong>التوصية المقترحة · {verdictLabel(rec)}</strong><p>{referenceFor(row,rec)}</p><p>{rec.common} {rec.limit}</p><p>{rec.evidence}</p></div> : null;
 }

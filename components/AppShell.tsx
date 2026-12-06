@@ -25,7 +25,7 @@ const navigation = [
   { href: "/data-governance/nudee", label: "مركز الأدلة", group: "", data: true },
   { href: "/data-governance/users", label: "إدارة المستخدمين", group: "", data: true, admin: true },
   { href: "/shared-controls", label: "الكتالوج الموحد", group: "الامتثال", team: true, data: true },
-  { href: "/mappings", label: "خريطة المواءمة", group: "قياس الالتزام", team: true },
+  { href: "/mappings", label: "مواءمة الضوابط", group: "الامتثال", team: true },
   { href: "/tasks", label: "المهام اليومية", group: "العمليات السيبرانية", subgroup: "المهام والمشاريع" },
   { href: "/roadmap", label: "المشاريع السيبرانية", group: "العمليات السيبرانية", subgroup: "المهام والمشاريع", team: true },
   { href: "/assets", label: "سجل الأصول", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات", team: true },
@@ -171,7 +171,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   };
   const links = items.map(linkFor);
   const ungroupedItems = items.filter(item => !item.group);
-  const groupOrder = workspace === "cyber" ? ["الحوكمة", "الامتثال", "المخاطر", "قياس الالتزام", "العمليات السيبرانية", "الإدارة"] : [...new Set(items.map(item=>item.group).filter(Boolean))];
+  const groupOrder = workspace === "cyber" ? ["الحوكمة", "الامتثال", "المخاطر", "العمليات السيبرانية", "الإدارة"] : [...new Set(items.map(item=>item.group).filter(Boolean))];
   const groups = groupOrder.filter(group=>items.some(item=>item.group===group));
   const activeGroup = currentItem?.group ?? "";
   const normalized = searchQuery.trim().toLowerCase();
@@ -268,9 +268,6 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
     <div className="cgp-workspace-grid" inert={searchOpen}>
       <aside className="cgp-navigation"><div className="cgp-nav-head"><strong className="cgp-nav-caption">{workspace === "data" ? "حوكمة البيانات" : workspaceLabel}</strong><button type="button" onClick={()=>setNavCollapsed(v=>!v)} aria-label={navCollapsed?"توسيع القائمة":"طي القائمة"} aria-expanded={!navCollapsed}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 18l6-6-6-6"/></svg></button></div><nav aria-label="التنقل الرئيسي">{ungroupedItems.map(linkFor)}{groups.map(group => {
         const groupItems = items.filter(item => item.group === group);
-        if (workspace === "cyber" && groupItems.length === 1 && groupItems[0].href === "/mappings") {
-          return linkFor(groupItems[0]);
-        }
         const standalone = groupItems.filter(item => !item.subgroup);
         const subgroups = [...new Set(groupItems.map(item => item.subgroup).filter(Boolean))];
         return <details className="cgp-nav-group" key={`${group}-${navCollapsed ? "collapsed" : "expanded"}`} open={navCollapsed || group === activeGroup}>
