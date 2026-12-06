@@ -19,7 +19,7 @@ type Specification = {code:string;page:number};
 const marks:Record<string,string>={unassessed:"لم يُقيَّم",full:"ممتثل",partial:"تنفيذ جزئي",non:"غير ممتثل",na:"غير منطبق"};
 const components:Record<string,string>={maturity:"نضج الممارسات",compliance:"الامتثال للمواصفات",operational:"التميز التشغيلي"};
 const mappingLabels:Record<string,string>={unresolved:"تحتاج تصنيفًا",maturity:"دليل نضج فقط",linked:"ربط راجعه المكتب",source:"ربط من المصدر"};
-const format=(n:number)=>n.toLocaleString("ar-SA");
+const format=(n:number)=>n.toLocaleString("ar-SA-u-nu-latn");
 function input(form:HTMLFormElement,name:string){return String(new FormData(form).get(name)??"").trim();}
 function download(data:unknown,name:string){
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
@@ -121,7 +121,7 @@ export default function AssessmentFile({readOnly = false}:{readOnly?:boolean} = 
  {entries.filter(e=>e.kind==="snapshot").map(e=><p key={e.id}>{formatRiyadhDateTime(e.created_at)} · {e.reference} <button type="button" onClick={async()=>{const r=await supabase.from("nudee_cycle_events").select("payload").eq("id",e.id).single();if(r.error){setError("تعذر تنزيل اللقطة.");return;}setSnapshot({id:e.id,data:r.data.payload});}}>عرض اللقطة</button></p>)}
  {snapshot&&entries.some(e=>e.id===snapshot.id&&e.kind==="snapshot")&&<section aria-label="ملخص اللقطة"><h3>ملخص اللقطة · {formatRiyadhDateTime(snapshot.data.as_of)}</h3>
  <p>الأدلة ذات النسخ المعتمدة {format(snapshot.data.catalog.filter(r=>r.approved_version).length)} من {format(snapshot.data.catalog.length)} · الأسئلة المؤكدة داخليًا {format(snapshot.data.questions.filter(q=>q.question_state==="confirmed").length)} من {format(snapshot.data.questions.length)}</p>
- <p>التقدم المرجّح لخطة الملف · {(25*(snapshot.data.plan_stages.reduce((sum,stage)=>sum+(stage.total?stage.progress_sum/stage.total:0),0)+Number(snapshot.data.final_review))).toLocaleString("ar-SA",{maximumFractionDigits:1})}٪</p>
+ <p>التقدم المرجّح لخطة الملف · {(25*(snapshot.data.plan_stages.reduce((sum,stage)=>sum+(stage.total?stage.progress_sum/stage.total:0),0)+Number(snapshot.data.final_review))).toLocaleString("ar-SA-u-nu-latn",{maximumFractionDigits:1})}٪</p>
  <button type="button" onClick={()=>download(snapshot.data,"ndi-cycle-"+cycle+"-snapshot-"+snapshot.id+".json")}>تنزيل تفاصيل اللقطة</button></section>}</details></>}
  </fieldset>}</div>;
 }

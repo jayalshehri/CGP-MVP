@@ -109,6 +109,6 @@ export default function ProcedureReviews(){
       <div className={styles.actions}>{canReview&&<button onClick={()=>void task(()=>mutate(current.id,current.revision,"save",{findings}))}>حفظ المراجعة للمتابعة</button>}{canReview&&<button className={styles.primary} disabled={!complete} onClick={()=>void task(()=>mutate(current.id,current.revision,"confirm",{findings}))}>تأكيد التغطية والرفع للاعتماد</button>}
       {canApprove&&<button className={styles.primary} onClick={()=>void task(()=>mutate(current.id,current.revision,"approve",{}))}>الاعتماد النهائي للإجراء</button>}</div>
       {(canReview||canApprove)&&<label>سبب الإعادة<input maxLength={4000} value={note} onChange={e=>setNote(e.target.value)}/><button disabled={!note.trim()} onClick={()=>void task(()=>mutate(current.id,current.revision,"return",{note,findings}))}>إعادة للتعديل</button></label>}
-      <h2>سجل القرارات</h2>{history.map(h=><p key={h.id}>{actions[h.action]} · {h.actor_name} · إصدار {h.version} · {new Date(h.created_at).toLocaleString("ar-SA-u-ca-gregory",{timeZone:"Asia/Riyadh"})} {h.note&&" — "+h.note}</p>)}
+      <h2>سجل القرارات</h2>{history.map(h=><p key={h.id}>{actions[h.action]} · {h.actor_name} · إصدار {h.version} · {new Date(h.created_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh"})} {h.note&&" — "+h.note}</p>)}
     </section>}</fieldset></main>;
 }

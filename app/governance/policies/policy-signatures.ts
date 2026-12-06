@@ -6,7 +6,7 @@ export type PolicySignatures = {
   approved_name: string | null; approved_at: string | null;
 };
 export function signatureDate(value: string | null) {
-  return value ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {
+  return value ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", {
     timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short",
   }).format(new Date(value)) : "";
 }

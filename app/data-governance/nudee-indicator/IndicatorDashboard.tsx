@@ -26,8 +26,8 @@ const NudeeReport = dynamic(() => import("../nudee-dashboard/NudeeReport"), {
   loading: () => <p role="status">جارٍ تحميل التقرير…</p>,
 });
 const requirementColumns = "id,source_row,requirement_title,domain_name,standard_code,maturity_level,source_compliance,source_review_status,source_progress,schedule_indicator,planned_start,planned_end,actual_end,evidence_name,review_phase";
-const number = new Intl.NumberFormat("ar-SA");
-const percentage = new Intl.NumberFormat("ar-SA", { style: "percent", maximumFractionDigits: 1 });
+const number = new Intl.NumberFormat("ar-SA-u-nu-latn");
+const percentage = new Intl.NumberFormat("ar-SA-u-nu-latn", { style: "percent", maximumFractionDigits: 1 });
 type IndicatorRecord = Requirement & { requirement_title: string };
 type Data = { records: IndicatorRecord[]; assignments: Assignment[] };
 type Counts = { total: number; approved: number; submitted: number; returned: number; late: number };

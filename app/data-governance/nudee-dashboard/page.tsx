@@ -13,7 +13,7 @@ import { officeWeek } from "../nudee/queues";
 import daily from "./daily.module.css";
 import styles from "./nudee-dashboard.module.css";
 
-const number = new Intl.NumberFormat("ar-SA");
+const number = new Intl.NumberFormat("ar-SA-u-nu-latn");
 const auditLabels: Record<string, string> = {
   assigned: "إسناد متطلب", submitted: "تقديم دليل للمراجعة",
   changes_requested: "طلب تعديل الدليل", approved: "اعتماد دليل",

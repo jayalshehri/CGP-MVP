@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="ar"
+      lang="ar-SA-u-ca-gregory-nu-latn"
       dir="rtl"
       className={`${geistSans.variable} ${geistMono.variable} ${arabic.variable} h-full antialiased`}
     >

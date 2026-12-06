@@ -377,7 +377,7 @@ function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,sa
     save(new FormData(e.currentTarget),sanitized,emit);
   }}>
     <fieldset className={ui.editor} disabled={busy}>
-      <section className={s.fieldset} aria-label="نطاق الخدمة"><h3>١. نطاق الخدمة</h3>
+      <section className={s.fieldset} aria-label="نطاق الخدمة"><h3>1. نطاق الخدمة</h3>
         <div className={ui.fields}>
           <label>سبب التقييم<select name="cycle" value={cycle} onChange={e=>setCycle(e.target.value)}>{opts(cycleReasons).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
           {cycle==="regulatory_change"&&<Input label="مرجع المتطلب التنظيمي المتغيّر" name="triggerRef" value={initial?.trigger_reference}/>}
@@ -392,7 +392,7 @@ function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,sa
           {scope.subcontractors&&<label className={ui.wide}>المتعاقدون الفرعيون ونطاقهم<textarea rows={2} maxLength={450} value={scope.subcontractor_details??""} onChange={e=>updateScope({subcontractor_details:e.target.value})}/></label>}
         </div>
       </section>
-      <section className={s.fieldset} aria-label="التقييم الكامن"><h3>٢. التقييم الكامن</h3>
+      <section className={s.fieldset} aria-label="التقييم الكامن"><h3>2. التقييم الكامن</h3>
         <div className={ui.fields}>
           <Area label="سيناريو الخطر والسبب والأثر" name="scenario" value={initial?.scenario}/>
           <Select label="الاحتمالية الكامنة" name="il" options={likelihoodValues} value={initial?.inherent_likelihood} empty="غير مقيّمة"/>
@@ -400,7 +400,7 @@ function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,sa
           <Area label="مبرر تقدير الاحتمالية والأثر" name="ir" value={initial?.inherent_reason}/>
         </div>
       </section>
-      <Group label="٣. المتبقي المتوقع وبعد التحقق">
+      <Group label="3. المتبقي المتوقع وبعد التحقق">
         <p className={ui.wide}>سجّل المتوقع عند التخطيط. سجّل المتحقق فقط بعد مراجعة دليل الضوابط ونتيجتها.</p>
         <Select label="الاحتمالية المتوقعة" name="el" options={likelihoodValues} value={initial?.expected_likelihood} empty="غير مقيّمة"/>
         <Select label="الأثر المتوقع" name="ei" options={impactValues} value={initial?.expected_impact} empty="غير مقيّم"/>
