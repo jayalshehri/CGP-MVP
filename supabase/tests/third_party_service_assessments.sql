@@ -44,8 +44,17 @@ set scope='{"kind":"managed","access":"privileged","data":false,"service_impact"
 where id=pg_temp.tprm_id();
 select pg_temp.expect_tprm_error($q$update public.third_party_service_assessments set state='submitted' where id=pg_temp.tprm_id()$q$,'tpra_contract_identity');
 select pg_temp.expect_tprm_error($q$update public.third_party_service_assessments set review_trigger='regulatory_change',state='submitted' where id=pg_temp.tprm_id()$q$,'tpra_cycle');
-update public.third_parties set contract_reference='PR-SYNTH' where id=pg_temp.tprm_party();
+update public.third_parties set contract_reference='PR-SYNTH',company_website='https://supplier.example/' where id=pg_temp.tprm_party();
+select pg_temp.expect_tprm_error($q$update public.third_party_service_assessments set state='submitted' where id=pg_temp.tprm_id()$q$,'tpra_web_scope');
+select pg_temp.expect_tprm_error($q$update public.third_party_service_assessments set scope=scope||'{"website_mode":"web","website_confirmed":true,"service_url":"javascript:alert(1)"}'::jsonb where id=pg_temp.tprm_id()$q$,'tpra_web_scope');
+update public.third_party_service_assessments set scope=scope||'{"website_mode":"web","website_confirmed":true,"service_url":"https://portal.example/"}'::jsonb where id=pg_temp.tprm_id();
 update public.third_party_service_assessments set state='submitted' where id=pg_temp.tprm_id();
+do $$ begin
+  if not exists(select 1 from public.third_party_service_assessments where id=pg_temp.tprm_id()
+    and service_snapshot->>'company_website'='https://supplier.example/' and scope->>'service_url'='https://portal.example/') then
+    raise exception 'Submitted website snapshot does not match the assessed service';
+  end if;
+end $$;
 select pg_temp.expect_tprm_error($q$update public.third_party_service_assessments set state='decided',decision='approved' where id=pg_temp.tprm_id()$q$,'tprm_independent');
 select pg_temp.expect_tprm_error($q$update public.third_parties set name='Changed while submitted' where id=pg_temp.tprm_party()$q$,'tprm_submission_locked');
 

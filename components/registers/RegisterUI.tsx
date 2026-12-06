@@ -90,6 +90,8 @@ export type RegisterColumn<T> = { label: string; view: (row: T) => ReactNode; mo
 type Props<T> = {
   title: string; rows: T[]; loading: boolean; error: boolean; reload: () => void;
   add?: { label: string; run: () => void }; secondary?: ReactNode; tools?: ReactNode | ((filtered: T[]) => ReactNode); context?: ReactNode;
+  section?: string;
+  chart?: { match:(row:T,bucket:string)=>boolean; render:(rows:T[],bucket:string,select:(value:string)=>void)=>ReactNode };
   quick: QuickFilter<T>[]; filters: RegisterFilter<T>[]; columns: RegisterColumn<T>[]; searchText: (row: T) => string;
   searchHint: string; initialQuick?: string; notice?: string; children?: ReactNode;
 };
@@ -99,18 +101,20 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<number, string>>({});
   const [page, setPage] = useState(0);
+  const [bucket,setBucket] = useState("");
   const selected = p.quick.find(q => q.key === quick);
   const query = search.trim().toLocaleLowerCase();
-  const filtered = p.rows.filter(r => (!selected || selected.match(r)) &&
+  const candidates = p.rows.filter(r => (!selected || selected.match(r)) &&
     (!query || p.searchText(r).toLocaleLowerCase().includes(query)) &&
     p.filters.every((f, i) => !filters[i] || f.value(r) === filters[i]));
-  const hasFilters = quick !== "all" || !!query || Object.values(filters).some(Boolean);
+  const filtered = p.chart && bucket ? candidates.filter(row => p.chart!.match(row,bucket)) : candidates;
+  const hasFilters = !!bucket || quick !== "all" || !!query || Object.values(filters).some(Boolean);
   const last = Math.max(0, Math.ceil(filtered.length / cap) - 1);
   const at = Math.min(page, last);
   const visible = filtered.slice(at * cap, at * cap + cap);
-  const reset = () => { setQuick("all"); setFilters({}); setSearch(""); setPage(0); };
+  const reset = () => { setQuick("all");setBucket(""); setFilters({}); setSearch(""); setPage(0); };
   return <main dir="rtl" className={s.page}>
-    <header className={s.header}><div><span className={s.eyebrow}>العمليات</span><h1>{p.title}</h1></div>
+    <header className={s.header}><div><span className={s.eyebrow}>{p.section ?? "العمليات"}</span><h1>{p.title}</h1></div>
       <div className={s.actions}>{p.secondary}{p.add && !p.loading && !p.error && <button className={s.primary} onClick={p.add.run} type="button">+ {p.add.label}</button>}</div>
     </header>
     {p.notice && <p role="status" className={s.success}>{p.notice}</p>}
@@ -118,8 +122,9 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
     {p.loading ? <p className={s.blank} role="status">جارٍ تحميل السجل…</p> : p.error
       ? <div className={s.blank} role="alert">تعذر تحميل السجل. <button className={s.secondary} onClick={p.reload}>إعادة المحاولة</button></div>
       : <>
+        {p.chart?.render(candidates,bucket,value=>{setBucket(value===bucket?"":value);setPage(0);})}
         <div className={s.quick} role="group" aria-label="عروض السجل">
-          <button className={s.chip} type="button" aria-pressed={quick === "all"} onClick={() => {setQuick("all");setPage(0);}}>الكل <b>{p.rows.length}</b></button>
+          <button className={s.chip} type="button" aria-pressed={quick === "all" && !bucket} onClick={() => {setQuick("all");setBucket("");setPage(0);}}>الكل <b>{p.rows.length}</b></button>
           {p.quick.map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setPage(0);}}>{q.label} <b>{p.rows.filter(q.match).length}</b></button>)}
         </div>
         <section className={s.panel} aria-label={p.title}>

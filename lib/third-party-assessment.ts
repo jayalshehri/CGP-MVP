@@ -4,7 +4,7 @@ export const accessLevels:Record<string,string> = {none:"دون وصول",standa
 export const dataLevels:Record<string,string> = {public:"عام",restricted:"مقيد",secret:"سري",top_secret:"سري للغاية"};
 export const decisions:Record<string,string> = {approved:"معتمد",conditional:"اعتماد مشروط",rejected:"غير معتمد"};
 export const yesNo: [string,string][] = [["true","نعم"],["false","لا"]];
-export type Scope = { kind?:string; access?:string; data?:boolean; service_impact?:boolean; sensitive?:boolean; cloud?:boolean;
+export type Scope = { website_mode?:"web"|"not_applicable"; service_url?:string; website_confirmed?:boolean; kind?:string; access?:string; data?:boolean; service_impact?:boolean; sensitive?:boolean; cloud?:boolean;
   subcontractors?:boolean; remote_soc?:boolean; data_class?:string; system_reference?:string; hosting_location?:string; subcontractor_details?:string };
 export type CheckValue = {status:"met"|"open";reference:string};
 export type CheckKey = "confidentiality"|"secure_deletion"|"incident_response"|"policy"|"risk_controls"|"local_soc"|"vetting"|"national_provider"|"cloud_review"|"sensitive_hosting";

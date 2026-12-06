@@ -22,3 +22,12 @@
 .matches{border:1px solid #dbe5e9;border-radius:8px;padding:8px}
 .matches>div+div{margin-top:7px}
 @media(max-width:520px){.scoreStrip{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+.chart{background:white;border:1px solid #dbe5e9;border-radius:12px;padding:clamp(12px,2vw,22px);color:#203d45}
+.chart header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.chart h2{font-size:1.12rem;margin:0}.chart p{margin:4px 0 12px;color:#46606a;font-size:.88rem}.chart header strong{white-space:nowrap}
+.chart button{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(40px,5fr) 3ch;align-items:center;gap:12px;width:100%;background:transparent;color:inherit;border:1px solid transparent;border-radius:5px;padding:4px 8px;text-align:start;font:inherit;cursor:pointer}
+.chart button:disabled{cursor:default}.chart button:hover:enabled,.chart button[aria-pressed=true]{background:#edf6f3;border-color:#7da99d}
+.chart .track{display:block;border-radius:6px;background:#edf2f2;height:10px;overflow:hidden}.chart i{display:block;height:100%;background:currentColor;border-radius:inherit}
+.chart .clearBand{display:inline-block;width:auto;margin-top:6px;color:#195d55;text-decoration:underline}
+@media(max-width:540px){.chart button{grid-template-columns:8rem 1fr 2ch;gap:6px}.chart header{flex-wrap:wrap;gap:2px}}
