@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { requireProfile } from "@/lib/auth";
 import { formatRiyadhDateTime, riyadhIsoDate } from "@/lib/dates";
 import { readStrategyRows } from "@/lib/strategy-read";
-import { NFCRM_RISK, likelihoodValues, nfcrmLevel, riskTone, severityValues } from "@/lib/register-methods";
+import { NFCRM_RISK, httpLink, likelihoodValues, nfcrmLevel, riskTone, severityValues } from "@/lib/register-methods";
 import { applicableChecks, blockerCount, scopeComplete, accessLevels, kinds, stages, decisions, dataLevels, yesNo, type Scope, type CheckKey, type CheckValue } from "@/lib/third-party-assessment";
 import { Area, Badge, DateCell, Drawer, Editor, Entry, Facts, Group, Input, RegisterScreen, Select, errorMessage, nullable, number, optionsFrom, opts, str, ui, type RecordRow } from "@/components/registers/RegisterUI";
 import { criticality, cycleReasons, pendingRequirements, signingTrace, timingLabels, type Action, type ContractFields, type CycleFields, type Evidence } from "@/lib/tpra";
@@ -13,7 +13,7 @@ import { ActionsPanel, EvidencePanel } from "./tpra-workflow";
 import s from "./third-parties.module.css";
 
 type Party = RecordRow & ContractFields & {
-  name:string; service:string; relationship_owner:string|null; service_code:string|null; service_stage:string|null; contract_reference:string|null;
+  company_website:string|null; name:string; service:string; relationship_owner:string|null; service_code:string|null; service_stage:string|null; contract_reference:string|null;
   business_unit:string|null; business_purpose:string|null; service_criticality:string|null; external_contact:string|null;
   risk_scenario:string|null; inherent_risk_score:number|null; residual_risk_score:number|null;
   assessment_status:string; decision:string; treatment_plan:string|null; next_review_date:string|null;
@@ -25,7 +25,7 @@ type Assessment = RecordRow & CycleFields & {
   verified_likelihood:number|null; verified_impact:number|null; verified_reason:string|null; verified_reference:string|null; verified_score:number|null;
   decision:string|null; decision_authority:string|null; decision_reference:string|null; decision_reason:string|null; decided_at:string|null;
   condition_owner:string|null; condition_plan:string|null; condition_due:string|null; review_due:string|null;
-  service_snapshot: (NonNullable<CycleFields["service_snapshot"]>&{name:string;service:string;owner?:string})|null;
+  service_snapshot: (NonNullable<CycleFields["service_snapshot"]>&{name:string;service:string;company_website?:string|null;owner?:string})|null;
   third_party_assessment_evidence?:Evidence[];
   third_party_assessment_actions?:Action[];
   created_by:string; submitted_by:string|null; submitted_at:string|null; return_note:string|null;
@@ -66,11 +66,60 @@ const recordDate=(r:TableRow)=>{
 };
 const impactValues: [string,string][] = severityValues.map(([key,label])=>[key,key==="5"?"5 — كارثي":label]);
 const score=(v:number|null)=>v===null?"لم يُقيّم":`${nfcrmLevel(v)} · ${v}/25`;
+function checkedUrl(value:string|null|undefined){
+  if(!value || !/^https?:\/\/[^\s\\]+$/i.test(value) || value.length>2048)return null;
+  const link=httpLink(value);
+  return link&&link.length<=2048?link:null;
+}
+function Website({value}:{value?:string|null}){
+  const url=checkedUrl(value);
+  return url?<a className={s.website} href={url} target="_blank" rel="noopener noreferrer"><bdi>{value}</bdi></a>:"غير مسجّل";
+}
+function scopeSite(scope?:Scope){
+  return scope?.website_mode==="not_applicable"?"لا ينطبق":scope?.service_url||"غير محدد";
+}
+function AssessmentScope({a,party}:{a:Assessment;party:Party}){
+  const header=a.state==="draft"?party:a.service_snapshot;
+  return <Facts entries={[["الشركة",header?.name],["الخدمة",header?.service],["الموقع الرسمي للشركة",<Website key="company" value={header?.company_website}/>],
+    ["الموقع ضمن نطاق التقييم",a.scope.website_mode==="web"?<Website key="service" value={a.scope.service_url}/>:scopeSite(a.scope)],
+    ["تأكيد النطاق",a.scope.website_confirmed?"أكّده المُقيّم":"غير مؤكّد"]]}/>;
+}
+function AssessmentReport({a,party}:{a:Assessment;party:Party}){
+  const header=a.state==="draft"?party:a.service_snapshot;
+  function printReport(){
+    const win=window.open("","_blank");
+    if(!win)return;
+    win.opener=null;
+    const doc=win.document;
+    doc.documentElement.lang="ar";doc.documentElement.dir="rtl";doc.title="تقرير تقييم مخاطر الطرف الخارجي";
+    const style=doc.createElement("style");
+    style.textContent="body{font:16px/1.6 system-ui;color:#183e43;max-width:800px;margin:2rem auto;padding:1rem}h1{font-size:1.5rem}dl{display:grid;grid-template-columns:1fr 2fr}dt,dd{border-bottom:1px solid #ccd8db;margin:0;padding:6px;overflow-wrap:anywhere}dt{font-weight:bold}";
+    doc.head.append(style);
+    const heading=doc.createElement("h1");heading.textContent=doc.title;doc.body.append(heading);
+    const fields=[
+      ["رقم التقييم",String(a.id)],["الطرف الخارجي",header?.name],["الخدمة",header?.service],["الموقع الرسمي للشركة",header?.company_website],
+      ["الموقع ضمن نطاق التقييم",scopeSite(a.scope)],["تأكيد النطاق",a.scope.website_confirmed?"أكّده المُقيّم":"غير مؤكّد"],
+      ["الحالة",a.state==="draft"?"مسودة":a.state==="submitted"?"بانتظار القرار":"صدر القرار"],["سيناريو الخطر",a.scenario],
+      ["الخطر الكامن",score(a.inherent_score)],["المتبقي المتوقع",score(a.expected_score)],["المتبقي بعد التحقق",score(a.verified_score)],
+      ["القرار",decisions[a.decision??""]],["صاحب الصلاحية",a.decision_authority],["مرجع القرار",a.decision_reference],["مبرر القرار",a.decision_reason],
+      ["تاريخ القرار",a.decided_at?formatRiyadhDateTime(a.decided_at):null],["المراجعة القادمة",a.review_due]
+    ];
+    const list=doc.createElement("dl");
+    for(const [label,value] of fields){
+      const term=doc.createElement("dt"),detail=doc.createElement("dd");
+      term.textContent=label??"";detail.textContent=value||"غير مسجّل";detail.dir="auto";list.append(term,detail);
+    }
+    doc.body.append(list);win.focus();win.print();
+  }
+  return <button type="button" className={ui.secondary} onClick={printReport}>طباعة تقرير التقييم</button>;
+}
 const missingRole="tprm_role";
 function messageFor(e:unknown){
   const textValue=e instanceof Error?e.message:e&&typeof e==="object"&&"message" in e?String(e.message):"";
   const errors:Record<string,string>={
     [missingRole]:"لا تملك صلاحية تنفيذ هذا الإجراء.",
+    tpra_web_scope:"حدّد موقع الخدمة أو اختر «لا ينطبق»، ثم أكّد النطاق قبل الإرسال.",
+    tpra_company_website:"أدخل رابطًا صحيحًا لموقع الشركة يبدأ بـ https:// أو http://.",
     tprm_service:"أكمل مالك العلاقة ومرحلة التعاقد. لا يمكن تقييم خدمة منتهية.",
     tprm_scope:"أكمل فرز نطاق الخدمة وسجّل التقييم الكامن قبل الإرسال.",
     tprm_rating:"سجّل الاحتمالية والأثر معًا، وأضف مبرر التقييم. التحقق يتطلب مرجعًا.",
@@ -170,7 +219,9 @@ export default function ThirdPartiesPage(){
   async function saveHeader(d:FormData){
     setBusy(true);setError("");
     try{
-      const next=await write<Party>("third_parties",{ name:str(d,"name"),service:str(d,"service"),relationship_owner:str(d,"owner"),
+      const website=nullable(d,"website");
+      if(website&&!checkedUrl(website))throw new Error("tpra_company_website");
+      const next=await write<Party>("third_parties",{ company_website:checkedUrl(website),name:str(d,"name"),service:str(d,"service"),relationship_owner:str(d,"owner"),
         service_stage:str(d,"stage"),contract_reference:nullable(d,"contract"),
         contract_number:nullable(d,"contractNumber"),contract_signed_on:nullable(d,"signedOn"),contract_document_ref:nullable(d,"signedDoc"),
         business_unit:nullable(d,"unit"),business_purpose:nullable(d,"purpose"),service_criticality:nullable(d,"criticality"),external_contact:nullable(d,"contact") },mode==="edit"?chosen:undefined);
@@ -179,11 +230,15 @@ export default function ThirdPartiesPage(){
   }
   async function saveAssessment(data:FormData, scope:Scope, submit:boolean){
     if(!chosen)return;
+    if(scope.service_url&&!checkedUrl(scope.service_url)){setError("أدخل رابطًا صحيحًا للموقع ضمن نطاق التقييم.");return;}
+    if(submit&&(!scope.website_confirmed||!scope.website_mode||(scope.website_mode==="web"&&!checkedUrl(scope.service_url)))){
+      setError(messageFor(new Error("tpra_web_scope")));return;
+    }
     if(submit&&(!scopeComplete(scope)||!number(data,"il")||!number(data,"ii")||!str(data,"scenario")||!str(data,"ir"))){
       setError("أكمل نطاق الخدمة والسيناريو والاحتمالية والأثر قبل الإرسال.");return;
     }
     const payload:Record<string,unknown>={
-      scope,review_trigger:nullable(data,"cycle"),trigger_reference:nullable(data,"triggerRef"),scenario:nullable(data,"scenario"),inherent_likelihood:number(data,"il"),inherent_impact:number(data,"ii"),
+      scope:{...scope,service_url:checkedUrl(scope.service_url)??undefined},review_trigger:nullable(data,"cycle"),trigger_reference:nullable(data,"triggerRef"),scenario:nullable(data,"scenario"),inherent_likelihood:number(data,"il"),inherent_impact:number(data,"ii"),
       inherent_reason:nullable(data,"ir"),expected_likelihood:number(data,"el"),expected_impact:number(data,"ei"),expected_reason:nullable(data,"er"),
       verified_likelihood:number(data,"vl"),verified_impact:number(data,"vi"),verified_reference:nullable(data,"vr"),verified_reason:nullable(data,"vb"),
     };
@@ -210,18 +265,18 @@ export default function ThirdPartiesPage(){
     }catch(e){setError(messageFor(e));}finally{setBusy(false);}
   }
 
-  return <RegisterScreen title="سجل تقييم مخاطر الأطراف الخارجية"
+  return <RegisterScreen section="المخاطر" title="سجل تقييم مخاطر الأطراف الخارجية"
     rows={rows} loading={loading} error={loadError} reload={()=>{setLoading(true);setRevision(v=>v+1);}} notice={notice}
     add={account?.role==="admin"?{label:"إضافة خدمة خارجية",run:()=>begin("new",null)}:undefined}
     searchHint="اسم الطرف أو الخدمة أو المالك أو مرجع العقد"
-    searchText={r=>[r.name,r.service,r.relationship_owner,r.service_code,r.contract_reference,r.contract_number].join(" ")}
+    searchText={r=>[r.name,r.service,r.company_website,r.assessment?.scope.service_url,r.relationship_owner,r.service_code,r.contract_reference,r.contract_number].join(" ")}
     quick={[{key:"pre",label:"قبل التعاقد",match:r=>r.service_stage==="pre_contract"},{key:"pending",label:"بانتظار القرار",match:r=>r.assessment?.state==="submitted"},
       {key:"late",label:"متابعة متأخرة",match:late},{key:"unassessed",label:"يحتاج تقييمًا",match:r=>r.service_stage!=="ended"&&(!r.assessment||isOutdated(r)||!!timingGap(r)||!isV2(r.assessment))}]}
     filters={[{label:"مرحلة العلاقة",options:[...opts(stages),["legacy","غير محددة"]],value:r=>r.service_stage??"legacy"},
       {label:"مالك العلاقة",options:optionsFrom(rows,r=>r.relationship_owner),value:r=>r.relationship_owner??""},
       {label:"الحالة أو القرار",options:optionsFrom(rows,scopedStatus),value:scopedStatus}]}
     columns={[
-      {label:"الطرف والخدمة",view:r=><><Entry title={r.service} code={r.service_code??`سجل سابق ${r.id}`} open={()=>begin("details",r.id)}/><span className={ui.small}>{r.name}</span></>},
+      {label:"الطرف والخدمة",view:r=><><Entry title={r.service} code={r.service_code??`سجل سابق ${r.id}`} open={()=>begin("details",r.id)}/><span className={ui.small}>{r.name}</span>{r.company_website&&<span className={ui.small}><Website value={r.company_website}/></span>}</>},
       {label:"مالك العلاقة",view:r=>r.relationship_owner??"غير معيّن"},
       {label:"الخطر المتبقي المتحقق",view:r=>r.assessment?.verified_score!=null&&isV2(r.assessment)&&!isOutdated(r)&&r.assessment.state==="decided"&&!blocking(r,r.assessment)?
         <Badge value={score(r.assessment.verified_score)} tone={riskTone(r.assessment.verified_score,NFCRM_RISK)}/>:<Badge value="لم يُتحقق منه"/>},
@@ -234,6 +289,7 @@ export default function ThirdPartiesPage(){
       <Editor submit={saveHeader} close={dismiss} busy={busy} error={error} label="حفظ الخدمة">
         <div className={ui.fields}>
           <Input label="اسم الطرف الخارجي" name="name" value={chosen?.name} required maxLength={200}/>
+          <label>الموقع الرسمي للشركة<input name="website" type="url" dir="ltr" maxLength={2048} placeholder="https://company.example" defaultValue={chosen?.company_website??""}/></label>
           <Input label="الخدمة المقدمة" name="service" value={chosen?.service} required/>
           <Input label="مالك العلاقة" name="owner" value={chosen?.relationship_owner} required maxLength={200}/>
           <Select label="مرحلة التعاقد" name="stage" options={opts(stages)} value={chosen?.service_stage??"pre_contract"} required/>
@@ -253,7 +309,7 @@ export default function ThirdPartiesPage(){
       </Editor>
     </Drawer>}
     {mode==="details"&&chosen&&<Drawer key="details" title={chosen.service} subtitle={chosen.service_code??undefined} close={dismiss}>
-      <Facts entries={[["الطرف الخارجي",chosen.name],["مالك العلاقة",chosen.relationship_owner],["المرحلة",stages[chosen.service_stage??""]],["مرجع العقد",chosen.contract_number??chosen.contract_reference],["الحالة",scopedStatus(chosen)],["الموعد القادم",<DateCell key="next" value={recordDate(chosen)} late={late(chosen)}/>]]}/>
+      <Facts entries={[["الطرف الخارجي",chosen.name],["الموقع الرسمي للشركة",<Website key="website" value={chosen.company_website}/>],["مالك العلاقة",chosen.relationship_owner],["المرحلة",stages[chosen.service_stage??""]],["مرجع العقد",chosen.contract_number??chosen.contract_reference],["الحالة",scopedStatus(chosen)],["الموعد القادم",<DateCell key="next" value={recordDate(chosen)} late={late(chosen)}/>]]}/>
       {isOutdated(chosen)&&<p className={s.blocker}>تغيّرت بيانات العلاقة أو بدأت مرحلة التجديد. القرار السابق مرجع تاريخي وليس اعتمادًا للتغييرات.</p>}
       <Group label="بيانات التعاقد وإثبات التوقيت" open={trace?true:undefined}>
         <div className={s.data}>
@@ -268,7 +324,7 @@ export default function ThirdPartiesPage(){
             ["جهة الاتصال",chosen.external_contact],["الغرض من الخدمة",chosen.business_purpose]]}/>
         </div>
       </Group>
-      {a?<AssessmentDetails a={a}/>:<p className={ui.note}>لا يوجد تقييم في المسار الجديد. حدّد نطاق الخدمة ثم سجّل تقييمها.</p>}
+      {a?<><AssessmentScope a={a} party={chosen}/><AssessmentReport a={a} party={chosen}/><AssessmentDetails a={a}/></>:<p className={ui.note}>لا يوجد تقييم في المسار الجديد. حدّد نطاق الخدمة ثم سجّل تقييمها.</p>}
       {a&&isV2(a)&&account&&<>
         <EvidencePanel a={a} party={a.state==="decided"?{
           contract_reference:a.service_snapshot?.contract_reference??null,contract_number:a.service_snapshot?.contract_number??null,
@@ -283,6 +339,7 @@ export default function ThirdPartiesPage(){
       {chosen.history.filter(x=>x.id!==a?.id).length>0&&<Group label="التقييمات السابقة">
         <div className={s.history}>{chosen.history.filter(x=>x.id!==a?.id).map(h=><article key={h.id}>
           <h3>{decisions[h.decision??""]} · {formatRiyadhDateTime(h.decided_at)}</h3>
+          <AssessmentScope a={h} party={chosen}/><AssessmentReport a={h} party={chosen}/>
           <p>{h.decision_authority} · {h.decision_reference}</p><p>{h.decision_reason}</p>
           {h.condition_plan&&<p>{h.condition_plan} · {h.condition_owner} · <DateCell value={h.condition_due}/></p>}
         </article>)}</div>
@@ -300,9 +357,11 @@ export default function ThirdPartiesPage(){
       </div>}
     </Drawer>}
     {mode==="assess"&&chosen&&<Drawer key="assess" title={headings[mode]} subtitle={chosen.service_code??undefined} busy={busy} close={dismiss}>
+      <Facts entries={[["الشركة",chosen.name],["الخدمة",chosen.service],["الموقع الرسمي للشركة",<Website key="website" value={chosen.company_website}/>]]}/>
       <AssessmentEditor key={displayedAssessment?.id??"fresh"} initial={displayedAssessment} initialScope={newCycle?a?.scope:undefined} defaultCycle={chosen.service_stage==="renewal"?"renewal":newCycle?"periodic":"initial"} close={dismiss} busy={busy} error={error} save={saveAssessment}/>
     </Drawer>}
     {(mode==="decision"||mode==="return")&&chosen&&a&&canReview&&<Drawer key={mode} title={headings[mode]} subtitle={chosen.service_code??undefined} busy={busy} close={dismiss}>
+      <AssessmentScope a={a} party={chosen}/>
       {mode==="return"?<Editor submit={saveDecision} close={dismiss} busy={busy} error={error} label="إعادة للتعديل"><Area name="reason" label="سبب الإعادة" required/></Editor>:
         <DecisionEditor a={a} blocked={blocked} close={dismiss} busy={busy} error={error} save={saveDecision}/>}
     </Drawer>}
@@ -353,7 +412,7 @@ function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,sa
   initial?:Assessment;initialScope?:Scope;defaultCycle:string;close:()=>void;busy:boolean;error:string;
   save:(form:FormData,scope:Scope,submit:boolean)=>void;
 }){
-  const [scope,setScope]=useState<Scope>(()=>initial?.scope??initialScope??{});
+  const [scope,setScope]=useState<Scope>(()=>initial?.scope??{...initialScope,website_confirmed:false});
   const [cycle,setCycle]=useState(initial?.review_trigger??defaultCycle);
   const isManaged=scope.kind==="managed";
   const radioKeys = [
@@ -379,6 +438,10 @@ function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,sa
     <fieldset className={ui.editor} disabled={busy}>
       <section className={s.fieldset} aria-label="نطاق الخدمة"><h3>1. نطاق الخدمة</h3>
         <div className={ui.fields}>
+          <label>الموقع ضمن نطاق التقييم<select value={scope.website_mode??""} onChange={e=>updateScope({website_mode:(e.target.value||undefined) as Scope["website_mode"],service_url:undefined,website_confirmed:false})}>
+            <option value="">حدّد نطاق الموقع</option><option value="web">موقع أو بوابة خدمة</option><option value="not_applicable">لا ينطبق (مثل خدمة ميدانية أو داخلية بلا موقع)</option></select></label>
+          {scope.website_mode==="web"&&<label>رابط الخدمة المراد تقييمها<input type="url" dir="ltr" maxLength={2048} placeholder="https://portal.example" value={scope.service_url??""} onChange={e=>updateScope({service_url:e.target.value.trim(),website_confirmed:false})}/></label>}
+          {scope.website_mode&&<label className={s.confirm}><input type="checkbox" checked={!!scope.website_confirmed} disabled={scope.website_mode==="web"&&!checkedUrl(scope.service_url)} onChange={e=>updateScope({website_confirmed:e.target.checked})}/>أؤكد أن نطاق الموقع يخص هذه الخدمة</label>}
           <label>سبب التقييم<select name="cycle" value={cycle} onChange={e=>setCycle(e.target.value)}>{opts(cycleReasons).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
           {cycle==="regulatory_change"&&<Input label="مرجع المتطلب التنظيمي المتغيّر" name="triggerRef" value={initial?.trigger_reference}/>}
           <label>نوع الخدمة<select value={scope.kind??""} onChange={e=>changeKind(e.target.value)}><option value="">اختر النوع</option>{opts(kinds).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>

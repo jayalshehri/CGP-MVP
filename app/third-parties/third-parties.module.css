@@ -22,3 +22,7 @@
 .inlineButtons { display:flex; flex-wrap:wrap; gap:6px; }
 .priorEvidence { margin-block:5px; padding-inline-start:18px; overflow-wrap:anywhere; }
 @media(max-width:480px) { .itemSummary { flex-wrap:wrap; } }
+
+.website{color:#175e56;overflow-wrap:anywhere;text-decoration:underline}
+label.confirm{display:flex;flex-direction:row;align-items:center;gap:8px}
+label.confirm input{width:18px;min-height:18px}

@@ -25,6 +25,32 @@ const thresholds=["منخفض جدًا","منخفض","متوسط","مرتفع","
 const needs=(r:Risk)=>r.inherent_score===null&&riskNeedsAction(r);
 const state=(r:Risk)=>needs(r)?"بانتظار التقييم":states[r.risk_status]??r.risk_status;
 const keyTone=(level:string)=>tones[level]??"none";
+const currentBands = ["كارثي","مرتفع","متوسط","منخفض","منخفض جدًا","غير مقيّم"];
+function currentBand(row:Risk){
+  if(row.risk_status==="closed")return "";
+  const {level}=riskStage(row,"current");
+  return level==="حرج"?"كارثي":level;
+}
+function CurrentRisks({rows,selected,select}:{rows:Risk[];selected:string;select:(value:string)=>void}){
+  const counts=new Map<string,number>();
+  let total=0;
+  for(const row of rows){
+    const band=currentBand(row);
+    if(band){counts.set(band,(counts.get(band)??0)+1);total++;}
+  }
+  const peak=Math.max(1,...counts.values());
+  return <section className={style.chart} aria-label="توزيع المخاطر الحالية">
+    <header><div><h2>توزيع المخاطر الحالية</h2><p>المخاطر غير المغلقة حسب مستوى التقييم الحالي. اختر مستوى لعرض سجلاته.</p></div><strong>الإجمالي {total}</strong></header>
+    {currentBands.map(band=>{
+      const count=counts.get(band)??0;
+      const label=band==="كارثي"?"كارثي / حرج":band==="غير مقيّم"?"بانتظار التقييم الحالي":band;
+      return <button type="button" key={band} aria-pressed={selected===band} disabled={!count&&selected!==band} onClick={()=>select(band)}>
+        <span>{label}</span><span aria-hidden="true" className={style.track}><i className={style[keyTone(band)]} style={{width:(100*count/peak)+"%"}}/></span><b>{count}</b>
+      </button>;
+    })}
+    {selected&&<button type="button" className={style.clearBand} onClick={()=>select(selected)}>إلغاء تصفية الرسم</button>}
+  </section>;
+}
 function Level({row,stage,withStage=false}:{row:Risk;stage?:RiskStage;withStage?:boolean}){
   const s=stage?riskStage(row,stage):registerRiskLevel(row);
   return <div className={style.levelWrap}><span className={style.tag+" "+style[keyTone(s.level)]}>{s.level}{s.score!==null&&<> <bdi>{s.score}/25</bdi></>}</span>
@@ -105,6 +131,7 @@ function RiskRegister(){
   const exportRows=(r:Risk[],scope:string)=>downloadRiskRegister(`CGP-Risk-${now}.xlsx`,r,scope,now);
   return <RegisterScreen key={`${riskId??""}|${assetId??""}|${focus??""}`} title="سجل مخاطر الأمن السيبراني"
     rows={rows} loading={register.loading} error={register.error} reload={register.reload} notice={notice}
+    section="المخاطر" chart={{match:(r,k)=>currentBand(r)===k,render:(list,k,select)=><CurrentRisks rows={list} selected={k} select={select}/>}}
     initialQuick={focus==="critical"||focus==="overdue"?focus:"all"}
     add={register.manage?{label:"تسجيل خطر",run:()=>start("new",null)}:undefined}
     secondary={!register.loading&&!register.error&&<button className={ui.secondary} onClick={()=>start("matrix",null)}>تحليل المخاطر</button>}
@@ -120,7 +147,7 @@ function RiskRegister(){
     columns={[
       {label:"الخطر",view:r=><Entry title={title(r)} code={r.risk_code} open={()=>start("details",r.id)}/>},
       {label:"مالك الخطر",view:r=>r.risk_owner},
-      {label:"مستوى الخطر",view:r=><Level row={r} withStage/>},
+      {label:"التقييم الحالي",view:r=><Level row={r} stage="current"/>},{label:"أحدث مستوى مسجّل",view:r=><Level row={r} withStage/>,mobile:false},
       {label:"الحالة",view:r=><Badge value={state(r)} tone={needs(r)?"warn":r.risk_status==="treatment_in_progress"?"info":"neutral"}/>},
       {label:"الموعد القادم",view:r=><DateCell value={due(r)} late={overdue(r)||(r.risk_status==="accepted"&&!!r.decision_review_date&&r.decision_review_date<now)} label={r.risk_status==="accepted"?"مراجعة القبول":undefined}/>},
     ]}>
