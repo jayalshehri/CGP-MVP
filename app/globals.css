@@ -546,16 +546,24 @@ body { font-feature-settings:"kern" 1,"liga" 1; }
 }
 [data-read-only="true"] form { display: none; }
 
+@property --workspace-sidebar {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 264px;
+}
+
 /* The workspace owns the outside gutter. Cards, dialogs and form fields keep
    their internal padding; the same rail also anchors the breadcrumb. */
 @media screen {
   .cgp-workspace {
     --workspace-gutter: 32px;
     --workspace-sidebar: 264px;
+    transition: --workspace-sidebar .2s ease;
   }
   .cgp-workspace.cgp-nav-collapsed { --workspace-sidebar: 76px; }
   .cgp-workspace .cgp-workspace-grid {
     grid-template-columns: var(--workspace-sidebar) minmax(0, 1fr);
+    transition: none;
   }
   .cgp-workspace :is(.cgp-route, .cgp-breadcrumb) {
     padding-inline: var(--workspace-gutter);
