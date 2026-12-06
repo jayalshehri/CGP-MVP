@@ -83,7 +83,7 @@ export default function TasksPage() {
   const overdue = count("overdue"), evidence = count("evidence");
   return (
     <main className={`workflow-page ${dailyStyles.dailyPage}`} dir="rtl">
-      <WorkflowHeading title={team ? "المتابعة اليومية" : role === "control_owner" ? "مهامي" : "التكليفات"} action={<Link className="workflow-button" href="/controls">سجل الضوابط ←</Link>} />
+      <WorkflowHeading title={team ? "المهام اليومية" : role === "control_owner" ? "مهامي" : "التكليفات"} action={<Link className="workflow-button" href="/controls">سجل الضوابط ←</Link>} />
       {team && <DailyOperationsTabs current="tasks" />}
       {error ? <p className="cgp-shell-error" role="alert">{error} <button className="workflow-button" onClick={() => window.location.reload()}>إعادة المحاولة</button></p> : <>
         <div className="workflow-metrics">
