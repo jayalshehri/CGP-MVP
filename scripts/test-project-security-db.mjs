@@ -43,7 +43,7 @@ export async function database(){
  alter table public.cybersecurity_projects add column archived_at timestamptz;
  alter table public.cybersecurity_requirement_controls add column mapping_status text not null default 'active';
  `);
- for(const prefix of ['20261127234659_project_requirement_workflow','20261128221205_project_security_requirements','20261206093000_project_security_dlp']){
+ for(const prefix of ['20261127234659_project_requirement_workflow','20261128221205_project_security_requirements','20261206093000_project_security_dlp','20261206103000_project_ecc_applicability']){
   const f=files.find(x=>x.startsWith(prefix));
   try {await db.exec(await readFile('supabase/migrations/'+f,'utf8'));}
   catch(e){console.error('MIGRATION',f,e.message);throw new Error(e.message);}
@@ -56,6 +56,8 @@ try {
  const comparison=await db.exec(await readFile('supabase/tests/project_security_hosting_comparison.sql','utf8'));
  await db.exec(await readFile('supabase/tests/project_security_dlp.sql','utf8'));
  console.log('PASS: DLP rule isolation, scoped draft approval, channel and policy changes');
+ await db.exec(await readFile('supabase/tests/project_security_regulatory.sql','utf8'));
+ console.log('PASS: ECC/DCC applicability, scoping, source versions and declarations across three project types');
  const rowset=comparison.find(x=>x.rows?.some(row=>row.internal_mismatch));
  console.log('PASS: transaction, roles, Storage policies, evidence lifecycle, audit, and scope history ('+acceptance.length+' statements)');
  console.table(rowset.rows.map(({code,internal,saas,unknown})=>({code,internal,saas,unknown})));
