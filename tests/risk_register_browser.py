@@ -105,14 +105,14 @@ with sync_playwright() as browser:
         dialog.get_by_text("إجراءات أخرى",exact=True).click()
         dialog.get_by_role("button",name="خطة المعالجة",exact=True).click()
         expect(dialog.locator('[name="target_likelihood"]')).to_have_count(0)
-        dialog.get_by_label("خطة المعالجة",exact=True).fill("اختبار المعالجة المنفذة")
+        dialog.get_by_role("textbox",name="خطة المعالجة",exact=True).fill("اختبار المعالجة المنفذة")
         dialog.get_by_label("مسؤول المعالجة").fill("مالك المعالجة التجريبي")
         with page.expect_response(lambda r: r.request.method=="PATCH") as treatment:
             dialog.get_by_role("button",name="حفظ التحديث").click()
         assert "inherent_likelihood" not in treatment.value.request.post_data_json
         dialog.get_by_role("button",name="سجّل المتبقي بعد التحقق").click()
         dialog.get_by_label("الاحتمالية").select_option("2")
-        dialog.get_by_label("الأثر",exact=True).select_option("4")
+        dialog.get_by_role("combobox",name="الأثر",exact=True).select_option("4")
         dialog.get_by_label("نتيجة التحقق ومرجع الدليل").fill("دليل تجريبي")
         dialog.get_by_label("وصف الخطر المتبقي ومبرر الدرجة").fill("التحقق بعد المعالجة")
         with page.expect_response(lambda r: r.request.method=="PATCH") as saved:
