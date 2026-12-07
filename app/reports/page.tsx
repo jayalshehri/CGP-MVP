@@ -3,8 +3,8 @@ import { riyadhIsoDate } from "@/lib/dates";
 import AssessmentPortfolio from "@/components/AssessmentPortfolio";
 
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { WorkflowHeading, WorkflowMetric } from "@/components/WorkflowUI";
 import { isImplemented, isVerified, isApplicable } from "@/lib/compliance";
@@ -22,9 +22,13 @@ const good=(v:string|null|undefined)=>["implemented","compliant","accepted","app
 const progress=(v:string|null|undefined)=>["in_progress","pending_review","under_review"].includes((v||"").toLowerCase());
 
 export default function ReportsPage(){
+ return <Suspense fallback={<main dir="rtl">جاري تجهيز التقارير…</main>}><ReportContent/></Suspense>;
+}
+function ReportContent(){
  const router=useRouter();
+ const requestedFramework=useSearchParams().get("framework");
  const [loading,setLoading]=useState(true); const [error,setError]=useState("");
- const [controls,setControls]=useState<Control[]>([]); const [evidence,setEvidence]=useState<Evidence[]>([]); const [frameworks,setFrameworks]=useState<Framework[]>([]); const [selectedFramework,setSelectedFramework]=useState("ECC");
+ const [controls,setControls]=useState<Control[]>([]); const [evidence,setEvidence]=useState<Evidence[]>([]); const [frameworks,setFrameworks]=useState<Framework[]>([]);
  useEffect(()=>{(async()=>{
   try {
    await requireProfile(["admin","cybersecurity_team", "cyber_director"]);
@@ -39,9 +43,11 @@ export default function ReportsPage(){
    supabase.from("frameworks").select("id,code,name_ar,version").eq("is_active",true).order("id")
   ]);
   if(ce||ee||fe){setError(ce?.message||ee?.message||fe?.message||"تعذر تحميل التقارير");setLoading(false);return;}
-  const available=(f??[]) as Framework[]; setControls((c??[]) as Control[]); setEvidence((e??[]) as Evidence[]); setFrameworks(available); if(!available.some(item=>item.code==="ECC"))setSelectedFramework(available[0]?.code??""); setLoading(false);
+  const available=(f??[]) as Framework[]; setControls((c??[]) as Control[]); setEvidence((e??[]) as Evidence[]); setFrameworks(available); setLoading(false);
  })()},[router]);
+ const selectedFramework=requestedFramework || (frameworks.find(f=>f.code==="ECC")??frameworks[0])?.code || "";
  const selected=frameworks.find(f=>f.code===selectedFramework);
+ function setSelectedFramework(code:string){router.replace(`/reports?framework=${encodeURIComponent(code)}`,{scroll:false});}
  const scopedControls=useMemo(()=>selected?controls.filter(c=>c.framework_id===selected.id):[],[controls,selected]);
  const stats=useMemo(()=>{
   const now=new Date(); const total=scopedControls.length; const done=scopedControls.filter(c=>good(c.implementation_status)).length;
@@ -74,18 +80,20 @@ export default function ReportsPage(){
 
  return <main dir="rtl" className="workflow-page cgp-report-page">
   <section>
-   <WorkflowHeading title="تقارير الالتزام" action={<div className="report-actions"><button onClick={()=>window.print()} className="workflow-button">تصدير PDF</button><button onClick={exportCsv} className="workflow-button workflow-primary">تصدير CSV</button></div>}/>
+   <WorkflowHeading title="تقارير الالتزام" action={<div className="report-actions"><button onClick={()=>window.print()} className="workflow-button">تصدير PDF</button><button disabled={!selected} onClick={exportCsv} className="workflow-button workflow-primary">تصدير CSV</button></div>}/>
    {error&&<div style={errorBox}>{error}</div>}
    <div className="workflow-tabs report-frameworks" role="group" aria-label="الإطار التنظيمي">{frameworks.map(f=><button aria-pressed={selectedFramework===f.code} key={f.id} onClick={()=>setSelectedFramework(f.code)}><b dir="ltr">{f.code}</b><span>{f.name_ar}</span></button>)}</div>
-   <p className="dashboard-context">التقرير الحالي: <strong>{selected?.name_ar}</strong> · الإصدار {selected?.version} · {scopedControls.length} ضابط</p>
+   <p className="dashboard-context">التقرير الحالي: <strong>{selected?.name_ar??selectedFramework}</strong> · الإصدار {selected?.version} · {scopedControls.length} ضابط</p>
+   {selected ? <>
    <p className="detail-hint">نسبة الالتزام = الضوابط المطبقة والمتحقق منها ÷ الضوابط المنطبقة. قبول الدليل وحده لا يغيّر هذه النسبة.</p><div className="workflow-metrics report-metrics"><WorkflowMetric label="نسبة الالتزام" value={`${stats.compliance}%`} tone="success"/><WorkflowMetric label="الضوابط المكتملة" value={`${stats.done}/${stats.total}`}/><WorkflowMetric label="تم التحقق" value={stats.verified}/><WorkflowMetric label="متأخرة" value={stats.overdue} tone={stats.overdue?"danger":"neutral"}/><WorkflowMetric label="أدلة بانتظار المراجعة" value={stats.pendingEvidence} tone="warning"/></div>
    <div className="report-visual-grid">
     <DonutChart items={implementationChart} total={stats.total} onSelect={tone=>openControls(tone==="implemented"?"implemented":tone==="partial"?"in_progress":tone==="missing"?"not_started":"not_applicable")}/>
     <DomainChart domains={domains} onSelect={domain=>openControls(undefined,domain)}/>
    </div>
    <details className="report-details report-analysis"><summary><span><b>تحليل إضافي ومقارنة الأطر</b><small>المقارنة، التحقق، خريطة الأولويات، والبيانات التفصيلية</small></span><span aria-hidden="true">‹</span></summary><FrameworkComparison rows={frameworkOverview} selected={selectedFramework} onSelect={setSelectedFramework}/><StatusBarChart items={[{label:"تم التحقق",value:stats.verified,tone:"implemented"},{label:"بانتظار التحقق",value:Math.max(0,stats.total-stats.verified),tone:"partial"},{label:"متأخرة",value:stats.overdue,tone:"missing"}]} total={stats.total} title="حالة التحقق والأولوية"/><AttentionMap domains={domains} onSelect={domain=>openControls(undefined,domain)}/><details className="report-details report-data-details"><summary>عرض البيانات التفصيلية</summary><div className="report-table-wrap">{domains.length===0?<Empty/>:<table style={table}><thead><tr><Th t="المجال"/><Th t="الضوابط"/><Th t="مكتمل"/><Th t="تم التحقق"/><Th t="متأخر"/><Th t="نسبة التنفيذ"/></tr></thead><tbody>{domains.map(d=>{const pct=d.total?Math.round(d.done/d.total*100):0;return <tr key={d.name}><Td>{d.name}</Td><Td>{d.total}</Td><Td>{d.done}</Td><Td>{d.verified}</Td><Td>{d.overdue}</Td><Td><strong>{pct}%</strong></Td></tr>})}</tbody></table>}</div></details></details>
+   </> : <p>لا يوجد إطار نشط مطابق لعرض بيانات الضوابط الحالية.</p>}
   </section>
- <AssessmentPortfolio/></main>
+ <AssessmentPortfolio framework={selectedFramework}/></main>
 }
 function FrameworkComparison({rows,selected,onSelect}:{rows:FrameworkRow[];selected:string;onSelect:(code:string)=>void}){
  return <section className="report-chart" aria-labelledby="framework-comparison-title"><div className="report-chart-heading"><div><h2 id="framework-comparison-title">مقارنة الأطر التنظيمية</h2><p>مقارنة فورية لنسبة الالتزام؛ اضغط لتغيير التقرير</p></div></div><div className="report-framework-chart">{rows.map(row=><button type="button" key={row.code} className={selected===row.code?"active":""} onClick={()=>onSelect(row.code)} aria-label={`${row.name}: ${row.percent}%`}><span dir="ltr">{row.code}</span><div><i style={{height:`${Math.max(row.percent,3)}%`}}/><b>{row.percent}%</b></div><small>{row.done}/{row.total}</small></button>)}</div></section>
