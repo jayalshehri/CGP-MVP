@@ -20,7 +20,7 @@ async function loadRows<T extends { id: number }>(table: string, columns: string
   return read.data as unknown as T[];
 }
 
-export function useRegister<T extends RecordRow>(table: RecordTable) {
+export function useRegister<T extends RecordRow>(table: RecordTable, loadRecords = true) {
   const [rows, setRows] = useState<T[]>([]);
   const [assets, setAssets] = useState<AssetChoice[]>([]);
   const [assetError, setAssetError] = useState(false);
@@ -34,7 +34,7 @@ export function useRegister<T extends RecordRow>(table: RecordTable) {
       try {
         const { profile } = await requireProfile(table === "assets" ? ["admin", "cybersecurity_team", "cyber_director"] : undefined);
         const [snapshot, options] = await Promise.all([
-          loadRows<T>(table, "*"),
+          loadRecords ? loadRows<T>(table, "*") : Promise.resolve([]),
           table !== "assets" && isManager(profile.role)
             ? loadRows<AssetChoice>("assets", "id,name_ar,asset_code").catch(() => null)
             : Promise.resolve([]),
@@ -45,7 +45,7 @@ export function useRegister<T extends RecordRow>(table: RecordTable) {
     }
     void load();
     return () => { live = false; };
-  }, [table, retry]);
+  }, [table, retry, loadRecords]);
   async function save(values: Record<string, unknown>, previous?: T) {
     await requireProfile(["admin", "cybersecurity_team"]);
     const write = previous

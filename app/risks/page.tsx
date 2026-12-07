@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useState } from "react";
 import { AssuranceSection, RiskAssurance } from "@/components/Assurance";
 import { Area, Badge, DateCell, Drawer, Editor, Entry, Facts, Group, Input, RegisterScreen, Select, assetOptions, errorMessage, nullable, number, optionsFrom, opts, str, ui, useRegister, type RecordRow } from "@/components/registers/RegisterUI";
@@ -11,15 +11,16 @@ import { NFCRM_RISK, riskLevel, likelihoodValues, recordId } from "@/lib/registe
 import { downloadRiskRegister } from "@/lib/risk-register-export";
 import { hasFreshResidual, registerRiskLevel, riskLevelKey, riskImpactValues, riskMethodLabel, riskOverrideLabels, riskScopes, riskStage, riskTreatments, type RiskExportRow, type RiskStage } from "@/lib/risk-register";
 import style from "./risk.module.css";
+import RiskSteps from "./RiskSteps";
 
 type Risk = RecordRow & RiskExportRow & {
   risk_title:string|null; risk_status:string; asset_id:number|null; treatment_result:string|null; decision_review_date:string|null;
 };
 type Action = "edit"|"measure"|"treatment"|"accept"|"close"|"reopen";
-type Mode = "new"|"details"|"matrix"|"override"|Action;
+type Mode = "details"|"matrix"|"override"|Action;
 const states:Record<string,string>={open:"مفتوح",treatment_in_progress:"قيد المعالجة",accepted:"مقبول",closed:"مغلق"};
 const title=(r:Risk)=>r.risk_title||r.risk_description.slice(0,86)+(r.risk_description.length>86?"…":"");
-const headings:Record<Mode,string>={new:"تسجيل خطر",details:"",edit:"تعديل بيانات الخطر",measure:"تقييم الخطر",treatment:"خطة المعالجة",accept:"توثيق قرار القبول",close:"إغلاق الخطر",reopen:"إعادة فتح الخطر",matrix:"تحليل المخاطر",override:"مراجعة التصنيف الكامن"};
+const headings:Record<Mode,string>={details:"",edit:"تعديل بيانات الخطر",measure:"تقييم الخطر",treatment:"خطة المعالجة",accept:"توثيق قرار القبول",close:"إغلاق الخطر",reopen:"إعادة فتح الخطر",matrix:"تحليل المخاطر",override:"مراجعة التصنيف الكامن"};
 const tones:Record<string,string>={"منخفض جدًا":"veryLow","منخفض":"low","متوسط":"medium","مرتفع":"high","كارثي":"critical","حرج":"critical"};
 const thresholds=["منخفض جدًا","منخفض","متوسط","مرتفع","كارثي"];
 const needs=(r:Risk)=>r.inherent_score===null&&riskNeedsAction(r);
@@ -87,10 +88,13 @@ export default function RisksPage(){
 }
 function RiskRegister(){
   const params=useSearchParams();
+  const router=useRouter();
+  const savedId=recordId(params.get("saved"));
+  const continuePlan=params.get("next")==="treatment" && savedId!==null;
   const riskId=recordId(params.get("risk")),assetId=recordId(params.get("asset")),focus=params.get("filter");
   const register=useRegister<Risk>("cyber_risks");
-  const [selection,setSelection]=useState<number|null>(null);
-  const [mode,setMode]=useState<Mode|null>(null);
+  const [selection,setSelection]=useState<number|null>(continuePlan?savedId:null);
+  const [requestedMode,setMode]=useState<Mode|null>(continuePlan?"treatment":null);
   const [stage,setStage]=useState<RiskStage>("inherent");
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const now=riyadhIsoDate();
@@ -98,6 +102,8 @@ function RiskRegister(){
   const rows=register.rows.filter(r=>(!riskId||r.id===riskId)&&(!assetId||r.asset_id===assetId)).sort((a,b)=>
     Number(overdue(b))-Number(overdue(a))|| (registerRiskLevel(b).score??0)-(registerRiskLevel(a).score??0)||a.id-b.id);
   const chosen=register.rows.find(r=>r.id===selection);
+  const mode = requestedMode==="treatment" && chosen && (!register.manage || chosen.risk_status==="closed" || chosen.risk_status==="accepted" || !chosen.inherent_score || chosen.risk_method!==NFCRM_RISK) ? "details" : requestedMode;
+  const savedRow = savedId ? register.rows.find(r=>r.id===savedId) : null;
   const asset=(id:number|null)=>register.assets.find(a=>a.id===id);
   const start=(next:Mode,id=selection,assessment:RiskStage="inherent")=>{setMode(next);setSelection(id);setStage(assessment);setError("");};
   const dismiss=()=>{setMode(null);setSelection(null);setError("");};
@@ -107,20 +113,11 @@ function RiskRegister(){
   const proposed=suggested?.mode==="accept"&&!allowAccept?null:suggested;
   const refs=assetOptions(register.assets);
   async function save(data:FormData){
-    if(!mode||mode==="matrix"||mode==="details"||(mode!=="new"&&!chosen))return;
+    if(!mode||mode==="matrix"||mode==="details"||!chosen)return;
     const payload:Record<string,unknown>={};
-    if(mode==="new"||mode==="edit"){
+    if(mode==="edit"){
       Object.assign(payload,{risk_title:str(data,"title"),risk_scope:str(data,"scope"),risk_owner:str(data,"owner"),risk_description:str(data,"description"),identification_date:str(data,"identified"),notes:nullable(data,"notes")});
       if(!register.assetError)payload.asset_id=number(data,"asset");
-      if(mode==="new"){
-        payload.risk_method=NFCRM_RISK;
-        const likelihood=number(data,"likelihood"), impact=number(data,"impact");
-        const cause=str(data,"cause"), threat=str(data,"threat"), analysis=str(data,"analysis");
-        if(likelihood!==null||impact!==null||cause||threat||analysis){
-          if(!likelihood||!impact||!cause||!threat||!analysis){setError("أكمل بيانات الخطر الكامن أو اتركها لحين التقييم.");return;}
-          Object.assign(payload,{inherent_likelihood:likelihood,inherent_impact:impact,risk_cause:cause,threat,risk_analysis:analysis,assessment_date:now,last_assessment_date:now});
-        }
-      }
     }
     if(mode==="override"){
       Object.assign(payload,{inherent_override:nullable(data,"override"),inherent_override_reason:nullable(data,"basis")});
@@ -152,15 +149,15 @@ function RiskRegister(){
     if(mode==="close")Object.assign(payload,{risk_status:"closed",decision_reason:str(data,"reason")});
     if(mode==="reopen")Object.assign(payload,{risk_status:"open",decision_reason:str(data,"reason")});
     setBusy(true);setError("");
-    try{const next=await register.save(payload,mode==="new"?undefined:chosen);start("details",next.id);setNotice("تم حفظ الخطر.");}
+    try{const next=await register.save(payload,chosen);start("details",next.id);setNotice("تم حفظ الخطر.");}
     catch(e){setError(errorMessage(e));}finally{setBusy(false);}
   }
   const exportRows=(r:Risk[],scope:string)=>downloadRiskRegister(`CGP-Risk-${now}.xlsx`,r,scope,now);
   return <RegisterScreen key={`${riskId??""}|${assetId??""}|${focus??""}`} title="سجل مخاطر الأمن السيبراني"
-    rows={rows} loading={register.loading} error={register.error} reload={register.reload} notice={notice}
+    rows={rows} loading={register.loading} error={register.error} reload={register.reload} notice={notice || (savedRow ? `تم حفظ الخطر ${savedRow.risk_code}.` : "")}
     section="المخاطر" chart={{match:(r,k)=>inherentBand(r)===k,render:(list,k,select)=><InherentRisks rows={list} selected={k} select={select}/>}}
     initialQuick={focus==="critical"||focus==="overdue"?focus:"all"}
-    add={register.manage?{label:"تسجيل خطر",run:()=>start("new",null)}:undefined}
+    add={register.manage?{label:"تسجيل خطر",run:()=>router.push(assetId?`/risks/new?asset=${assetId}`:"/risks/new")}:undefined}
     secondary={!register.loading&&!register.error&&<button className={ui.secondary} onClick={()=>start("matrix",null)}>تحليل المخاطر</button>}
     tools={filtered=><details className={style.export}><summary className={ui.secondary}>تصدير Excel</summary><div>
       <button className={ui.secondary} disabled={!filtered.length} onClick={()=>exportRows(filtered,"نتائج البحث والتصفية")}>نتائج البحث ({filtered.length})</button>
@@ -227,9 +224,10 @@ function RiskRegister(){
         <RiskAssurance riskId={chosen.id} nfcrm={chosen.risk_method===NFCRM_RISK} reviewEnabled={!locked&&!!chosen.inherent_score&&hasTreatment(chosen)} onReviewed={register.reload}/>
       </AssuranceSection>
     </Drawer>}
-    {mode&&mode!=="matrix"&&mode!=="details"&&(mode==="new"||chosen)&&<Drawer title={mode==="measure"?(stage==="residual"?"تقييم الخطر المتبقي":"تقييم الخطر الكامن"):headings[mode]} subtitle={chosen?.risk_code} busy={busy} close={dismiss}>
-      <Editor submit={save} busy={busy} close={()=>chosen?start("details",chosen.id):dismiss()} error={error} label={mode==="new"?"حفظ الخطر":"حفظ التحديث"}>
-        {(mode==="new"||mode==="edit")&&<div className={ui.fields}>
+    {mode&&mode!=="matrix"&&mode!=="details"&&chosen&&<Drawer title={mode==="measure"?(stage==="residual"?"تقييم الخطر المتبقي":"تقييم الخطر الكامن"):headings[mode]} subtitle={chosen?.risk_code} busy={busy} close={dismiss}>
+      {(mode==="treatment" || mode==="measure") && <RiskSteps active={mode==="treatment" ? 2 : stage==="residual" ? 3 : 1}/>}
+      <Editor submit={save} busy={busy} close={()=>start("details",chosen.id)} error={error} label="حفظ التحديث">
+        {mode==="edit"&&<div className={ui.fields}>
           <Input label="عنوان الخطر" name="title" value={chosen?title(chosen):null} required maxLength={200}/>
           <Select label="نطاق الخطر" name="scope" value={chosen?.risk_scope} options={opts(riskScopes)} empty="اختر النطاق" required/>
           <Input label="مالك الخطر" name="owner" value={chosen?.risk_owner} required maxLength={200}/>
@@ -238,7 +236,6 @@ function RiskRegister(){
           <Area label="وصف السيناريو وآثاره" name="description" value={chosen?.risk_description} required/>
           <Area label="ملاحظات" name="notes" value={chosen?.notes}/>
         </div>}
-        {mode==="new"&&<RiskMeasure stage="inherent"/>}
         {mode==="measure"&&chosen&&<RiskMeasure risk={chosen} stage={stage}/>}
         {mode==="override"&&chosen&&<div className={ui.fields}>
           <p className={ui.wide}>يبقى الحساب الأصلي ثابتًا. يُحفظ رأي مالك الخطر ومبرره بشكل منفصل عن قبول الخطر.</p>
