@@ -2,6 +2,7 @@
 import { riyadhIsoDate, formatRiyadhTime, formatRiyadhDate } from "@/lib/dates";
 import { EvidenceChart } from "@/components/DashboardCharts";
 import { controlLabels, filterControls, type ControlFilter, type Control, evidenceState, loadControls, loadEvidence, type Evidence } from "@/lib/dashboard-data";
+import styles from "./followup.module.css";
 import GrcAttention from "@/components/GrcAttention";
 
 import Link from "next/link";
@@ -105,29 +106,63 @@ export default function Home() {
   );
 }
 
+const secondaryFilters = ["not_started", "in_progress", "done", "verified"] as const;
+type DailyView = ControlFilter | "upcoming";
+
 function ControlFollowup({rows}:{rows:Control[]}) {
-  const [framework,setFramework]=useState("all");
-  const [filter,setFilter]=useState<ControlFilter>("all");
-  const [limit,setLimit]=useState(10);
-  const codes=Array.from(new Set(rows.map(row=>frameworkOf(row.frameworks).code))).sort();
-  const scoped=rows.filter(row=>framework==="all"||frameworkOf(row.frameworks).code===framework);
-  const visible=filterControls(scoped,filter);
-  return <section className="madar-card" aria-labelledby="daily-controls-heading">
-    <h2 id="daily-controls-heading">تفاصيل متابعة الضوابط</h2>
-    <label>الإطار التنظيمي <select value={framework} onChange={e=>{setFramework(e.target.value);setLimit(10);}}>
-      <option value="all">جميع الأطر</option>{codes.map(code=><option key={code}>{code}</option>)}
-    </select></label>
-    <div className="madar-filters">{(Object.keys(controlLabels) as ControlFilter[]).map(key=>
-      <button key={key} className="madar-filter" aria-pressed={filter===key} onClick={()=>{setFilter(key);setLimit(10);}}>
-        {controlLabels[key]} · {filterControls(scoped,key).length}
-      </button>)}</div>
-    {visible.length ? <div className="madar-scroll"><table className="workflow-table">
-      <thead><tr><th>رقم الضابط</th><th>الضابط</th><th>الإطار</th><th>مالك الضابط</th><th>الموعد</th></tr></thead>
-      <tbody>{visible.slice(0,limit).map(row=><tr key={row.id}>
-        <td><Link href={`/controls/${row.id}`}><bdi>{row.control_code}</bdi></Link></td><td>{row.title_ar}</td>
-        <td>{frameworkOf(row.frameworks).code}</td><td>{row.control_owner||"غير معيّن"}</td><td>{formatRiyadhDate(row.due_date)}</td>
-      </tr>)}</tbody></table></div> : <p>لا توجد ضوابط مطابقة ضمن نطاقك.</p>}
-    {visible.length>limit&&<button className="madar-filter" onClick={()=>setLimit(limit+20)}>عرض المزيد ({visible.length-limit})</button>}
+  const [framework, setFramework] = useState("all");
+  const [choice, setChoice] = useState<ControlFilter | "priority" | null>(null);
+  const [limit, setLimit] = useState(10);
+  const today = riyadhIsoDate();
+  const codes = Array.from(new Set(rows.map(row => frameworkOf(row.frameworks).code))).sort();
+  const scoped = framework === "all" ? rows : rows.filter(row => frameworkOf(row.frameworks).code === framework);
+  const applicable = filterControls(scoped, "all", today);
+  const overdue = filterControls(applicable, "overdue", today);
+  const upcoming = applicable.filter(row => row.due_date && row.due_date >= today && !isImplemented(row.implementation_status));
+  const priorityView = overdue.length ? "overdue" : "upcoming";
+  const priorityRows = overdue.length ? overdue : upcoming;
+  const view:DailyView = choice === "priority" ? priorityView : choice ?? (priorityRows.length ? priorityView : "all");
+  const filtered = view === "upcoming" ? upcoming : filterControls(applicable, view, today);
+  const visible = filtered.sort((a,b) => (a.due_date || "9999").localeCompare(b.due_date || "9999") || a.id-b.id);
+  const remaining = Math.max(0,visible.length-limit);
+  function choose(next:ControlFilter | "priority" | null) {
+    setChoice(next);
+    setLimit(10);
+  }
+  return <section className={`madar-card ${styles.card}`} aria-labelledby="daily-controls-heading">
+    <header className={styles.heading}>
+      <h2 id="daily-controls-heading">متابعة الضوابط</h2>
+      <label>الإطار التنظيمي <select aria-label="الإطار التنظيمي" value={framework} onChange={e=>{setFramework(e.target.value);choose(null);}}>
+        <option value="all">جميع الأطر</option>{codes.map(code=><option key={code}>{code}</option>)}
+      </select></label>
+    </header>
+    <div className={styles.filters} aria-label="عرض الضوابط" role="group">
+      <button type="button" aria-pressed={view===priorityView} onClick={()=>choose("priority")}>
+        {priorityView==="overdue"?"المتأخرة":"المواعيد القادمة"} <span>{priorityRows.length}</span>
+      </button>
+      <button type="button" aria-pressed={view==="all"} onClick={()=>choose("all")}>جميع الضوابط <span>{applicable.length}</span></button>
+      <select aria-label="تصفية حسب الحالة" value={secondaryFilters.find(key=>key===view)??""} onChange={e=>choose(secondaryFilters.find(key=>key===e.target.value)??null)}>
+        <option value="">تصفية حسب الحالة</option>
+        {secondaryFilters.map(key=><option key={key} value={key}>{controlLabels[key]} ({filterControls(applicable,key,today).length})</option>)}
+      </select>
+    </div>
+    {visible.length ? <table className={styles.table}>
+      <thead><tr><th scope="col">الضابط</th><th scope="col">مالك الضابط</th><th scope="col">الموعد</th></tr></thead>
+      <tbody>{visible.slice(0,limit).map(row=>{
+        const title = row.title_ar?.replace(/\s+[-–—]\s+([0-9-]+)\s*$/, (suffix,code)=>code===row.control_code?"":suffix).trim();
+        const daysLate = row.due_date && row.due_date<today && !isImplemented(row.implementation_status)
+          ? Math.round((Date.parse(today)-Date.parse(row.due_date))/86400000) : 0;
+        return <tr key={row.id}>
+          <td><Link href={`/controls/${row.id}`}>{title||row.control_code}</Link><small><bdi dir="ltr">{frameworkOf(row.frameworks).code} · {row.control_code}</bdi></small></td>
+          <td>{row.control_owner||"غير معيّن"}</td>
+          <td><bdi>{formatRiyadhDate(row.due_date,"غير محدد")}</bdi>
+            {daysLate>0&&<small className={styles.late}>أيام التأخير · {daysLate}</small>}
+          </td>
+        </tr>;
+      })}</tbody></table> : <p>لا توجد ضوابط مطابقة ضمن نطاقك.</p>}
+    {visible.length>0&&<footer className={styles.footer}><span aria-live="polite">يعرض {Math.min(limit,visible.length)} من {visible.length}</span>
+      {remaining>0&&<button type="button" onClick={()=>setLimit(n=>n+10)}>عرض {Math.min(10,remaining)} أخرى</button>}
+    </footer>}
   </section>;
 }
 
