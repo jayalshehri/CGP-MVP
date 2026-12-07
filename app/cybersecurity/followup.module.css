@@ -1,0 +1,29 @@
+.card {color:#163f3b}
+.heading,.filters,.footer {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.heading,.footer {justify-content:space-between}
+.card .heading h2 {margin:0}
+.heading label {display:flex;align-items:center;gap:.55rem;color:#45615e}
+.card select,.card button {font:inherit}
+.card select,.filters button,.footer button {min-height:40px;border:1px solid #c6d9d4;border-radius:9px;background:white;color:inherit;padding:.32rem .75rem}
+.filters {margin:1rem 0;gap:.45rem}
+.filters button {display:inline-flex;align-items:center;gap:.45rem}
+.filters button[aria-pressed=true] {border-color:#38756b;background:#e8f3ef;font-weight:700}
+.filters span {font-variant-numeric:tabular-nums;font-size:.85em}
+.filters select {margin-inline-start:auto}
+.table {width:100%;border-collapse:collapse;table-layout:fixed;text-align:start}
+.table th,.table td {text-align:start;padding:.7rem .65rem;overflow-wrap:anywhere}
+.table th:first-child {width:50%}
+.table th {color:#45615e;background:#f2f6f5;font-size:.88rem}
+.table td {border-bottom:1px solid #e3ece9;vertical-align:middle}
+.table a {color:#195e54;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.table small {display:block;color:#526b67;margin-top:3px}
+.table .late {color:#993c30;font-weight:600}
+.footer {margin-top:.75rem;font-size:.88rem;color:#49625e}
+@media (max-width:580px) {
+  .heading {align-items:flex-start}
+  .heading label,.filters select {font-size:.85rem}
+  .filters select {margin-inline-start:0}
+  .table th,.table td {padding:.55rem .26rem;font-size:.85rem}
+  .table th:first-child {width:42%}
+  .table th:last-child {width:32%}
+}
