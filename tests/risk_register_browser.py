@@ -21,16 +21,17 @@ BASE=dict(risk_scope="it_assets",risk_owner="مدير تشغيل البنية ا
           treatment_result="مرجع الاختبار",action_due_date="2026-11-25",asset_id=None,risk_status="treatment_in_progress",
           notes=None,decision_reference=None,decision_reason=None,decision_review_date=None,next_steps="المتابعة",updated_at=STAMP)
 ROWS=[dict(BASE,id=1,risk_code="RISK-DEMO-001",risk_title="خطر تغيير سجلات منصة المعاملات ذات الحساسية العالية"),
-      dict(BASE,id=2,risk_code="RISK-DEMO-002",risk_title="خطر انقطاع خدمة الهوية الرقمية",risk_method="legacy_nca_workbook",residual_verified_at=None)]
+      dict(BASE,id=2,risk_code="RISK-DEMO-002",risk_title="خطر انقطاع خدمة الهوية الرقمية",risk_method="legacy_nca_workbook",residual_verified_at=None,current_likelihood=None,current_impact=None,current_basis=None,current_assessed_at=None)]
 
 def install(context):
+    rows=[row.copy() for row in ROWS]
     auth=session("manager")
     context.add_init_script('localStorage.setItem("sb-example-auth-token",'+json.dumps(json.dumps(auth))+');')
     def handle(route):
         request=route.request
         if not request.url.startswith(API):
             return route.continue_()
-        headers={"access-control-allow-origin":APP,"access-control-allow-methods":"GET,POST,OPTIONS",
+        headers={"access-control-allow-origin":APP,"access-control-allow-methods":"GET,POST,PATCH,OPTIONS",
                  "access-control-allow-headers":"*","access-control-expose-headers":"Content-Range"}
         if request.method=="OPTIONS":
             return route.fulfill(status=204,headers=headers)
@@ -40,8 +41,15 @@ def install(context):
         elif path=="/rest/v1/profiles":
             answer=profile("manager")
         elif path=="/rest/v1/cyber_risks":
-            answer=ROWS
-            headers["Content-Range"]="0-1/2"
+            if request.method=="PATCH":
+                values=request.post_data_json
+                assert "id=eq.2" in request.url and "updated_at=eq." in request.url
+                rows[1].update(values)
+                rows[1]["inherent_score"]=rows[1]["inherent_likelihood"]*rows[1]["inherent_impact"]
+                answer=rows[1]
+            else:
+                answer=rows
+                headers["Content-Range"]="0-1/2"
         else:
             answer=[]
             headers["Content-Range"]="*/0"
@@ -57,8 +65,11 @@ with sync_playwright() as browser:
         page.goto(APP+"/risks")
         expect(page.get_by_text("RISK-DEMO-001",exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth")<=width
-        expect(page.get_by_role("row").filter(has_text="RISK-DEMO-001")).to_contain_text("متوسط")
-        expect(page.get_by_role("row").filter(has_text="RISK-DEMO-002")).to_contain_text("مرتفع")
+        first=page.get_by_role("row").filter(has_text="RISK-DEMO-001")
+        second=page.get_by_role("row").filter(has_text="RISK-DEMO-002")
+        expect(first).to_contain_text("16/25")
+        expect(first).to_contain_text("20/25")
+        expect(second).to_contain_text("بانتظار التقييم")
         page.get_by_role("button",name="تحليل المخاطر").click()
         dialog=page.get_by_role("dialog")
         dialog.get_by_role("button",name="احتمالية 3، أثر 4، متوسط، 1 مخاطر").click()
@@ -79,7 +90,26 @@ with sync_playwright() as browser:
             page.get_by_role("button",name="السجل الكامل (2)").click()
         full=load_workbook(BytesIO(Path(all_rows.value.path()).read_bytes())).worksheets[0]
         assert {full[f"A{i}"].value:full[f"U{i}"].value for i in (2,3)}=={"RISK-DEMO-001":"متوسط","RISK-DEMO-002":"مرتفع"}
+        page.get_by_role("searchbox").fill("")
+        second.get_by_role("button",name="تقييم الخطر",exact=True).click()
+        baseline=dialog.get_by_role("group",name="الخطر الكامن قبل الحماية",exact=True)
+        current=dialog.get_by_role("group",name="الخطر الحالي مع الحماية القائمة",exact=True)
+        baseline.get_by_label("الاحتمالية").select_option("4")
+        baseline.get_by_label("الأثر").select_option("5")
+        current.get_by_label("الاحتمالية").select_option("3")
+        dialog.get_by_role("button",name="حفظ التحديث").click()
+        expect(dialog.get_by_role("alert")).to_contain_text("أكمل احتمالية الخطر الحالي")
+        current.get_by_label("الأثر").select_option("4")
+        current.get_by_label("الحماية القائمة وأساس التقييم").fill("تم التحقق من الحماية")
+        with page.expect_response(lambda r: r.request.method=="PATCH") as saved:
+            dialog.get_by_role("button",name="حفظ التحديث").click()
+        payload=saved.value.request.post_data_json
+        assert (payload["inherent_likelihood"],payload["inherent_impact"],payload["current_likelihood"],payload["current_impact"])==(4,5,3,4)
+        expect(dialog.get_by_text("تم التحقق من الحماية",exact=True)).to_be_attached()
+        page.keyboard.press("Escape")
+        expect(second).to_contain_text("12/25")
+        expect(second).to_contain_text("20/25")
         page.screenshot(path=f"/tmp/cgp-risk-v2-{width}.png",full_page=True)
         context.close()
     chromium.close()
-print("PASS: 1440/820/390, matrix drilldown and exact current/legacy filtered vs. full XLSX scores")
+print("PASS: 1440/820/390, matrix drilldown and XLSX scores, paired assessment validation and atomic save")

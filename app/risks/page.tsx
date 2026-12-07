@@ -65,12 +65,12 @@ const canClose=(r:Risk)=>r.risk_status==="treatment_in_progress"&&r.risk_method=
 const canAccept=(r:Risk)=>r.risk_method===NFCRM_RISK&&r.treatment_type==="accept"&&r.residual_score!==null&&hasFreshResidual(r);
 function nextAction(r:Risk):{mode:Action;label:string;stage?:RiskStage}|null{
   if(r.risk_status==="accepted"||r.risk_status==="closed")return null;
-  if(r.risk_method!==NFCRM_RISK||r.inherent_score===null)return {mode:"measure",label:"قيّم الخطر الكامن",stage:"inherent"};
-  if(currentBand(r)==="غير مقيّم"&&!r.treatment_description)return {mode:"measure",label:"سجّل التقييم الحالي",stage:"current"};
+  if(r.risk_method!==NFCRM_RISK||r.inherent_score===null)return {mode:"measure",label:"تقييم الخطر",stage:"inherent"};
+  if(currentBand(r)==="غير مقيّم"&&!r.treatment_description)return {mode:"measure",label:"تقييم الخطر",stage:"current"};
   if(!r.treatment_description)return {mode:"treatment",label:"أضف خطة المعالجة"};
   if(!hasFreshResidual(r))return {mode:"measure",label:"سجّل المتبقي بعد التحقق",stage:"residual"};
   if(canAccept(r))return {mode:"accept",label:"وثّق قرار القبول"};
-  return canClose(r)?{mode:"close",label:"راجع قرار الإغلاق"}:{mode:"measure",label:"حدّث تقييم الخطر",stage:"current"};
+  return canClose(r)?{mode:"close",label:"راجع قرار الإغلاق"}:{mode:"measure",label:"تقييم الخطر",stage:"current"};
 }
 type RowAction={label:string;owner:string|null;mode:Mode;stage?:RiskStage};
 function rowAction(r:Risk):RowAction{
@@ -123,12 +123,33 @@ function RiskRegister(){
       if(stage==="residual"){
         if(chosen.risk_method!==NFCRM_RISK||!chosen.inherent_score||!chosen.treatment_description){setError("أكمل التقييم الكامن وخطة المعالجة أولًا.");return;}
         Object.assign(payload,{residual_likelihood:likelihood,residual_impact:impact,residual_risk_description:str(data,"analysis"),treatment_result:str(data,"outcome"),last_assessment_date:now,residual_verified_at:new Date().toISOString()});
-      }else if(stage==="current"){
-        Object.assign(payload,{current_likelihood:likelihood,current_impact:impact,current_basis:str(data,"analysis"),current_assessed_at:new Date().toISOString(),last_assessment_date:now});
       }else{
-        Object.assign(payload,{risk_method:NFCRM_RISK,risk_cause:str(data,"cause"),threat:str(data,"threat"),risk_analysis:str(data,"analysis"),inherent_likelihood:likelihood,inherent_impact:impact,assessment_date:now,last_assessment_date:now});
-        if(chosen.risk_method!==NFCRM_RISK||chosen.inherent_likelihood!==likelihood||chosen.inherent_impact!==impact||chosen.risk_analysis!==payload.risk_analysis||chosen.risk_cause!==payload.risk_cause||chosen.threat!==payload.threat)
-          Object.assign(payload,{residual_likelihood:null,residual_impact:null,residual_risk_description:null,treatment_result:null,current_likelihood:null,current_impact:null,current_basis:null,inherent_override:null,inherent_override_reason:null});
+        const cause=str(data,"cause"), threat=str(data,"threat"), analysis=str(data,"analysis");
+        const currentLikelihood=number(data,"current_likelihood"), currentImpact=number(data,"current_impact");
+        const basis=nullable(data,"current_basis");
+        const baselineChanged=chosen.risk_method!==NFCRM_RISK || chosen.inherent_likelihood!==likelihood ||
+          chosen.inherent_impact!==impact || chosen.risk_analysis!==analysis || chosen.risk_cause!==cause || chosen.threat!==threat;
+        const currentChanged=(chosen.current_likelihood??null)!==currentLikelihood ||
+          (chosen.current_impact??null)!==currentImpact || (chosen.current_basis??null)!==basis;
+        const hasCurrent=currentLikelihood!==null || currentImpact!==null || basis!==null;
+        if(hasCurrent && (currentLikelihood===null || currentImpact===null || !basis)){
+          setError("أكمل احتمالية الخطر الحالي وأثره وأساس تقييمه، أو اترك القسم كاملًا بانتظار التقييم.");return;
+        }
+        if(!hasCurrent && chosen.risk_method===NFCRM_RISK && chosen.current_likelihood!=null && !baselineChanged){
+          setError("يوجد تقييم حالي مسجّل. أكمل درجاته وأساس التقييم لتحديثه.");return;
+        }
+        if(hasCurrent && chosen.risk_method===NFCRM_RISK && baselineChanged && !currentChanged && !data.has("confirm_current")){
+          setError("تغيّر التقييم الكامن. راجع التقييم الحالي وأكّد بقاءه صالحًا أو حدّثه.");return;
+        }
+        if(baselineChanged){
+          Object.assign(payload,{risk_method:NFCRM_RISK,risk_cause:cause,threat,risk_analysis:analysis,inherent_likelihood:likelihood,inherent_impact:impact,assessment_date:now,
+            residual_likelihood:null,residual_impact:null,residual_risk_description:null,treatment_result:null,inherent_override:null,inherent_override_reason:null});
+        }
+        if(currentChanged || (baselineChanged && hasCurrent)){
+          Object.assign(payload,{current_likelihood:currentLikelihood,current_impact:currentImpact,current_basis:basis,current_assessed_at:hasCurrent?new Date().toISOString():null});
+        }
+        if(!baselineChanged && !currentChanged){start("details",chosen.id);return;}
+        payload.last_assessment_date=now;
       }
     }
     if(mode==="treatment"&&chosen){
@@ -166,7 +187,13 @@ function RiskRegister(){
     searchHint="عنوان الخطر أو رقمه أو مالكه" searchText={r=>[r.risk_title,r.risk_code,r.risk_description,r.risk_owner,asset(r.asset_id)?.name_ar].join(" ")}
     columns={[
       {label:"الخطر",view:r=><><Entry title={title(r)} code={r.risk_code} open={()=>start("details",r.id)}/><small className={ui.small}>{state(r)} · {r.risk_owner}</small></>},
-      {label:"التقييم الحالي",view:r=><Level row={r} stage="current"/>},
+      {label:"تقييم الخطر",view:r=>{
+        const current=riskStage(r,"current"), inherent=riskStage(r,"inherent");
+        return <div className={style.comparison}>
+          <div><strong>الحالي</strong>{current.score===null?<span>بانتظار التقييم</span>:<Level row={r} stage="current"/>}</div>
+          <small>الكامن · {inherent.score===null?"بانتظار التقييم":<>{inherent.level} <bdi>{inherent.score}/25</bdi></>}</small>
+        </div>;
+      }},
       {label:"الإجراء التالي",view:r=>{
         const step=rowAction(r);
         if(r.risk_status==="closed")return "اكتملت المتابعة";
@@ -180,14 +207,13 @@ function RiskRegister(){
       <div className={style.topline}><Badge value={state(chosen)} tone={needs(chosen)?"warn":"neutral"}/><bdi>{riskMethodLabel(chosen.risk_method)}</bdi></div>
       <p>{chosen.risk_description}</p>
       <dl className={style.scoreStrip}>{(["inherent","current","target","residual"] as const).map(s=><div key={s}><dt>{riskStageLabel(chosen,s)}</dt><dd><Level row={chosen} stage={s}/></dd></div>)}</dl>
-      <p className={ui.note}>يعرض عمود التقييم الحالي مستوى الخطر مع وسائل الحماية القائمة. وتظهر هنا درجات الكامن والمستهدف والمتبقي للمقارنة.</p>
       {register.manage&&<div className={ui.actions}>
         {proposed&&<button className={ui.primary} onClick={()=>start(proposed.mode,chosen.id,proposed.stage)}>{proposed.label}</button>}
         <details className={style.export}><summary className={ui.secondary}>إجراءات أخرى</summary><div>
           {locked?<button className={ui.secondary} onClick={()=>start("reopen")}>إعادة فتح الخطر</button>:<>
             <button className={ui.secondary} onClick={()=>start("edit")}>تعديل البيانات</button>
-            {proposed?.mode!=="measure"&&<button className={ui.secondary} onClick={()=>start("measure")}>تقييم الخطر</button>}
-            {proposed?.mode==="measure"&&proposed.stage!=="inherent"&&<button className={ui.secondary} onClick={()=>start("measure",chosen.id,"inherent")}>فتح مراحل التقييم</button>}
+            {(proposed?.mode!=="measure"||proposed.stage==="residual")&&<button className={ui.secondary} onClick={()=>start("measure")}>تقييم الخطر</button>}
+            {chosen.risk_method===NFCRM_RISK&&!!chosen.inherent_score&&!!chosen.treatment_description&&proposed?.stage!=="residual"&&<button className={ui.secondary} onClick={()=>start("measure",chosen.id,"residual")}>تقييم الخطر المتبقي</button>}
             {chosen.inherent_score!==null&&proposed?.mode!=="treatment"&&<button className={ui.secondary} onClick={()=>start("treatment")}>خطة المعالجة</button>}
             {chosen.inherent_score!==null&&<button className={ui.secondary} onClick={()=>start("override")}>مراجعة التصنيف الكامن</button>}
             {allowAccept&&canAccept(chosen)&&proposed?.mode!=="accept"&&<button className={ui.secondary} onClick={()=>start("accept")}>توثيق قرار القبول</button>}
@@ -224,7 +250,7 @@ function RiskRegister(){
           <Area label="وصف السيناريو وآثاره" name="description" value={chosen?.risk_description} required/>
           <Area label="ملاحظات" name="notes" value={chosen?.notes}/>
         </div>}
-        {mode==="measure"&&chosen&&<RiskMeasure risk={chosen} stage={stage} setStage={setStage}/>}
+        {mode==="measure"&&chosen&&<RiskMeasure risk={chosen} stage={stage}/>}
         {mode==="override"&&chosen&&<div className={ui.fields}>
           <p className={ui.wide}>يبقى الحساب الأصلي ثابتًا. يُحفظ رأي مالك الخطر ومبرره بشكل منفصل عن قبول الخطر.</p>
           <Select label="التصنيف الذي يراه المالك" name="override" value={chosen.inherent_override} options={opts(riskOverrideLabels)} empty="لا تعديل"/>
@@ -245,19 +271,40 @@ function RiskRegister(){
     </Drawer>}
   </RegisterScreen>;
 }
-function RiskMeasure({risk,stage,setStage}:{risk:Risk;stage:RiskStage;setStage:(stage:RiskStage)=>void}){
-  const current=riskStage(risk,stage);
-  return <div className={ui.fields}>
-    <label className={ui.wide}>مرحلة التقييم<select value={stage} onChange={e=>setStage(e.target.value as RiskStage)}>
-      <option value="inherent">الخطر الكامن قبل الحماية</option><option value="current" disabled={risk.risk_method!==NFCRM_RISK||!risk.inherent_score}>الخطر الحالي مع الحماية القائمة</option><option value="residual" disabled={risk.risk_method!==NFCRM_RISK||!risk.inherent_score||!risk.treatment_description}>المتبقي بعد التحقق</option>
-    </select></label>
-    <p className={ui.wide+" "+ui.note}><bdi>NFCRM‑1:2025</bdi> · {stage==="residual"?"وثّق نتيجة التحقق من المعالجة ومرجعها قبل الحفظ.":"حدّد الاحتمالية والأثر على مقياس من 1 إلى 5."}</p>
-    <Select key={stage+"l"} label="الاحتمالية" name="likelihood" options={likelihoodValues} empty="اختر الدرجة" value={risk.risk_method===NFCRM_RISK?current.likelihood:null} required/>
-    <Select key={stage+"i"} label="الأثر" name="impact" options={riskImpactValues} empty="اختر الدرجة" value={risk.risk_method===NFCRM_RISK?current.impact:null} required/>
-    {stage==="inherent"&&<><Input label="سبب الخطر" name="cause" value={risk.risk_cause} required/><Input label="التهديد" name="threat" value={risk.threat} required/></>}
-    {stage==="residual"&&<Area label="نتيجة التحقق ومرجع الدليل" name="outcome" value={risk.treatment_result} required/>}
-    <Area key={stage} label={stage==="residual"?"وصف الخطر المتبقي ومبرر الدرجة":stage==="current"?"الحماية القائمة وأساس التقييم":"التحليل والعواقب ومتى قد تحدث"} name="analysis" value={stage==="residual"?risk.residual_risk_description:stage==="current"?risk.current_basis:risk.risk_analysis} required/>
-  </div>;
+function RiskMeasure({risk,stage}:{risk:Risk;stage:RiskStage}){
+  const [baselineEdited,setBaselineEdited]=useState(false);
+  const nfcrm=risk.risk_method===NFCRM_RISK;
+  if(stage==="residual")return <fieldset className={style.measureSection}>
+    <legend>الخطر المتبقي بعد التحقق</legend>
+    <div className={ui.fields}>
+      <Select label="الاحتمالية" name="likelihood" options={likelihoodValues} empty="اختر الدرجة" value={risk.residual_likelihood} required/>
+      <Select label="الأثر" name="impact" options={riskImpactValues} empty="اختر الدرجة" value={risk.residual_impact} required/>
+      <Area label="نتيجة التحقق ومرجع الدليل" name="outcome" value={risk.treatment_result} required/>
+      <Area label="وصف الخطر المتبقي ومبرر الدرجة" name="analysis" value={risk.residual_risk_description} required/>
+    </div>
+  </fieldset>;
+  return <>
+    <fieldset className={style.measureSection} onChange={()=>setBaselineEdited(true)}>
+      <legend>الخطر الكامن قبل الحماية</legend>
+      <div className={ui.fields}>
+        <Select label="الاحتمالية" name="likelihood" options={likelihoodValues} empty="اختر الدرجة" value={nfcrm?risk.inherent_likelihood:null} required/>
+        <Select label="الأثر" name="impact" options={riskImpactValues} empty="اختر الدرجة" value={nfcrm?risk.inherent_impact:null} required/>
+        <Input label="سبب الخطر" name="cause" value={risk.risk_cause} required/>
+        <Input label="التهديد" name="threat" value={risk.threat} required/>
+        <Area label="التحليل والعواقب ومتى قد تحدث" name="analysis" value={risk.risk_analysis} required/>
+      </div>
+    </fieldset>
+    <fieldset className={style.measureSection}>
+      <legend>الخطر الحالي مع الحماية القائمة</legend>
+      <p className={ui.note}>يمكن حفظ الكامن وحده إلى حين اكتمال التقييم الحالي.</p>
+      <div className={ui.fields}>
+        <Select label="الاحتمالية" name="current_likelihood" options={likelihoodValues} empty="اختر الدرجة" value={nfcrm?risk.current_likelihood:null}/>
+        <Select label="الأثر" name="current_impact" options={riskImpactValues} empty="اختر الدرجة" value={nfcrm?risk.current_impact:null}/>
+        <Area label="الحماية القائمة وأساس التقييم" name="current_basis" value={nfcrm?risk.current_basis:null}/>
+      </div>
+      {baselineEdited&&nfcrm&&risk.current_likelihood!=null&&<label><input type="checkbox" name="confirm_current"/> راجعت التقييم الحالي وما زال صالحًا بعد تغيير الكامن.</label>}
+    </fieldset>
+  </>;
 }
 function Matrix({rows,open}:{rows:Risk[];open:(id:number)=>void}){
   const [stage,setStage]=useState<"latest"|"inherent"|"residual">("latest");
