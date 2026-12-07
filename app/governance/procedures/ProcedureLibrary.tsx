@@ -10,7 +10,7 @@ import ui from "../procedure-reviews/review.module.css";
 
 type Policy={policy_id:string;version:number;revision:number;filename:string};
 type Row={id:string;title:string;policy_id:string;policy_version:number;policy_revision:number;version:number;revision:number;status:keyof typeof stages};
-type Review=Row & {procedure_text:string;clauses:string[];findings:Finding[]|null};
+type Review=Row & {reviewer:string|null;procedure_text:string;clauses:string[];findings:Finding[]|null};
 type Decision={id:number;actor_name:string;action:string;created_at:string;version:number;note:string|null};
 const stages={archived:"إصدار سابق",draft:"مسودة",review:"بانتظار مراجعة الحوكمة والالتزام",director:"بانتظار اعتماد مدير الأمن السيبراني",approved:"معتمد",returned:"معاد للتعديل"};
 const actions:Record<string,string>={draft:"حفظ المسودة",submit:"إرسال للمراجعة",import_draft:"إدراج مسودة",create:"بدء المراجعة",revise:"إصدار جديد",confirm:"تأكيد التغطية",approve:"اعتماد نهائي",return:"إعادة للتعديل",save:"حفظ نتائج المراجعة",invalidate:"تغيّر إصدار السياسة"};
@@ -35,6 +35,7 @@ async function register(){
 type View = "all" | "draft" | "mine" | "approved";
 type Options = {policy:string; sourceVersion:number; mine:boolean; create:boolean};
 export default function ProcedureLibrary({policy,sourceVersion,mine,create}: Options){
+  const [viewerId,setViewerId]=useState<string>();
   const [predecessor,setPredecessor]=useState<string|null>(null);
   const [view,setView]=useState<View>(mine?"mine":"all");
   const [role,setRole]=useState<UserRole>(),[rows,setRows]=useState<Row[]>([]),[policies,setPolicies]=useState<Policy[]>([]);
@@ -43,8 +44,8 @@ export default function ProcedureLibrary({policy,sourceVersion,mine,create}: Opt
   const [note,setNote]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
   const governance=role==="cybersecurity_team";
   useEffect(()=>{let live=true;(async()=>{
-    const {profile}=await requireProfile(["admin","cyber_director","cybersecurity_team","control_owner"]);const data=await register();
-    if(live){setRole(profile.role);setRows(data.rows);setPolicies(data.policies);
+    const {user,profile}=await requireProfile(["admin","cyber_director","cybersecurity_team","control_owner"]);const data=await register();
+    if(live){setViewerId(user.id);setRole(profile.role);setRows(data.rows);setPolicies(data.policies);
       if(profile.role==="control_owner") setView("approved");
       if(create && profile.role==="cybersecurity_team"){
         const source=data.policies.find(p=>p.policy_id===policy && p.version===sourceVersion);
@@ -78,7 +79,13 @@ export default function ProcedureLibrary({policy,sourceVersion,mine,create}: Opt
     }
     const result=await supabase.rpc("cyber_procedure_review_action",{p_id:id,p_revision:revision,p_action:action,p_data:data});
     if(result.error)throw new Error("تعذر حفظ القرار. تحقّق من اكتمال التغطية والصلاحية ومن أن إصدار السياسة والإجراء ما زال ساريًا.");
-    const list=await register();setRows(list.rows);setPolicies(list.policies);await open(id);setMessage("تم الحفظ في سجل المراجعة.");
+    const list=await register();setRows(list.rows);setPolicies(list.policies);
+    if(action==="approve" && view==="mine"){
+      setCurrent(null);
+      setMessage("تم اعتماد الإجراء. يمكنك فتحه من قائمة المعتمدة.");
+      return;
+    }
+    await open(id);setMessage("تم الحفظ في سجل المراجعة.");
   }
   async function scan(){
     const policy=policies.find(p=>p.policy_id+":"+p.version===selection);
@@ -88,7 +95,9 @@ export default function ProcedureLibrary({policy,sourceVersion,mine,create}: Opt
   }
   function change(index:number,patch:Partial<Finding>){setFindings(old=>old.map((f,i)=>i===index?{...f,...patch}:f));}
   const canReview=governance&&current?.status==="review";
-  const canApprove=role==="cyber_director"&&current?.status==="director";
+  const directorDecision=role==="cyber_director"&&current?.status==="director";
+  const sameReviewer=directorDecision&&current.reviewer===viewerId;
+  const canApprove=directorDecision&&!!current.reviewer&&!!viewerId&&!sameReviewer;
   const complete=!!current&&findings.some(f=>f.state==="covered")&&findings.every(f=>f.state==="context"?!!f.note.trim():f.state==="covered"&&!!f.quote.trim()&&current.procedure_text.includes(f.quote));
   const scoped = rows.filter(row=>(!policy || row.policy_id===policy) && (!sourceVersion || row.policy_version===sourceVersion));
   const mineStatus = governance ? "review" : role==="cyber_director" ? "director" : null;
@@ -118,6 +127,7 @@ export default function ProcedureLibrary({policy,sourceVersion,mine,create}: Opt
     </section>}
     {!editing&&current&&<section className={styles.card}><h2>{current.title}</h2>
       <p>{policyTitle(current.policy_id)} · إصدار السياسة {current.policy_version} · إصدار الإجراء {current.version} · {stages[current.status]}</p>
+      {sameReviewer&&<p role="status">أكّدتَ مراجعة هذا الإصدار. يتطلب الاعتماد النهائي مدير أمن سيبراني مخوّلًا آخر.</p>}
       <details><summary>نص الإجراء الكامل</summary><p className={ui.text}>{current.procedure_text}</p></details>
       <a href={`/governance/policies?view=approved#${current.policy_id}-${current.policy_version}`}>فتح السياسة المرتبطة</a>
       {governance && ["draft","returned","review"].includes(current.status) && <button onClick={()=>editor(current)}>تعديل الإجراء</button>}
@@ -131,7 +141,7 @@ export default function ProcedureLibrary({policy,sourceVersion,mine,create}: Opt
         <label>سبب النتيجة أو الاستبعاد<textarea readOnly={!canReview} value={f.note} onChange={e=>change(i,{note:e.target.value})}/></label></details>;})}
       <div className={styles.actions}>{canReview&&<button onClick={()=>void task(()=>mutate(current.id,current.revision,"save",{findings}))}>حفظ المراجعة للمتابعة</button>}{canReview&&<button className={styles.primary} disabled={!complete} onClick={()=>void task(()=>mutate(current.id,current.revision,"confirm",{findings}))}>تأكيد التغطية والرفع للاعتماد</button>}
       {canApprove&&<button className={styles.primary} onClick={()=>void task(()=>mutate(current.id,current.revision,"approve",{}))}>الاعتماد النهائي للإجراء</button>}</div>
-      {(canReview||canApprove)&&<label>سبب الإعادة<input maxLength={4000} value={note} onChange={e=>setNote(e.target.value)}/><button disabled={!note.trim()} onClick={()=>void task(()=>mutate(current.id,current.revision,"return",{note,findings}))}>إعادة للتعديل</button></label>}
+      {(canReview||directorDecision)&&<label>سبب الإعادة<input maxLength={4000} value={note} onChange={e=>setNote(e.target.value)}/><button disabled={!note.trim()} onClick={()=>void task(()=>mutate(current.id,current.revision,"return",{note,findings}))}>إعادة للتعديل</button></label>}
       {role!=="control_owner" && <h2>سجل القرارات</h2>}{history.map(h=><p key={h.id}>{actions[h.action]} · {h.actor_name} · إصدار {h.version} · {new Date(h.created_at).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh"})} {h.note&&" — "+h.note}</p>)}
     </section>}</fieldset></main>;
 }
