@@ -3,7 +3,7 @@ import json
 import sys
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright, expect
 from data_office_browser_fixture import session, profile, API
@@ -23,7 +23,7 @@ BASE=dict(risk_scope="it_assets",risk_owner="مدير تشغيل البنية ا
 ROWS=[dict(BASE,id=1,risk_code="RISK-DEMO-001",risk_title="خطر تغيير سجلات منصة المعاملات ذات الحساسية العالية"),
       dict(BASE,id=2,risk_code="RISK-DEMO-002",risk_title="خطر انقطاع خدمة الهوية الرقمية",risk_method="legacy_nca_workbook",residual_verified_at=None,current_likelihood=None,current_impact=None,current_basis=None,current_assessed_at=None)]
 
-def install(context):
+def install(context, cyber_role="admin"):
     rows=[row.copy() for row in ROWS]
     auth=session("manager")
     context.add_init_script('localStorage.setItem("sb-example-auth-token",'+json.dumps(json.dumps(auth))+');')
@@ -31,7 +31,7 @@ def install(context):
         request=route.request
         if not request.url.startswith(API):
             return route.continue_()
-        headers={"access-control-allow-origin":APP,"access-control-allow-methods":"GET,POST,PATCH,OPTIONS",
+        headers={"access-control-allow-origin":APP,"access-control-allow-methods":"GET,POST,PATCH,DELETE,OPTIONS",
                  "access-control-allow-headers":"*","access-control-expose-headers":"Content-Range"}
         if request.method=="OPTIONS":
             return route.fulfill(status=204,headers=headers)
@@ -39,7 +39,7 @@ def install(context):
         if path=="/auth/v1/user":
             answer=auth["user"]
         elif path=="/rest/v1/profiles":
-            answer=profile("manager")
+            answer=dict(profile("manager"), cyber_role=cyber_role)
         elif path=="/rest/v1/cyber_risks":
             if request.method=="PATCH":
                 values=request.post_data_json
@@ -49,9 +49,17 @@ def install(context):
                 rows[1]["residual_score"]=(rows[1]["residual_likelihood"]*rows[1]["residual_impact"]
                                           if rows[1]["residual_likelihood"] else None)
                 answer=rows[1]
+            elif request.method=="DELETE":
+                query=parse_qs(urlsplit(request.url).query)
+                assert query["updated_at"]==["eq."+STAMP]
+                if query["id"]==["eq.1"]:
+                    return route.fulfill(status=409,headers=headers,json={"code":"23503","message":"linked"})
+                assert query["id"]==["eq.2"]
+                rows.pop(1)
+                answer=[{"id":2}]
             else:
                 answer=rows
-                headers["Content-Range"]="0-1/2"
+                headers["Content-Range"]=f"0-{len(rows)-1}/{len(rows)}"
         else:
             answer=[]
             headers["Content-Range"]="*/0"
@@ -125,6 +133,31 @@ with sync_playwright() as browser:
         expect(second).to_contain_text("20/25")
         expect(second).to_contain_text("مالك المعالجة التجريبي")
         page.screenshot(path=f"/tmp/cgp-risk-v2-{width}.png",full_page=True)
+        first.get_by_role("button",name=ROWS[0]["risk_title"]).click()
+        dialog.get_by_role("button",name="حذف الخطر").click()
+        dialog.get_by_role("button",name="إلغاء").click()
+        expect(dialog.get_by_role("heading",name=ROWS[0]["risk_title"])).to_be_visible()
+        dialog.get_by_role("button",name="حذف الخطر").click()
+        dialog.get_by_role("button",name="تأكيد الحذف النهائي").click()
+        expect(dialog.get_by_role("alert")).to_contain_text("سجلات مرتبطة")
+        dialog.get_by_role("button",name="إلغاء").click()
+        page.keyboard.press("Escape")
+        second.get_by_role("button",name=ROWS[1]["risk_title"]).click()
+        dialog.get_by_role("button",name="حذف الخطر").click()
+        expect(dialog).to_contain_text("RISK-DEMO-002")
+        dialog.get_by_role("button",name="تأكيد الحذف النهائي").click()
+        expect(page.get_by_text("تم حذف الخطر RISK-DEMO-002.",exact=True)).to_be_visible()
+        expect(second).to_have_count(0)
+        expect(first).to_be_visible()
         context.close()
+    context=chromium.new_context()
+    install(context, cyber_role="cybersecurity_team")
+    page=context.new_page()
+    page.goto(APP+"/risks")
+    page.get_by_role("button",name=ROWS[0]["risk_title"]).click()
+    details=page.get_by_role("dialog")
+    expect(details.get_by_text("إجراءات أخرى",exact=True)).to_be_visible()
+    expect(details.get_by_role("button",name="حذف الخطر")).to_have_count(0)
+    context.close()
     chromium.close()
-print("PASS: 1440/820/390, matrix drilldown and XLSX scores, independent inherent, treatment owner and residual saves")
+print("PASS: 1440/820/390, matrix drilldown and XLSX scores, independent inherent, treatment owner and residual saves, admin deletion, cancel and linked risk protection")
