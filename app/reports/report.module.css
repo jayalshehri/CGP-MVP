@@ -1,0 +1,39 @@
+.page {max-width:1360px;margin:auto;padding:clamp(16px,3vw,40px);color:#183d39}
+.header,.actions,.frameworks,.statusLinks {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.header {justify-content:space-between}
+.page h1 {margin:0;color:#123e39;font-size:clamp(1.55rem,3vw,2.1rem)}
+.header p,.card>p {margin:.45rem 0;color:#4c6662}
+.actions button,.toggle,.frameworks a,.statusLinks a {border:1px solid #bad1ca;border-radius:8px;background:#fff;color:#215b53;padding:.55rem .85rem;font:inherit;cursor:pointer;text-decoration:none}
+.actions button:first-child,.frameworks a[aria-current=page] {color:white;background:#175e55;border-color:#175e55}
+.actions button:disabled {opacity:.5;cursor:default}
+.frameworks {margin:1rem 0}.frameworks a {font-size:.88rem;direction:ltr}
+.metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:1rem 0}
+.metrics>div,.card {background:white;border:1px solid #d3e1dc;border-radius:14px;padding:clamp(14px,2vw,24px);min-width:0}
+.metrics strong,.metrics small {display:block}.metrics strong {font-size:2rem;line-height:1.45;color:#183d39}.metrics small,.bar small {color:#516a65}
+.card {margin:1rem 0}.card h2 {font-size:1.15rem;margin:0 0 .4rem}
+.card a,.domains a {color:#195e55;text-underline-offset:3px}
+.domains {list-style:none;margin:0;padding:0}
+.domains li {display:grid;grid-template-columns:minmax(9rem,1fr) 3fr;align-items:center;gap:1.2rem;padding:1rem 0;border-top:1px solid #e0ebe6}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+.bar {display:grid;grid-template-columns:1fr auto;align-items:center;gap:.25rem .5rem;font-size:.88rem}
+.bar progress {width:100%;height:.65rem;accent-color:#367d71}.bar:nth-child(2) progress {accent-color:#496b90}
+.bar bdi {font-weight:700}
+.scroll {overflow:auto}
+.scroll table {width:100%;border-collapse:collapse}.scroll th,.scroll td {text-align:start;padding:.7rem;border-bottom:1px solid #e2ebe7}
+.scroll thead {background:#f3f7f5}.statusLinks {margin-top:.9rem}
+.toggle {margin:.5rem 0}.portfolio {margin-top:1rem}
+.printOnly,.detail[data-open=false] {display:none}
+@media (max-width:700px) {
+  .page {padding:14px}.header {align-items:start}.actions button {font-size:.85rem}
+  .metrics {gap:.4rem}.metrics>div {padding:.65rem}.metrics small,.metrics span {font-size:.78rem}
+  .domains li {grid-template-columns:1fr;gap:.5rem}.pair {gap:.7rem}
+}
+@media print {
+  .page {max-width:none;padding:0;color:black}
+  .printOnly {display:block}.actions,.frameworks,.toggle,.statusLinks,.portfolio select,.portfolio label {display:none!important}
+  .page[data-print=summary] .detail,.page[data-print=summary] .portfolio {display:none!important}
+  .page[data-print=detail] .detail {display:block!important}
+  .scroll {overflow:visible}.page .card,.page .portfolio section {break-inside:auto}
+  .domains li,.scroll tr,.metrics {break-inside:avoid}.page a {color:inherit;text-decoration:none}
+  .page progress {print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
