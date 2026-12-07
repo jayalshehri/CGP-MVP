@@ -149,7 +149,7 @@ function ControlFollowup({rows}:{rows:Control[]}) {
     {visible.length ? <table className={styles.table}>
       <thead><tr><th scope="col">الضابط</th><th scope="col">مالك الضابط</th><th scope="col">الموعد</th></tr></thead>
       <tbody>{visible.slice(0,limit).map(row=>{
-        const title = row.title_ar?.replace(/\s+[-–—]\s+([0-9-]+)\s*$/, (suffix,code)=>code===row.control_code?"":suffix).trim();
+        const title = String(row.title_ar ?? "").replace(/\s+[-–—]\s+([0-9-]+)\s*$/, (suffix,code)=>code===row.control_code?"":suffix).trim();
         const daysLate = row.due_date && row.due_date<today && !isImplemented(row.implementation_status)
           ? Math.round((Date.parse(today)-Date.parse(row.due_date))/86400000) : 0;
         return <tr key={row.id}>
