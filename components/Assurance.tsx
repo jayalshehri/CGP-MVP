@@ -23,8 +23,8 @@ type Use={id:number;assessment_item_id:number;evidence_id:number;title:string;ev
   assessment_items?:{control_code:string;title_ar:string;assessment_cycles:{scope_name:string;framework_version:string;frameworks:{code:string}}}};
 type MapControl={id:number;control_code:string;frameworks:{code:string;version:string}};
 type Linked={id:number;applied_id:number;applied_controls:Applied};
-type Treatment={id:number;project_id:number;requirement_id:number;target_likelihood:number|null;target_impact:number|null;cybersecurity_project_requirements:Requirement};
-type RiskCheck={id:number;current_likelihood:number;current_impact:number;target_likelihood:number;target_impact:number;residual_likelihood:number;
+type Treatment={id:number;project_id:number;requirement_id:number;cybersecurity_project_requirements:Requirement};
+type RiskCheck={id:number;residual_likelihood:number;
   residual_impact:number;reason:string;reviewed_at:string;evidence_id:number};
 type Observation={id:number;cycle_id:number;control_id:number;owner_id:string;title:string;audit_scope:string;framework_code:string;framework_version:string;period_start:string;
   period_end:string;project_id:number;requirement_id:number;state:string;due_on:string;decision_note:string|null;reviewed_at:string|null;
@@ -320,7 +320,7 @@ export function AssetAssurance({assetId}:{assetId:number}){
   </Form>}
  </PanelBody>;
 }
-const treatmentsFields=`id,project_id,requirement_id,target_likelihood,target_impact,cybersecurity_project_requirements(${reqFields})`;
+const treatmentsFields=`id,project_id,requirement_id,cybersecurity_project_requirements(${reqFields})`;
 const resultScore=(l:number,i:number)=>`${nfcrmLevel(l*i)} · ${l} × ${i} = ${l*i}/25`;
 export function RiskAssurance({riskId,nfcrm,onReviewed,reviewEnabled=true}:{riskId:number;nfcrm:boolean;onReviewed?:()=>void;reviewEnabled?:boolean}){
  const load=useCallback(async(a:Auth)=>{
@@ -339,7 +339,6 @@ export function RiskAssurance({riskId,nfcrm,onReviewed,reviewEnabled=true}:{risk
  return <PanelBody state={state}>
   {!state.auth?.team?<p className={s.note}>قرارات الربط وإعادة التقييم متوفرة لفريق الأمن السيبراني.</p>:<>
    {last&&<div className={s.row}><h3>آخر إعادة تقييم موثّقة</h3>
-    <p>الدرجة السابقة وقت القرار {resultScore(last.current_likelihood,last.current_impact)} · المستهدف {resultScore(last.target_likelihood,last.target_impact)}</p>
     <p>المتبقي بعد التحقق {resultScore(last.residual_likelihood,last.residual_impact)}</p>
     <p>{last.reason} · دليل #{last.evidence_id} · {formatRiyadhDateTime(last.reviewed_at)}</p>
     {!!data?.checks.slice(1).length&&<details><summary>قرارات سابقة</summary>{data.checks.slice(1).map(x=>
@@ -362,19 +361,17 @@ export function RiskAssurance({riskId,nfcrm,onReviewed,reviewEnabled=true}:{risk
      return <div className={s.row} key={x.id}>
       <Link href={`/roadmap/${x.project_id}?tab=security`}>{item.cybersecurity_requirements.title_ar} · {item.cybersecurity_projects.name_ar}</Link>
       <p>{executionLabels[item.security_state]} · <Named id={item.security_owner} items={data.people}/> · {formatRiyadhDate(item.security_due)}</p>
-      <p className={s.note}>الخطر المستهدف {x.target_likelihood&&x.target_impact?resultScore(x.target_likelihood,x.target_impact):"غير مسجّل"} · إكمال المتطلب لا يخفض درجة الخطر.</p>
       {nfcrm&&reviewEnabled&&item.security_state==="verified"&&item.security_owner!==state.auth?.id&&good.length>0&&
        <details><summary>تسجيل الخطر المتبقي بعد التحقق</summary><Form label="إعادة تقييم الخطر" busy={state.busy} button="توثيق قرار إعادة التقييم" onSubmit={d=>void state.command("risk_review",{
         risk_id:riskId,id:x.id,evidence_id:num(d,"evidence"),reason:val(d,"reason"),
-        target_likelihood:num(d,"tl"),target_impact:num(d,"ti"),residual_likelihood:num(d,"rl"),residual_impact:num(d,"ri"),
-       }).then(ok=>{if(ok)onReviewed?.();})}><div className={s.grid}><MatrixSelect field="tl" label="الاحتمالية المستهدفة"/>
-        <MatrixSelect field="ti" label="الأثر المستهدف" impact/><MatrixSelect field="rl" label="الاحتمالية المتبقية"/>
+        residual_likelihood:num(d,"rl"),residual_impact:num(d,"ri"),
+       }).then(ok=>{if(ok)onReviewed?.();})}><div className={s.grid}><MatrixSelect field="rl" label="الاحتمالية المتبقية"/>
         <MatrixSelect field="ri" label="الأثر المتبقي" impact/></div><ESelect items={good}/><Reason/></Form></details>}
       <details><summary>إجراءات الربط</summary><Unlink command={state.command} busy={state.busy} id={x.id} kind="treatment"/></details>
      </div>;})}
     {data&&<details><summary>ربط متطلب مشروع كمعالجة</summary><Form label="ربط المعالجة" button="ربط متطلب المشروع" busy={state.busy}
-     onSubmit={d=>void state.command("treatment_link",{risk_id:riskId,...reqId(d),target_likelihood:num(d,"tl"),target_impact:num(d,"ti")})}>
-      <RSelect items={data.requirements}/>{nfcrm&&<div className={s.grid}><MatrixSelect field="tl" label="الاحتمالية المستهدفة"/><MatrixSelect field="ti" label="الأثر المستهدف" impact/></div>}
+     onSubmit={d=>void state.command("treatment_link",{risk_id:riskId,...reqId(d)})}>
+      <RSelect items={data.requirements}/>
      </Form></details>}
    </section>
   </>}

@@ -46,6 +46,8 @@ def install(context):
                 assert "id=eq.2" in request.url and "updated_at=eq." in request.url
                 rows[1].update(values)
                 rows[1]["inherent_score"]=rows[1]["inherent_likelihood"]*rows[1]["inherent_impact"]
+                rows[1]["residual_score"]=(rows[1]["residual_likelihood"]*rows[1]["residual_impact"]
+                                          if rows[1]["residual_likelihood"] else None)
                 answer=rows[1]
             else:
                 answer=rows
@@ -67,14 +69,15 @@ with sync_playwright() as browser:
         assert page.evaluate("document.documentElement.scrollWidth")<=width
         first=page.get_by_role("row").filter(has_text="RISK-DEMO-001")
         second=page.get_by_role("row").filter(has_text="RISK-DEMO-002")
-        expect(first).to_contain_text("16/25")
+        expect(first).to_contain_text("12/25")
+        expect(first).not_to_contain_text("16/25")
         expect(first).to_contain_text("20/25")
-        expect(second).to_contain_text("بانتظار التقييم")
+        expect(second).to_contain_text("فريق التشغيل")
         page.get_by_role("button",name="تحليل المخاطر").click()
         dialog=page.get_by_role("dialog")
         dialog.get_by_role("button",name="احتمالية 3، أثر 4، متوسط، 1 مخاطر").click()
         dialog.get_by_role("button",name=ROWS[0]["risk_title"]).click()
-        expect(dialog.get_by_text("المتبقي بعد التحقق",exact=True)).to_be_visible()
+        expect(dialog.get_by_text("٣. الخطر المتبقي",exact=True)).to_be_visible()
         expect(dialog.get_by_role("button",name="راجع قرار الإغلاق")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth")<=width
         page.keyboard.press("Escape")
@@ -91,25 +94,37 @@ with sync_playwright() as browser:
         full=load_workbook(BytesIO(Path(all_rows.value.path()).read_bytes())).worksheets[0]
         assert {full[f"A{i}"].value:full[f"U{i}"].value for i in (2,3)}=={"RISK-DEMO-001":"متوسط","RISK-DEMO-002":"مرتفع"}
         page.get_by_role("searchbox").fill("")
-        second.get_by_role("button",name="تقييم الخطر",exact=True).click()
+        second.get_by_role("button",name="تقييم الخطر الكامن",exact=True).click()
         baseline=dialog.get_by_role("group",name="الخطر الكامن قبل الحماية",exact=True)
-        current=dialog.get_by_role("group",name="الخطر الحالي مع الحماية القائمة",exact=True)
+        expect(dialog.locator('[name="current_likelihood"]')).to_have_count(0)
         baseline.get_by_label("الاحتمالية").select_option("4")
         baseline.get_by_label("الأثر").select_option("5")
-        current.get_by_label("الاحتمالية").select_option("3")
-        dialog.get_by_role("button",name="حفظ التحديث").click()
-        expect(dialog.get_by_role("alert")).to_contain_text("أكمل احتمالية الخطر الحالي")
-        current.get_by_label("الأثر").select_option("4")
-        current.get_by_label("الحماية القائمة وأساس التقييم").fill("تم التحقق من الحماية")
+        with page.expect_response(lambda r: r.request.method=="PATCH") as initial:
+            dialog.get_by_role("button",name="حفظ التحديث").click()
+        assert initial.value.request.post_data_json["inherent_impact"]==5
+        dialog.get_by_text("إجراءات أخرى",exact=True).click()
+        dialog.get_by_role("button",name="خطة المعالجة",exact=True).click()
+        expect(dialog.locator('[name="target_likelihood"]')).to_have_count(0)
+        dialog.get_by_label("خطة المعالجة",exact=True).fill("اختبار المعالجة المنفذة")
+        dialog.get_by_label("مسؤول المعالجة").fill("مالك المعالجة التجريبي")
+        with page.expect_response(lambda r: r.request.method=="PATCH") as treatment:
+            dialog.get_by_role("button",name="حفظ التحديث").click()
+        assert "inherent_likelihood" not in treatment.value.request.post_data_json
+        dialog.get_by_role("button",name="سجّل المتبقي بعد التحقق").click()
+        dialog.get_by_label("الاحتمالية").select_option("2")
+        dialog.get_by_label("الأثر",exact=True).select_option("4")
+        dialog.get_by_label("نتيجة التحقق ومرجع الدليل").fill("دليل تجريبي")
+        dialog.get_by_label("وصف الخطر المتبقي ومبرر الدرجة").fill("التحقق بعد المعالجة")
         with page.expect_response(lambda r: r.request.method=="PATCH") as saved:
             dialog.get_by_role("button",name="حفظ التحديث").click()
         payload=saved.value.request.post_data_json
-        assert (payload["inherent_likelihood"],payload["inherent_impact"],payload["current_likelihood"],payload["current_impact"])==(4,5,3,4)
-        expect(dialog.get_by_text("تم التحقق من الحماية",exact=True)).to_be_attached()
+        assert payload["residual_likelihood"]==2 and "inherent_impact" not in payload
+        expect(dialog.get_by_text("٣. الخطر المتبقي",exact=True)).to_be_visible()
         page.keyboard.press("Escape")
-        expect(second).to_contain_text("12/25")
+        expect(second).to_contain_text("8/25")
         expect(second).to_contain_text("20/25")
+        expect(second).to_contain_text("مالك المعالجة التجريبي")
         page.screenshot(path=f"/tmp/cgp-risk-v2-{width}.png",full_page=True)
         context.close()
     chromium.close()
-print("PASS: 1440/820/390, matrix drilldown and XLSX scores, paired assessment validation and atomic save")
+print("PASS: 1440/820/390, matrix drilldown and XLSX scores, independent inherent, treatment owner and residual saves")

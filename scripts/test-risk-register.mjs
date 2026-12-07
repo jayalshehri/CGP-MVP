@@ -29,12 +29,13 @@ test("canonical score agrees across modern and legacy exports while retaining me
   assert.equal(riskExportValues(older)[20],"مرتفع");
   assert.equal(riskStage(base,"inherent").level,"كارثي");
 });
-test("last current assessment supersedes earlier residual, but target never does",()=>{
+test("an outdated residual falls back to inherent and archived ratings do not appear in the workbook",()=>{
   const planOnly={...base,target_likelihood:1,target_impact:1};
   assert.equal(registerRiskLevel(planOnly).score,12);
   const recent={...planOnly,current_assessed_at:"2026-01-10T04:00:00Z"};
-  assert.equal(registerRiskLevel(recent).score,16);
-  assert.match(riskExportValues(recent)[23],/المستوى المعتمد في السجل \(الحالي\): مرتفع/);
+  assert.equal(registerRiskLevel(recent).score,20);
+  assert.match(riskExportValues(recent)[23],/الكامن/);
+  assert.doesNotMatch(riskExportValues(recent)[23],/الحالي|المستهدف/);
   assert.equal(riskExportValues(recent)[20],"متوسط");
 });
 test("export has Arabic RTL workbook, no external formula links, dates are date-typed",()=>{
