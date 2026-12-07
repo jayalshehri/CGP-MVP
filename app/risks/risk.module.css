@@ -34,3 +34,9 @@
 
 .coverage,.distribution{margin:0 0 12px;color:#365958;font-size:.9rem}
 .coverage{padding:6px 0}.distribution summary{padding:8px 0;cursor:pointer;color:#195d55;font-weight:650}
+
+.comparison {display:grid;gap:4px}
+.comparison>div {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.comparison small {color:#486171}
+.measureSection {min-width:0;margin:0 0 12px;padding:12px;border:1px solid #dbe5e9;border-radius:8px}
+.measureSection legend {padding-inline:4px;font-weight:700}
