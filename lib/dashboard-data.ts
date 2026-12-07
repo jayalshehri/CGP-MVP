@@ -12,7 +12,7 @@ export async function readPages<T extends {id: number}>(query: (from: number, to
 
 export async function loadControls() {
   return readPages((from, to) => supabase.from("controls")
-    .select("id,control_code,title_ar,domain_ar,implementation_status,evidence_status,verification_status,due_date,frameworks!inner(code,name_ar,is_active)",{count:"exact"})
+    .select("id,control_code,title_ar,domain_ar,control_owner,implementation_status,evidence_status,verification_status,due_date,frameworks!inner(code,name_ar,is_active)",{count:"exact"})
     .eq("frameworks.is_active", true).eq("hierarchy_level", "control").order("id").range(from,to));
 }
 export type Control = Awaited<ReturnType<typeof loadControls>>[number];

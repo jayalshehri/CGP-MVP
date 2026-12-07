@@ -13,7 +13,7 @@ import { protectionRegisterPath, protectionRegisterTitle } from "@/lib/protectio
 import { canOpenPage, roleHomePath, workspaceHome } from "@/lib/workspaces";
 
 const navigation = [
-  { href: "/cybersecurity", label: "لوحة المتابعة", group: "" },
+  { href: "/cybersecurity", label: "المتابعة اليومية", group: "" },
   { href: "/executive", label: "اللوحة التنفيذية", group: "", team: true },
   { href: "/reports", label: "التقارير", group: "", team: true },
   { href: "/governance/policies", label: "السياسات", group: "الحوكمة" },
