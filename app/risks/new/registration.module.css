@@ -1,0 +1,19 @@
+.page { max-width: 960px; }
+.steps { display: flex; gap: 4px; padding: 0; margin: 0 0 20px; list-style: none; }
+.steps li { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 4px; border-bottom: 2px solid #d1dfe1; color: #546970; font-weight: 600; }
+.steps li[aria-current] { border-color: #106c63; color: #105c55; }
+.steps b { display: grid; place-items: center; flex: none; inline-size: 25px; block-size: 25px; border-radius: 50%; background: #e9eff0; }
+.steps li[aria-current] b { color: white; background: #106c63; }
+.form { border: 1px solid #d4e0e2; border-radius: 14px; background: white; padding: clamp(16px,3vw,32px); }
+.section + .section, .extra { border-top: 1px solid #dce5e6; padding-top: 16px; margin-top: 4px; }
+.section h2 { font-size: 18px; font-weight: 700; color: #173f41; margin: 0 0 12px; }
+.score { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 14px; margin-top: 12px; background: #edf5f4; border-radius: 8px; color: #214e4b; }
+.extra summary { cursor: pointer; color: #195c57; font-weight: 650; }
+.extra[open] summary { margin-bottom: 10px; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.actions a { color: #38585a; padding: 6px; }
+@media (max-width: 600px) {
+  .steps li { flex-direction: column; justify-content: flex-start; text-align: center; gap: 4px; font-size: 12px; }
+  .actions button { flex: 1 1 100%; }
+  .section > div, .extra > div { grid-template-columns: 1fr; }
+}
