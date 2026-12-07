@@ -1,9 +1,4 @@
 .topline {display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:13px; color:#3b5363;}
-.scoreStrip {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin:0;}
-.scoreStrip>div {border:1px solid #dbe5e9; border-radius:8px; padding:7px; min-width:0;}
-.scoreStrip dt {font-size:12px;color:#3b5363;line-height:1.4;margin-bottom:4px;}
-.scoreStrip dd {margin:0;}
-.levelWrap small {display:block;font-size:11px;color:#486171;margin-top:3px;}
 .tag {display:inline-flex; flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;font-weight:700;border-radius:5px;padding:2px 6px;overflow-wrap:anywhere}
 .veryLow{background:#e9f5f4;color:#1b5c58}.low{background:#e8f3e4;color:#315c2a}.medium{background:#f9edcb;color:#684608}.high{background:#fbe2ca;color:#7b3b11}.critical{background:#fbe0e2;color:#8b292b}.none{background:#f0f4f5;color:#385467}
 .export summary{list-style:none}
@@ -21,7 +16,6 @@
 .legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:5px}
 .matches{border:1px solid #dbe5e9;border-radius:8px;padding:8px}
 .matches>div+div{margin-top:7px}
-@media(max-width:520px){.scoreStrip{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 .chart{background:white;border:1px solid #dbe5e9;border-radius:12px;padding:clamp(12px,2vw,22px);color:#203d45}
 .chart header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
@@ -35,8 +29,5 @@
 .coverage,.distribution{margin:0 0 12px;color:#365958;font-size:.9rem}
 .coverage{padding:6px 0}.distribution summary{padding:8px 0;cursor:pointer;color:#195d55;font-weight:650}
 
-.comparison {display:grid;gap:4px}
-.comparison>div {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.comparison small {color:#486171}
 .measureSection {min-width:0;margin:0 0 12px;padding:12px;border:1px solid #dbe5e9;border-radius:8px}
 .measureSection legend {padding-inline:4px;font-weight:700}
