@@ -1,0 +1,317 @@
+.page {
+  max-width: 1140px;
+  margin-inline: auto;
+  padding: clamp(14px, 3vw, 36px);
+  color: #183d3a;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: linear-gradient(115deg, #e2f3ef, #f8fbf7 70%);
+  border: 1px solid #c9e2db;
+  border-inline-start: 5px solid #198271;
+  border-radius: 18px;
+  padding: clamp(18px, 3vw, 36px);
+}
+.page h1,
+.page h2,
+.page h3,
+.page p {
+  margin: 0;
+}
+.page h1 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.45;
+}
+.page h2 {
+  font-size: 1.18rem;
+}
+.page h3 {
+  font-size: 1rem;
+}
+.hero p,
+.line p,
+.empty p,
+.page small {
+  color: #4d6861;
+}
+.page small {
+  font-size: 0.84rem;
+}
+.frame {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.card,
+.metrics > div {
+  background: #fff;
+  border: 1px solid #d5e3de;
+  border-radius: 14px;
+}
+.card {
+  padding: clamp(16px, 2.6vw, 28px);
+  margin-block: 15px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 18px;
+}
+.metrics > div {
+  padding: 14px 18px;
+}
+.metrics strong,
+.metrics span {
+  display: block;
+}
+.metrics strong {
+  font-size: 1.5rem;
+  color: #126655;
+}
+.page button,
+.page input,
+.page textarea,
+.page select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #afc8bf;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.page button {
+  min-height: 42px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.page button:hover:not(:disabled) {
+  border-color: #087360;
+  background: #edf7f3;
+}
+.page .primary,
+.page .primary:hover:not(:disabled) {
+  background: #116457;
+  color: white;
+  border-color: #116457;
+}
+.page button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.page :focus-visible {
+  outline: 3px solid #167e72;
+  outline-offset: 3px;
+}
+.tabs,
+.tools,
+.actions,
+.sectionTitle,
+.line,
+.options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tools,
+.tabs,
+.actions {
+  margin-block: 16px;
+}
+.tabs {
+  border-bottom: 1px solid #ceded7;
+  padding-bottom: 6px;
+}
+.tabs button,
+.page .back,
+.page .textButton {
+  background: transparent;
+  border: 0;
+}
+.tabs button[aria-pressed="true"] {
+  color: #0d6256;
+  background: #e2f3ee;
+  box-shadow: inset 0 -3px #198271;
+}
+.page .back,
+.page .textButton {
+  padding-inline: 0;
+  color: #096b5e;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.steps button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+.steps span {
+  font-weight: 700;
+  color: #47685d;
+}
+.steps [aria-current="step"] {
+  background: #e7f4ef;
+  border-color: #478979;
+}
+.sectionTitle,
+.line {
+  justify-content: space-between;
+}
+.sectionTitle {
+  margin-block-end: 16px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.field,
+.wide,
+.form label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+.wide {
+  grid-column: 1/-1;
+}
+.grid input,
+.grid textarea,
+.form input,
+.form select,
+.form textarea {
+  width: 100%;
+  font-weight: 400;
+}
+.page textarea {
+  resize: vertical;
+}
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.options:not(:empty) {
+  margin-bottom: 18px;
+}
+.options input {
+  width: 18px;
+  height: 18px;
+  accent-color: #116457;
+}
+.read,
+.result p {
+  white-space: pre-line;
+}
+.read {
+  font-weight: 400;
+}
+.form {
+  display: grid;
+  gap: 12px;
+  margin-block: 14px;
+  max-width: 680px;
+}
+.form > button {
+  justify-self: start;
+}
+.line,
+.result {
+  border-top: 1px solid #deebe4;
+  padding-block: 12px;
+}
+.notice,
+.empty,
+.result {
+  background: #f2f8f5;
+  border-radius: 10px;
+  padding: 14px;
+  margin-block: 12px;
+}
+.empty {
+  padding: 24px;
+}
+.empty p,
+.card > p {
+  margin-block: 8px;
+}
+.pill,
+.code {
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: #edf4f1;
+  font-size: 0.88rem;
+}
+.code {
+  display: inline-block;
+}
+.page a,
+.page summary {
+  color: #0a6658;
+}
+.page summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 8px;
+}
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .metrics {
+    gap: 6px;
+  }
+  .metrics > div {
+    padding: 9px;
+  }
+  .metrics span {
+    font-size: 0.8rem;
+  }
+  .steps {
+    gap: 4px;
+  }
+  .steps button {
+    flex-direction: column;
+    font-size: 0.78rem;
+    padding: 6px 3px;
+  }
+  .tools,
+  .tabs,
+  .actions {
+    gap: 6px;
+  }
+  .tabs button,
+  .tools button {
+    font-size: 0.88rem;
+  }
+  .page {
+    padding: 10px;
+  }
+  .hero {
+    padding: 16px;
+  }
+  .page input,
+  .page textarea,
+  .page select {
+    font-size: 16px;
+  }
+  .sectionTitle input {
+    width: 100%;
+  }
+}
