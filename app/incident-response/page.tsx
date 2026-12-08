@@ -6,6 +6,13 @@ import { requireProfile, type UserRole } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { eccImplementationGuideUrl } from "@/lib/ecc-strategy-example";
 import { mapping, sections, template, type Body } from "./plan";
+import {
+  GuidedDrill,
+  TaskList,
+  type Drill,
+  type Improvement,
+  type Save,
+} from "./exercises";
 import styles from "./response.module.css";
 
 const stages = {
@@ -33,6 +40,7 @@ type Plan = {
   next_review: string | null;
 };
 type Event = {
+  ir_exercise_tasks: Improvement[];
   id: number;
   version: number;
   revision: number;
@@ -45,7 +53,7 @@ type Control = { id: number; control_code: string };
 const tabs = ["الخطة", "أدلة الاستجابة", "التمارين والتحسينات"] as const;
 
 async function readWorkspace() {
-  const [plans, log, controls] = await Promise.all([
+  const [plans, log, controls, drills] = await Promise.all([
     supabase
       .from("ir_plan_versions")
       .select(
@@ -54,7 +62,9 @@ async function readWorkspace() {
       .order("version", { ascending: false }),
     supabase
       .from("ir_plan_events")
-      .select("id,version,revision,action,actor_name,note,created_at")
+      .select(
+        "id,version,revision,action,actor_name,note,created_at,ir_exercise_tasks(id,title,owner_name,due_date,closed_at,verification)",
+      )
       .order("id", { ascending: false }),
     supabase
       .from("controls")
@@ -66,10 +76,16 @@ async function readWorkspace() {
         "control_code",
         mapping.map((item) => item.code),
       ),
+    supabase
+      .from("ir_drills")
+      .select("id,version,revision,participants,started_at,playbook,answers")
+      .is("event_id", null)
+      .order("started_at", { ascending: false }),
   ]);
-  if (plans.error || log.error || controls.error)
+  if (drills.error || plans.error || log.error || controls.error)
     throw new Error("تعذر تحميل مساحة الاستجابة. أعد تحميل الصفحة.");
   return {
+    drills: (drills.data ?? []) as Drill[],
     plans: (plans.data ?? []) as Plan[],
     events: (log.data ?? []) as Event[],
     controls: (controls.data ?? []) as Control[],
@@ -87,14 +103,13 @@ export default function IncidentResponse() {
     [reference, setReference] = useState(""),
     [date, setDate] = useState(""),
     [nextReview, setNextReview] = useState("");
+  const [expandedDrill, setExpandedDrill] = useState("");
+  const [startKey, setStartKey] = useState("");
   const [exercise, setExercise] = useState({
     day: "",
     people: "",
-    scenario: "تمرين فدية",
+    scenario: "",
     result: "",
-    improvement: "",
-    owner: "",
-    due: "",
   });
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -172,17 +187,58 @@ export default function IncidentResponse() {
         setExercise({
           day: "",
           people: "",
-          scenario: "تمرين فدية",
+          scenario: "",
           result: "",
-          improvement: "",
-          owner: "",
-          due: "",
         });
       setMessage("تم الحفظ في سجل الإصدار.");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "تعذر الحفظ.");
     } finally {
       setBusy(false);
+    }
+  }
+  const saveExercise: Save = async (rpc, args) => {
+    if (busy) return false;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.rpc(rpc, args);
+      if (error) {
+        if (
+          error.message.includes("stale") ||
+          error.message.includes("already closed")
+        ) {
+          setData(await readWorkspace());
+          throw new Error("تغيّر السجل. راجع آخر تحديث قبل المتابعة.");
+        }
+        throw new Error(
+          "تعذّر الحفظ. تحقق من الحقول والصلاحيات ثم أعد المحاولة.",
+        );
+      }
+      setData(await readWorkspace());
+      setMessage("تم الحفظ.");
+      return true;
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "تعذر تحديث التمرين.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  async function startDrill() {
+    if (!plan) return;
+    const id = startKey || crypto.randomUUID();
+    setStartKey(id);
+    if (
+      await saveExercise("ir_drill_action", {
+        p_id: id,
+        p_action: "start",
+        p_data: { version: plan.version, revision: plan.revision },
+      })
+    ) {
+      setExpandedDrill(id);
+      setTab(2);
+      setStartKey("");
     }
   }
   function downloadPlan(item: Plan) {
@@ -210,6 +266,9 @@ export default function IncidentResponse() {
   }
   const choose = (version: number) => {
     setSelected(version);
+    setStartKey("");
+    setExpandedDrill("");
+    setExercise({ day: "", people: "", scenario: "", result: "" });
     setEditing(false);
     setNote("");
     setReference("");
@@ -223,9 +282,6 @@ export default function IncidentResponse() {
       exercise.day,
       "المشاركون: " + exercise.people,
       "النتيجة: " + exercise.result,
-      "التحسين: " + exercise.improvement,
-      "المسؤول: " + exercise.owner,
-      "الموعد: " + exercise.due,
     ].join("\n");
   }
   return (
@@ -283,16 +339,18 @@ export default function IncidentResponse() {
             )}
           </div>
           <nav aria-label="أقسام الاستجابة" className={styles.tabs}>
-            {tabs.map((name, i) => (
-              <button
-                key={name}
-                disabled={editing}
-                aria-pressed={tab === i}
-                onClick={() => setTab(i)}
-              >
-                {name}
-              </button>
-            ))}
+            {tabs.map((name, i) =>
+              i === 2 && role === "control_owner" ? null : (
+                <button
+                  key={name}
+                  disabled={editing}
+                  aria-pressed={tab === i}
+                  onClick={() => setTab(i)}
+                >
+                  {name}
+                </button>
+              ),
+            )}
           </nav>
           {tab !== 2 && (
             <section className={styles.card}>
@@ -318,6 +376,12 @@ export default function IncidentResponse() {
                     className={styles.section}
                   >
                     <h3>{s.label}</h3>
+                    {editing && s.key === "roles" && (
+                      <p>
+                        حدّد لكل قرار حساس صاحب الصلاحية، وحدود تفويضه، وبديله
+                        بعد الدوام.
+                      </p>
+                    )}
                     {editing ? (
                       <textarea
                         aria-label={s.label}
@@ -333,6 +397,9 @@ export default function IncidentResponse() {
                     )}
                   </section>
                 ))}
+              {tab === 1 && !editing && role !== "control_owner" && (
+                <button onClick={() => void startDrill()}>ابدأ تمرين</button>
+              )}
               {tab === 1 &&
                 data?.controls
                   .filter((c) => c.control_code === "2-13-3-1")
@@ -503,40 +570,57 @@ export default function IncidentResponse() {
                 <p>سجل التمارين متاح لفريق الاستجابة.</p>
               ) : (
                 <>
+                  {data?.drills
+                    .filter((d) => d.version === plan.version)
+                    .map((d) => (
+                      <div key={d.id}>
+                        {expandedDrill === d.id ? (
+                          <GuidedDrill drill={d} save={saveExercise} />
+                        ) : (
+                          <button onClick={() => setExpandedDrill(d.id)}>
+                            استئناف تمرين الفدية ·{" "}
+                            {d.participants || "تمرين جديد"} ·{" "}
+                            {d.started_at.slice(0, 10)} · {d.answers.length}/3
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   {canWork && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void apply("exercise", { note: exerciseNote() });
-                      }}
-                    >
-                      {(
-                        [
-                          ["scenario", "السيناريو"],
-                          ["day", "تاريخ التمرين"],
-                          ["people", "الفرق المشاركة"],
-                          ["result", "القرارات والنتيجة"],
-                          ["improvement", "التحسين المتفق عليه"],
-                          ["owner", "مسؤول المتابعة"],
-                          ["due", "تاريخ المتابعة"],
-                        ] as const
-                      ).map(([k, label]) => (
-                        <label key={k}>
-                          {label}
-                          <input
-                            required
-                            maxLength={600}
-                            type={k === "day" || k === "due" ? "date" : "text"}
-                            min={k === "due" ? exercise.day : undefined}
-                            value={exercise[k]}
-                            onChange={(e) =>
-                              setExercise({ ...exercise, [k]: e.target.value })
-                            }
-                          />
-                        </label>
-                      ))}
-                      <button>حفظ تقرير التمرين</button>
-                    </form>
+                    <details className={styles.section}>
+                      <summary>تسجيل تمرين نُفّذ خارج مدار</summary>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void apply("exercise", { note: exerciseNote() });
+                        }}
+                      >
+                        {(
+                          [
+                            ["scenario", "السيناريو"],
+                            ["day", "تاريخ التمرين"],
+                            ["people", "الفرق المشاركة"],
+                            ["result", "القرارات والنتيجة"],
+                          ] as const
+                        ).map(([k, label]) => (
+                          <label key={k}>
+                            {label}
+                            <input
+                              required
+                              maxLength={600}
+                              type={k === "day" ? "date" : "text"}
+                              value={exercise[k]}
+                              onChange={(e) =>
+                                setExercise({
+                                  ...exercise,
+                                  [k]: e.target.value,
+                                })
+                              }
+                            />
+                          </label>
+                        ))}
+                        <button>حفظ تقرير التمرين</button>
+                      </form>
+                    </details>
                   )}
                   {events
                     .filter((e) => e.action === "exercise")
@@ -547,10 +631,15 @@ export default function IncidentResponse() {
                         </h3>
                         <p>{e.note}</p>
                         <small>وثّقه {e.actor_name}</small>
+                        <TaskList
+                          eventId={e.id}
+                          tasks={e.ir_exercise_tasks}
+                          save={saveExercise}
+                        />
                       </article>
                     ))}
                   {!events.some((e) => e.action === "exercise") && (
-                    <p>لا توجد تمارين مسجلة لهذا الإصدار.</p>
+                    <p>لا توجد تقارير تمارين مكتملة لهذا الإصدار.</p>
                   )}
                 </>
               )}
