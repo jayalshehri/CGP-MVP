@@ -15,6 +15,7 @@ import { controlPlan } from "@/lib/control-plan";
 import { evidenceReviewHref } from "@/lib/evidence-review";
 import { positiveId } from "@/lib/audit-schedule";
 import { catalogBackHref, catalogDetailHref } from "@/lib/control-catalog-return";
+import { mapping as responsePlanMapping } from "@/app/incident-response/plan";
 import { eccImplementationGuideUrl, eccOfficialControlsUrl, getEccStrategyExample } from "@/lib/ecc-strategy-example";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -66,7 +67,7 @@ function ControlDetailsContent() {
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[role,setRole]=useState<UserRole|null>(null);
  const [tab,setTab]=useState(()=>auditRequestId||auditCycleId||(typeof window!=="undefined"&&window.location.hash==="#control-review-cycle") ? 3 : 0);
  useEffect(()=>{
-  const followHash=()=>{if(window.location.hash==="#control-review-cycle")setTab(3);};
+  const followHash=()=>{if(window.location.hash==="#control-review-cycle")setTab(3);else if(window.location.hash==="#control-evidence")setTab(1);};
   window.addEventListener("hashchange",followHash);
   return()=>window.removeEventListener("hashchange",followHash);
  },[]);
@@ -167,6 +168,7 @@ function ControlDetailsContent() {
  );
  const projectsByRequirement=groupBy(projectLinks.filter(p=>single(p.cybersecurity_projects)),item=>item.requirement_id);
  const scheduleHref=`/audit-schedule?control=${control.id}`;
+ const irSection=isEcc&&!archived&&role!=='nca_external_auditor'?responsePlanMapping.find(entry=>entry.code===control.control_code)?.section:null;
  const evidenceHref=`/controls/${control.id}/evidence/new`;
  const periodicLabel=frequencyLabels[control.audit_frequency]??control.audit_frequency??'غير محدد';
  const goToTab=(index:number)=>{setTab(index);document.getElementById(`detail-tab-${index}`)?.focus();};
@@ -257,6 +259,7 @@ function ControlDetailsContent() {
       <p className="detail-official">{officialRequirement}</p>
       {showsCsccNumberingNote&&<p className="detail-hint">يظهر بند المعالجة الفورية للثغرات الحرجة في وثيقة 2026 بالرقم <bdi dir="ltr">2-1-9-3</bdi>. أُبقي رقم الضابط <bdi dir="ltr">2-9-1-3</bdi> في المنصة حفاظًا على الروابط إلى حين التحقق.</p>}
       {plan.requirements.length>0&&<details className="detail-disclosure"><summary>المتطلبات الفرعية المضمّنة</summary>{plan.requirements.map(r=><p className="detail-requirement" key={r.key}><bdi dir="ltr">{r.key}</bdi> {r.text}</p>)}</details>}
+      {irSection&&<p><Link className="detail-inline-link" href={`/incident-response?section=${irSection}`}>فتح البند في خطة الاستجابة للحوادث</Link></p>}
       <div className="detail-source"><a href={officialSource} target="_blank" rel="noreferrer">{archived?'وثيقة الإصدار السابق':'وثيقة الهيئة'} {frameworkLabel&&<>· <bdi dir="ltr">{frameworkLabel}</bdi></>}</a>
        {control.source_page&&<span>صفحة <bdi dir="ltr">{control.source_page}</bdi></span>}
        {isEcc&&<a href={eccImplementationGuideUrl} target="_blank" rel="noreferrer">الدليل الإرشادي</a>}

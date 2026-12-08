@@ -29,6 +29,7 @@ const navigation = [
   { href: "/tasks", label: "المهام اليومية", group: "العمليات السيبرانية", subgroup: "المهام والمشاريع" },
   { href: "/roadmap", label: "المشاريع السيبرانية", group: "العمليات السيبرانية", subgroup: "المهام والمشاريع", team: true },
   { href: "/assets", label: "سجل الأصول", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات", team: true },
+  { href: "/incident-response", label: "الاستجابة للحوادث", group: "العمليات السيبرانية" },
   { href: "/vulnerabilities", label: "سجل الثغرات", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات" },
   { href: "/risks", label: "سجل المخاطر", group: "المخاطر" },
   { href: "/third-parties", label: "مخاطر الأطراف الخارجية", group: "المخاطر", team: true },
