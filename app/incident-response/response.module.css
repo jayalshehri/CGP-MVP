@@ -1,0 +1,104 @@
+.page {
+  max-width: 1050px;
+  margin: auto;
+  color: #173d3b;
+  padding: clamp(12px, 3vw, 30px);
+  line-height: 1.7;
+}
+.page header {
+  border-inline-start: 4px solid #1b7669;
+  padding-inline-start: 18px;
+  margin-bottom: 18px;
+}
+.page h1 {
+  font-size: clamp(1.55rem, 3vw, 2.1rem);
+}
+.page h2 {
+  font-size: 1.22rem;
+}
+.page h3 {
+  font-size: 1.02rem;
+}
+.frame {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.tabs,
+.bar,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.tabs {
+  margin-block: 18px;
+}
+.card,
+.notice {
+  padding: clamp(14px, 3vw, 25px);
+  background: white;
+  border: 1px solid #cfdfdc;
+  border-radius: 14px;
+  margin-block: 14px;
+}
+.section,
+.row {
+  border-top: 1px solid #dfebe8;
+  padding-block: 12px;
+}
+.section p {
+  white-space: pre-line;
+}
+.row {
+  justify-content: space-between;
+}
+.page label {
+  display: grid;
+  gap: 4px;
+  margin-block: 7px;
+}
+.page input,
+.page textarea,
+.page select,
+.page button {
+  border: 1px solid #a9c7c1;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  padding: 7px 12px;
+  font: inherit;
+}
+.page button {
+  cursor: pointer;
+  margin-inline-end: 4px;
+}
+.page button[aria-pressed="true"],
+.page form button {
+  background: #165e54;
+  color: white;
+}
+.page textarea,
+.page input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.page textarea {
+  resize: vertical;
+}
+.page a {
+  color: #006456;
+  text-decoration: underline;
+}
+.page button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.page summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.page fieldset:disabled {
+  opacity: 0.7;
+}
