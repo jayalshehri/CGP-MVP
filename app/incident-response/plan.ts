@@ -35,3 +35,20 @@ export const mapping = [
   { code: "2-13-3-3", section: "escalation", title: "إبلاغ الهيئة بالحوادث" },
   { code: "2-13-4", section: "report", title: "المراجعة الدورية" },
 ] as const;
+
+export const stages = {
+  draft: "مسودة",
+  review: "قيد المراجعة",
+  committee: "بانتظار قرار اللجنة",
+  approved: "معتمدة",
+};
+
+export type Plan = {
+  version: number;
+  revision: number;
+  stage: keyof typeof stages;
+  sections: Body;
+  decision_ref: string | null;
+  decision_date: string | null;
+  next_review: string | null;
+};

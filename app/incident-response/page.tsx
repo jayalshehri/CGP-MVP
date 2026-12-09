@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { requireProfile, type UserRole } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { eccImplementationGuideUrl } from "@/lib/ecc-strategy-example";
-import { mapping, sections, template, type Body } from "./plan";
+import { mapping, sections, stages, template, type Body, type Plan } from "./plan";
 import {
   GuidedDrill,
   TaskList,
@@ -15,12 +15,6 @@ import {
 } from "./exercises";
 import styles from "./response.module.css";
 
-const stages = {
-  draft: "مسودة",
-  review: "قيد المراجعة",
-  committee: "بانتظار قرار اللجنة",
-  approved: "معتمدة",
-};
 const actions: Record<string, string> = {
   create: "إنشاء إصدار",
   save: "تعديل المسودة",
@@ -29,15 +23,6 @@ const actions: Record<string, string> = {
   return: "إعادة للتعديل",
   record: "توثيق قرار اللجنة",
   exercise: "تمرين مكتبي",
-};
-type Plan = {
-  version: number;
-  revision: number;
-  stage: keyof typeof stages;
-  sections: Body;
-  decision_ref: string | null;
-  decision_date: string | null;
-  next_review: string | null;
 };
 type Event = {
   ir_exercise_tasks: Improvement[];
@@ -97,6 +82,7 @@ export default function IncidentResponse() {
   const [role, setRole] = useState<UserRole>();
   const [selected, setSelected] = useState(0),
     [tab, setTab] = useState<number>(0);
+  const [downloading, setDownloading] = useState(false);
   const [editing, setEditing] = useState(false),
     [draft, setDraft] = useState<Body>(template);
   const [note, setNote] = useState(""),
@@ -241,28 +227,39 @@ export default function IncidentResponse() {
       setStartKey("");
     }
   }
-  function downloadPlan(item: Plan) {
-    const lines = [
-      "خطة الاستجابة للحوادث السيبرانية",
-      "الإصدار " + item.version + " · " + stages[item.stage],
-    ];
-    if (item.decision_ref)
-      lines.push(
-        "مرجع قرار اللجنة: " + item.decision_ref + " · " + item.decision_date,
-        "المراجعة القادمة: " + item.next_review,
-      );
-    for (const section of sections)
-      lines.push("", section.label, item.sections[section.key]);
-    const url = URL.createObjectURL(
-      new Blob(["\uFEFF" + lines.join("\r\n")], {
-        type: "text/plain;charset=utf-8",
-      }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "Madar-IRP-v" + item.version + "-" + item.stage + ".txt";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  async function downloadPlan(item: Plan) {
+    setDownloading(true);
+    setMessage("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) throw new Error("سجّل الدخول مجددًا لتنزيل الخطة.");
+      const query = new URLSearchParams({
+        version: String(item.version),
+        revision: String(item.revision),
+      });
+      const response = await fetch(`/incident-response/pdf?${query}`, {
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+        cache: "no-store",
+      });
+      if (response.status === 409) {
+        throw new Error("تغيّرت النسخة المعروضة. حدّث الصفحة ثم نزّل الخطة.");
+      }
+      if (!response.ok || response.headers.get("content-type") !== "application/pdf") {
+        throw new Error("تعذّر تنزيل الخطة. أعد المحاولة.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Madar-IRP-v${item.version}-${item.stage}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "تعذّر تنزيل الخطة.");
+    } finally {
+      setDownloading(false);
+    }
   }
   const choose = (version: number) => {
     setSelected(version);
@@ -309,7 +306,7 @@ export default function IncidentResponse() {
             <label>
               الإصدار المعروض{" "}
               <select
-                disabled={editing}
+                disabled={editing || downloading}
                 value={plan.version}
                 onChange={(e) => choose(Number(e.target.value))}
               >
@@ -324,8 +321,8 @@ export default function IncidentResponse() {
               </select>
             </label>
             {!editing && (
-              <button onClick={() => downloadPlan(plan)}>
-                تنزيل نسخة الخطة
+              <button type="button" disabled={downloading} onClick={() => void downloadPlan(plan)}>
+                {downloading ? "جارٍ تجهيز الملف…" : "تنزيل الخطة (PDF)"}
               </button>
             )}
             {canWork && plan.stage === "approved" && (
