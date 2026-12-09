@@ -16,6 +16,7 @@ do $$
 declare
   d uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); p public.ir_plan_versions;
   email_drill uuid := gen_random_uuid();
+  voice_drill uuid := gen_random_uuid();
   recorded bigint; step_data jsonb; i integer;
 begin
   perform set_config('request.jwt.claim.sub',current_setting('ir_test.cybersecurity_team'),true);
@@ -51,6 +52,17 @@ begin
   if not exists(select from public.ir_drills d2 join public.ir_plan_events e on e.id=d2.event_id
       where d2.id=email_drill and e.note like 'تمرين تسرّب بيانات عبر البريد%' and e.note like '%Email decision 2%')
     then raise exception 'incorrect email report'; end if;
+  perform public.ir_drill_action(voice_drill,'start',jsonb_build_object('version',p.version,'revision',p.revision,'scenario','executive_impersonation'));
+  if not exists(select from public.ir_drills where id=voice_drill and scenario='executive_impersonation' and playbook like '%سجل المالية%')
+    then raise exception 'incorrect voice exercise'; end if;
+  for i in 0..2 loop
+    perform public.ir_drill_action(voice_drill,'step',jsonb_build_object('step',i,'participants','Finance and IR','answer',
+      jsonb_build_object('prompt','Payment decision '||i,'authority','Finance lead','decision','Record ledger state','escalation','IR lead')));
+  end loop;
+  perform public.ir_drill_action(voice_drill,'finish','{"step":3,"result":"verified simulated hold"}');
+  if not exists(select from public.ir_drills d2 join public.ir_plan_events e on e.id=d2.event_id
+      where d2.id=voice_drill and e.note like 'تمرين انتحال مسؤول تنفيذي بالصوت%' and e.note like '%Payment decision 2%' and e.note like '%verified simulated hold%')
+    then raise exception 'incorrect voice report'; end if;
   perform set_config('request.jwt.claim.sub',current_setting('ir_test.control_owner'),true);
   if exists(select from public.ir_drills where id=d) or exists(select from public.ir_exercise_tasks where id=t)
     then raise exception 'restricted data exposed'; end if;
