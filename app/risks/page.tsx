@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useState } from "react";
 import { AssuranceSection, RiskAssurance } from "@/components/Assurance";
 import { Area, Badge, DateCell, Drawer, Editor, Entry, Facts, Group, Input, RegisterScreen, Select, assetOptions, errorMessage, nullable, number, optionsFrom, opts, str, ui, useRegister, type RecordRow } from "@/components/registers/RegisterUI";
+import { requireProfile } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
 import { riyadhIsoDate, formatRiyadhDate } from "@/lib/dates";
 import { isRiskTreatmentOverdue, riskNeedsAction } from "@/lib/operations-followup";
 import { NFCRM_RISK, riskLevel, likelihoodValues, recordId } from "@/lib/register-methods";
@@ -17,10 +19,10 @@ type Risk = RecordRow & RiskExportRow & {
   risk_title:string|null; risk_status:string; asset_id:number|null; treatment_result:string|null; decision_review_date:string|null;
 };
 type Action = "edit"|"measure"|"treatment"|"accept"|"close"|"reopen";
-type Mode = "details"|"matrix"|"override"|Action;
+type Mode = "details"|"delete"|"matrix"|"override"|Action;
 const states:Record<string,string>={open:"مفتوح",treatment_in_progress:"قيد المعالجة",accepted:"مقبول",closed:"مغلق"};
 const title=(r:Risk)=>r.risk_title||r.risk_description.slice(0,86)+(r.risk_description.length>86?"…":"");
-const headings:Record<Mode,string>={details:"",edit:"تعديل بيانات الخطر",measure:"تقييم الخطر",treatment:"خطة المعالجة",accept:"توثيق قرار القبول",close:"إغلاق الخطر",reopen:"إعادة فتح الخطر",matrix:"تحليل المخاطر",override:"مراجعة التصنيف الكامن"};
+const headings:Record<Mode,string>={details:"",delete:"تأكيد حذف الخطر",edit:"تعديل بيانات الخطر",measure:"تقييم الخطر",treatment:"خطة المعالجة",accept:"توثيق قرار القبول",close:"إغلاق الخطر",reopen:"إعادة فتح الخطر",matrix:"تحليل المخاطر",override:"مراجعة التصنيف الكامن"};
 const tones:Record<string,string>={"منخفض جدًا":"veryLow","منخفض":"low","متوسط":"medium","مرتفع":"high","كارثي":"critical","حرج":"critical"};
 const thresholds=["منخفض جدًا","منخفض","متوسط","مرتفع","كارثي"];
 const needs=(r:Risk)=>r.inherent_score===null&&riskNeedsAction(r);
@@ -113,7 +115,7 @@ function RiskRegister(){
   const proposed=suggested?.mode==="accept"&&!allowAccept?null:suggested;
   const refs=assetOptions(register.assets);
   async function save(data:FormData){
-    if(!mode||mode==="matrix"||mode==="details"||!chosen)return;
+    if(!mode||mode==="matrix"||mode==="details"||mode==="delete"||!chosen)return;
     const payload:Record<string,unknown>={};
     if(mode==="edit"){
       Object.assign(payload,{risk_title:str(data,"title"),risk_scope:str(data,"scope"),risk_owner:str(data,"owner"),risk_description:str(data,"description"),identification_date:str(data,"identified"),notes:nullable(data,"notes")});
@@ -151,6 +153,32 @@ function RiskRegister(){
     setBusy(true);setError("");
     try{const next=await register.save(payload,chosen);start("details",next.id);setNotice("تم حفظ الخطر.");}
     catch(e){setError(errorMessage(e));}finally{setBusy(false);}
+  }
+  async function deleteRisk() {
+    if (!chosen || register.role !== "admin" || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await requireProfile(["admin"]);
+      const result = await supabase.from("cyber_risks").delete()
+        .eq("id", chosen.id).eq("updated_at", chosen.updated_at).select("id").maybeSingle();
+      if (result.error?.code === "23503") {
+        setError("تعذر الحذف لوجود سجلات مرتبطة بهذا الخطر. راجع الارتباطات في تفاصيله.");
+        return;
+      }
+      if (result.error) throw result.error;
+      if (result.data?.id !== chosen.id) {
+        setError("تعذر حذف هذه النسخة. حدّث السجل وتحقق من بيانات الخطر وصلاحية الحذف.");
+        return;
+      }
+      dismiss();
+      setNotice(`تم حذف الخطر ${chosen.risk_code}.`);
+      register.reload();
+    } catch {
+      setError("تعذر تأكيد الحذف. حدّث السجل وتحقق من الاتصال وصلاحية الحذف.");
+    } finally {
+      setBusy(false);
+    }
   }
   const exportRows=(r:Risk[],scope:string)=>downloadRiskRegister(`CGP-Risk-${now}.xlsx`,r,scope,now);
   return <RegisterScreen key={`${riskId??""}|${assetId??""}|${focus??""}`} title="سجل مخاطر الأمن السيبراني"
@@ -202,6 +230,7 @@ function RiskRegister(){
             {canClose(chosen)&&proposed?.mode!=="close"&&<button className={ui.secondary} onClick={()=>start("close")}>إغلاق الخطر</button>}
           </>}
         </div></details>
+        {register.role==="admin"&&<button type="button" className={`${ui.secondary} ${style.deleteAction}`} onClick={()=>start("delete")}>حذف الخطر</button>}
       </div>}
       <div className={style.topline}><strong>مالك الخطر</strong><span>{chosen.risk_owner}</span><strong>الموعد القادم</strong><DateCell value={due(chosen)} late={overdue(chosen)}/></div>
       <Group label="١. الخطر الكامن" open><Facts entries={[
@@ -224,7 +253,15 @@ function RiskRegister(){
         <RiskAssurance riskId={chosen.id} nfcrm={chosen.risk_method===NFCRM_RISK} reviewEnabled={!locked&&!!chosen.inherent_score&&hasTreatment(chosen)} onReviewed={register.reload}/>
       </AssuranceSection>
     </Drawer>}
-    {mode&&mode!=="matrix"&&mode!=="details"&&chosen&&<Drawer title={mode==="measure"?(stage==="residual"?"تقييم الخطر المتبقي":"تقييم الخطر الكامن"):headings[mode]} subtitle={chosen?.risk_code} busy={busy} close={dismiss}>
+    {mode==="delete"&&chosen&&register.role==="admin"&&<Drawer title={headings.delete} subtitle={chosen.risk_code} busy={busy} close={()=>start("details")}>
+      <p>هل تريد حذف «{title(chosen)}»؟ سيُحذف الخطر وسجل أحداثه نهائيًا.</p>
+      {error&&<p className={ui.danger} role="alert">{error}</p>}
+      <div className={ui.actions}>
+        <button type="button" className={ui.secondary} disabled={busy} onClick={()=>start("details")}>إلغاء</button>
+        <button type="button" className={`${ui.secondary} ${style.deleteAction}`} disabled={busy} onClick={deleteRisk}>{busy?"جارٍ الحذف…":"تأكيد الحذف النهائي"}</button>
+      </div>
+    </Drawer>}
+    {mode&&mode!=="matrix"&&mode!=="details"&&mode!=="delete"&&chosen&&<Drawer title={mode==="measure"?(stage==="residual"?"تقييم الخطر المتبقي":"تقييم الخطر الكامن"):headings[mode]} subtitle={chosen?.risk_code} busy={busy} close={dismiss}>
       {(mode==="treatment" || mode==="measure") && <RiskSteps active={mode==="treatment" ? 2 : stage==="residual" ? 3 : 1}/>}
       <Editor submit={save} busy={busy} close={()=>start("details",chosen.id)} error={error} label="حفظ التحديث">
         {mode==="edit"&&<div className={ui.fields}>
