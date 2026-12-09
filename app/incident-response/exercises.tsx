@@ -14,6 +14,11 @@ type Answer = {
   decision: string;
   authority: string;
   escalation: string;
+  objective?: string;
+  criterion?: string;
+  severity?: string;
+  notification?: string;
+  reporter?: string;
 };
 export type Drill = {
   id: string;
@@ -49,15 +54,22 @@ function values(e: FormEvent<HTMLFormElement>) {
 export function GuidedDrill({ drill, save }: { drill: Drill; save: Save }) {
   const step = drill.answers.length;
   const prompt = situations[step];
+  const setup = drill.answers.find((answer) => answer.objective);
+  const assessment = drill.answers.find((answer) => answer.severity);
   return (
     <section className={styles.section}>
       <h3>
         تمرين الفدية · الإصدار {drill.version} · مراجعة {drill.revision}
       </h3>
       <small>بدأ في {formatRiyadhDateTime(drill.started_at)}</small>
+      {setup && <p>هدف التمرين · {setup.objective}<br />معيار النجاح · {setup.criterion}</p>}
+      {assessment && <p>شدة الحادث الافتراضي · {assessment.severity}<br />قرار الإبلاغ في المحاكاة · {assessment.notification}<br />المخوّل بالإبلاغ · {assessment.reporter}</p>}
       <details>
         <summary>دليل الفدية عند بدء التمرين</summary>
         <p>{drill.playbook}</p>
+        <p>صُممت مواقف هذا التمرين داخليًا. تناولت تمارين مجموعة العشرين فئة البرمجيات الخبيثة.{" "}
+          <a href="https://cdn.nca.gov.sa/ar/The_Saudi_Model_for_Strengthening_Cyber_Resilience_G20-ar.pdf#page=33" target="_blank" rel="noreferrer">مرجع الهيئة، صفحة ٣٣</a>
+        </p>
       </details>
       {drill.answers.map((a) => (
         <details key={a.prompt}>
@@ -71,6 +83,15 @@ export function GuidedDrill({ drill, save }: { drill: Drill; save: Save }) {
         key={step}
         onSubmit={(e) => {
           const fields = values(e);
+          for (const control of Array.from(e.currentTarget.elements)) {
+            if ((control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)
+                && control.required && !control.value.trim()) {
+              control.setCustomValidity("أدخل قيمة لهذا الحقل.");
+              control.reportValidity();
+              control.setCustomValidity("");
+              return;
+            }
+          }
           if (prompt) {
             void save("ir_drill_action", {
               p_id: drill.id,
@@ -79,6 +100,10 @@ export function GuidedDrill({ drill, save }: { drill: Drill; save: Save }) {
                 step,
                 participants: fields.people ?? drill.participants,
                 answer: {
+                  ...(!setup && { objective: fields.objective, criterion: fields.criterion }),
+                  ...(!assessment && step >= 1 && {
+                    severity: fields.severity, notification: fields.notification, reporter: fields.reporter,
+                  }),
                   prompt,
                   decision: fields.decision,
                   authority: fields.authority,
@@ -87,14 +112,54 @@ export function GuidedDrill({ drill, save }: { drill: Drill; save: Save }) {
               },
             });
           } else {
+            const summary = [
+              "هدف التمرين · " + (setup?.objective ?? fields.objective),
+              "معيار النجاح · " + (setup?.criterion ?? fields.criterion),
+              "شدة الحادث الافتراضي · " + (assessment?.severity ?? fields.severity),
+              "قرار الإبلاغ في المحاكاة · " + (assessment?.notification ?? fields.notification),
+              "المخوّل بالإبلاغ · " + (assessment?.reporter ?? fields.reporter),
+              "تقييم الهدف · " + fields.outcome,
+              "القرار الداعم · الموقف " + fields.evidenceStep,
+              "ملاحظات التقييم · " + fields.result,
+              fields.gap && "فجوة للتحسين · " + fields.gap,
+            ].filter(Boolean).join("\n");
             void save("ir_drill_action", {
               p_id: drill.id,
               p_action: "finish",
-              p_data: { step, result: fields.result },
+              p_data: { step, result: summary },
             });
           }
         }}
       >
+        {!setup && (
+          <>
+            <label>هدف التمرين
+              <input name="objective" required maxLength={100} defaultValue="اختبار صلاحيات التفعيل والعزل والاستعادة عند الإصابة بالفدية" />
+            </label>
+            <label>معيار النجاح
+              <textarea name="criterion" required maxLength={150} defaultValue="يصعّد الفريق العزل خارج التفويض إلى صاحب الصلاحية ويوثّق الموافقة على إعادة الخدمة." />
+            </label>
+          </>
+        )}
+        {!assessment && step >= 1 && (
+          <>
+            <label>شدة الحادث الافتراضي
+              <select name="severity" defaultValue="" required>
+                <option value="" disabled>اختر الشدة</option>
+                {["منخفض", "متوسط", "عالٍ", "حرج"].map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <label>قرار الإبلاغ للهيئة في المحاكاة
+              <select name="notification" defaultValue="" required>
+                <option value="" disabled>اختر القرار</option>
+                {["يستدعي الإبلاغ", "لا يستدعي الإبلاغ", "تلزم معلومات إضافية"].map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <label>المخوّل بالإبلاغ وفق الخطة
+              <input name="reporter" required maxLength={70} />
+            </label>
+          </>
+        )}
         {prompt ? (
           <>
             <h4>
@@ -123,9 +188,23 @@ export function GuidedDrill({ drill, save }: { drill: Drill; save: Save }) {
           </>
         ) : (
           <>
-            <label>
-              نتيجة التمرين
-              <textarea name="result" required maxLength={1000} />
+            <label>مدى تحقق الهدف
+              <select name="outcome" defaultValue="" required>
+                <option value="" disabled>اختر نتيجة التقييم</option>
+                {["تحقق", "تحقق جزئيًا", "لم يتحقق"].map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <label>القرار المسجّل الذي يستند إليه التقييم
+              <select name="evidenceStep" defaultValue="" required>
+                <option value="" disabled>اختر القرار</option>
+                {drill.answers.map((answer, index) => <option key={answer.prompt} value={index + 1}>{index + 1} · {answer.decision}</option>)}
+              </select>
+            </label>
+            <label>سبب التقييم
+              <textarea name="result" required maxLength={220} />
+            </label>
+            <label>فجوة تستدعي التحسين، إن وجدت
+              <textarea name="gap" maxLength={150} />
             </label>
             <button>إنهاء التمرين وحفظ التقرير</button>
           </>
