@@ -33,6 +33,7 @@ const navigation = [
   { href: "/incident-response", label: "الاستجابة للحوادث", group: "العمليات السيبرانية" },
   { href: "/vulnerabilities", label: "سجل الثغرات", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات" },
   { href: "/risks", label: "سجل المخاطر", group: "المخاطر" },
+  { href: "/third-parties/assessments", label: "تقييم مخاطر الخدمات الخارجية", group: "المخاطر", team: true },
   { href: "/third-parties", label: "مخاطر الأطراف الخارجية", group: "المخاطر", team: true },
   { href: "/evidence", label: "سجل الأدلة", group: "الامتثال", auditor: true },
   { href: "/review", label: "مراجعة الأدلة", group: "الامتثال", team: true },
