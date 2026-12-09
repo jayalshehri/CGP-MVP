@@ -338,9 +338,9 @@ export function Tests({
 }) {
   const [open, setOpen] = useState(false),
     [elapsed, setElapsed] = useState(""),
-    [met, setMet] = useState(true);
+    [result, setResult] = useState("");
   const rto = Number(plan.body.rto);
-  const gap = !met || (elapsed !== "" && Number(elapsed) > rto);
+  const gap = result === "no" || (elapsed !== "" && Number(elapsed) > rto);
   const dr = tests.find((t) => t.kind !== "استمرارية التشغيل");
   let next = "";
   if (dr) {
@@ -356,7 +356,11 @@ export function Tests({
           <button
             className={s.primary}
             disabled={!(rto > 0)}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setResult("");
+              setElapsed("");
+              setOpen(true);
+            }}
           >
             تسجيل اختبار
           </button>
@@ -382,10 +386,9 @@ export function Tests({
           className={s.form}
           onSubmit={async (e) => {
             const data = formData(e);
-            if (await act("test", { ...data, met })) {
+            if (result !== "yes" && result !== "no") return;
+            if (await act("test", { ...data, met: result === "yes" })) {
               setOpen(false);
-              setElapsed("");
-              setMet(true);
             }
           }}
         >
@@ -422,9 +425,11 @@ export function Tests({
           <label>
             نتيجة التحقق من معايير القبول
             <select
-              value={met ? "yes" : "no"}
-              onChange={(e) => setMet(e.target.value === "yes")}
+              required
+              value={result}
+              onChange={(e) => setResult(e.target.value)}
             >
+              <option value="" disabled>اختر النتيجة</option>
               <option value="yes">تحققت المعايير</option>
               <option value="no">توجد فجوة</option>
             </select>
