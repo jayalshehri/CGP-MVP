@@ -4,11 +4,31 @@ import { useState, type FormEvent } from "react";
 import { formatRiyadhDateTime } from "@/lib/dates";
 import styles from "./response.module.css";
 
-const situations = [
-  "أبلغ المناوب عن تشفير ملفات بعد الدوام. كيف تتحققون من الأثر، ومن يقرر تفعيل الخطة؟",
-  "امتد الأثر إلى خادم خارج تفويض العزل. من يملك القرار، وكيف تصلون إلى البديل إذا تعذر التواصل معه؟",
-  "أصبحت نسخة الاستعادة جاهزة. ما الذي تتحققون منه قبل إعادة الخدمة، ومن يوافق على تشغيلها؟",
-];
+export const drillScenarios = {
+  ransomware: {
+    title: "تمرين الفدية",
+    category: "البرمجيات الخبيثة",
+    objective: "اختبار صلاحيات التفعيل والعزل والاستعادة عند الإصابة بالفدية",
+    criterion: "يصعّد الفريق العزل خارج التفويض إلى صاحب الصلاحية ويوثّق الموافقة على إعادة الخدمة.",
+    situations: [
+      "أبلغ المناوب عن تشفير ملفات بعد الدوام. كيف تتحققون من الأثر، ومن يقرر تفعيل الخطة؟",
+      "امتد الأثر إلى خادم خارج تفويض العزل. من يملك القرار، وكيف تصلون إلى البديل إذا تعذر التواصل معه؟",
+      "أصبحت نسخة الاستعادة جاهزة. ما الذي تتحققون منه قبل إعادة الخدمة، ومن يوافق على تشغيلها؟",
+    ],
+  },
+  email_disclosure: {
+    title: "تمرين تسرّب بيانات عبر البريد",
+    category: "اختراق البيانات",
+    objective: "التحقق من تسليم الملف وتحديد نطاق التسرّب وتنسيق الاحتواء والإبلاغ",
+    criterion: "يوثّق الفريق حالة التسليم من السجلات، ويحدد البيانات والمستلمين، ويشرك مكتب البيانات، ويسند قرار الإغلاق إلى دليل.",
+    situations: [
+      "أصدر نظام منع تسرب البيانات تنبيهًا عن ملف مقيّد موجّه إلى بريد خارجي. لا يوضح التنبيه إن كانت الرسالة حُجبت. ما السجلات التي تطلبونها، وكيف تميّزون بين محاولة الإرسال والتسليم؟",
+      "أظهر سجل بوابة البريد في المحاكاة أن الرسالة سُلّمت إلى نطاق خارجي. يؤكد مالك البيانات أن الملف يحوي بيانات موظفين وأن المشاركة غير معتمدة. كيف تحددون نطاق الأثر وشدته، ومن يشرك مكتب البيانات، وكيف توثّقون قرار الإبلاغ؟",
+      "أفاد المستلم بأنه حذف النسخة. ما الأدلة المتاحة للتحقق من الاحتواء، وما الذي يبقى غير مؤكد؟ من يملك قرار الإغلاق، وما التحسين الذي يمنع تكرار الحادث؟",
+    ],
+  },
+};
+export type DrillScenario = keyof typeof drillScenarios;
 type Answer = {
   prompt: string;
   decision: string;
@@ -24,6 +44,7 @@ export type Drill = {
   id: string;
   version: number;
   revision: number;
+  scenario: DrillScenario;
   participants: string;
   started_at: string;
   playbook: string;
@@ -53,21 +74,22 @@ function values(e: FormEvent<HTMLFormElement>) {
 
 export function GuidedDrill({ drill, save }: { drill: Drill; save: Save }) {
   const step = drill.answers.length;
+  const { title, category, objective, criterion, situations } = drillScenarios[drill.scenario];
   const prompt = situations[step];
   const setup = drill.answers.find((answer) => answer.objective);
   const assessment = drill.answers.find((answer) => answer.severity);
   return (
     <section className={styles.section}>
       <h3>
-        تمرين الفدية · الإصدار {drill.version} · مراجعة {drill.revision}
+        {title} · الإصدار {drill.version} · مراجعة {drill.revision}
       </h3>
       <small>بدأ في {formatRiyadhDateTime(drill.started_at)}</small>
       {setup && <p>هدف التمرين · {setup.objective}<br />معيار النجاح · {setup.criterion}</p>}
       {assessment && <p>شدة الحادث الافتراضي · {assessment.severity}<br />قرار الإبلاغ في المحاكاة · {assessment.notification}<br />المخوّل بالإبلاغ · {assessment.reporter}</p>}
       <details>
-        <summary>دليل الفدية عند بدء التمرين</summary>
+        <summary>دليل الاستجابة عند بدء التمرين</summary>
         <p>{drill.playbook}</p>
-        <p>صُممت مواقف هذا التمرين داخليًا. تناولت تمارين مجموعة العشرين فئة البرمجيات الخبيثة.{" "}
+        <p>صُممت مواقف هذا التمرين داخليًا. تناولت تمارين مجموعة العشرين فئة {category}.{" "}
           <a href="https://cdn.nca.gov.sa/ar/The_Saudi_Model_for_Strengthening_Cyber_Resilience_G20-ar.pdf#page=33" target="_blank" rel="noreferrer">مرجع الهيئة، صفحة ٣٣</a>
         </p>
       </details>
@@ -134,10 +156,10 @@ export function GuidedDrill({ drill, save }: { drill: Drill; save: Save }) {
         {!setup && (
           <>
             <label>هدف التمرين
-              <input name="objective" required maxLength={100} defaultValue="اختبار صلاحيات التفعيل والعزل والاستعادة عند الإصابة بالفدية" />
+              <input name="objective" required maxLength={100} defaultValue={objective} />
             </label>
             <label>معيار النجاح
-              <textarea name="criterion" required maxLength={150} defaultValue="يصعّد الفريق العزل خارج التفويض إلى صاحب الصلاحية ويوثّق الموافقة على إعادة الخدمة." />
+              <textarea name="criterion" required maxLength={150} defaultValue={criterion} />
             </label>
           </>
         )}
