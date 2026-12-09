@@ -5,6 +5,9 @@ const scriptPolicy = process.env.NODE_ENV === "development"
   : "script-src 'self' 'unsafe-inline'";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: {
+    "/incident-response/pdf": ["./app/incident-response/pdf/fonts/*.woff"],
+  },
   async redirects() {
     return [
       { source: "/data-governance", destination: "/data-governance/nudee-dashboard", permanent: false },

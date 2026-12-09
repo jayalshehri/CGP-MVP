@@ -10,6 +10,7 @@
     "qa": "node scripts/qa-smoke.mjs"
   },
   "dependencies": {
+    "@react-pdf/renderer": "4.9.2",
     "@supabase/supabase-js": "2.112.4",
     "diff": "8.0.3",
     "docx-preview": "0.3.7",

@@ -102,3 +102,16 @@
 .page fieldset:disabled {
   opacity: 0.7;
 }
+
+.bar {
+  align-items: flex-end;
+}
+.bar label,
+.bar button {
+  margin: 0;
+}
+.bar select,
+.bar button {
+  box-sizing: border-box;
+  min-height: 44px;
+}
