@@ -3,7 +3,10 @@ import { createClient } from "npm:@supabase/supabase-js@2.112.4";
 // Route QA invitations only to the stable branch preview, never production.
 const PROD_ORIGIN = "https://cgp-mvp-grc13.vercel.app";
 const NUDEE_QA_ORIGIN = "https://cgp-mvp-git-feature-nudee-evidence-workflow-grc13.vercel.app";
-const isNudeeQA = new URL(Deno.env.get("SUPABASE_URL")!).hostname === "lkozjnpfufdpzqtzdxhe.supabase.co";
+const projectHost = new URL(Deno.env.get("SUPABASE_URL")!).hostname;
+const isNudeeQA = projectHost === "lkozjnpfufdpzqtzdxhe.supabase.co";
+const isMadarProduction = projectHost === "ahfindosbawqfvhbcplq.supabase.co";
+const madarOrigin = "https://cgp-mvp.vercel.app";
 const allowedOrigin = isNudeeQA
   ? NUDEE_QA_ORIGIN
   : (Deno.env.get("CGP_APP_ORIGIN")?.replace(/\/+$/, "") || PROD_ORIGIN);
@@ -12,7 +15,7 @@ const allowedOrigin = isNudeeQA
 const qaPreviewOrigin = /^https:\/\/cgp-[a-z0-9]+-grc13\.vercel\.app$/;
 function corsFor(req: Request) {
   const origin = req.headers.get("Origin") || "";
-  const corsOrigin = origin === allowedOrigin || (isNudeeQA && qaPreviewOrigin.test(origin))
+  const corsOrigin = origin === allowedOrigin || (isMadarProduction && origin === madarOrigin) || (isNudeeQA && qaPreviewOrigin.test(origin))
     ? origin : allowedOrigin;
   return {
     "Access-Control-Allow-Origin": corsOrigin,
