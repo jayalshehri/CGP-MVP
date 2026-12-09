@@ -576,6 +576,11 @@ export default function IncidentResponse() {
                     <p>{drillScenarios.email_disclosure.situations[0]}</p>
                     <button disabled={busy} onClick={() => void startDrill("email_disclosure")}>ابدأ تمرين تسرّب البيانات</button>
                   </section>
+                  <section className={styles.section}>
+                    <h3>{drillScenarios.executive_impersonation.title}</h3>
+                    <p>{drillScenarios.executive_impersonation.objective}</p>
+                    <button disabled={busy} onClick={() => void startDrill("executive_impersonation")}>ابدأ تمرين الانتحال الصوتي</button>
+                  </section>
                   {data?.drills
                     .filter((d) => d.version === plan.version)
                     .map((d) => (
