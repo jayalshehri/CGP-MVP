@@ -1,5 +1,8 @@
 "use client";
 
+import { ServiceReviewFields, RegisterLink, reviewReport, ratingLabel } from "./service-review-fields";
+import { newServiceReview, product, submissionIssue } from "@/lib/service-review";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { requireProfile } from "@/lib/auth";
@@ -102,6 +105,7 @@ function AssessmentReport({a,party}:{a:Assessment;party:Party}){
       ["الحالة",a.state==="draft"?"مسودة":a.state==="submitted"?"بانتظار القرار":"صدر القرار"],["سيناريو الخطر",a.scenario],
       ["الخطر الكامن",score(a.inherent_score)],["المتبقي المتوقع",score(a.expected_score)],["المتبقي بعد التحقق",score(a.verified_score)],
       ["القرار",decisions[a.decision??""]],["صاحب الصلاحية",a.decision_authority],["مرجع القرار",a.decision_reference],["مبرر القرار",a.decision_reason],
+      ...(a.scope.service_review?reviewReport(a.scope.service_review):[]),
       ["تاريخ القرار",a.decided_at?formatRiyadhDateTime(a.decided_at):null],["المراجعة القادمة",a.review_due]
     ];
     const list=doc.createElement("dl");
@@ -117,6 +121,11 @@ const missingRole="tprm_role";
 function messageFor(e:unknown){
   const textValue=e instanceof Error?e.message:e&&typeof e==="object"&&"message" in e?String(e.message):"";
   const errors:Record<string,string>={
+    service_review_scope:"أكمل نطاق المشروع وأثر الانقطاع قبل إرسال التقييم.",
+    service_review_criteria:"حدّد نتيجة كل معيار ومرجع الدليل أو سبب عدم الانطباق أو الاستكمال.",
+    service_review_risk:"أكمل السيناريو والدرجات ومبررها. عند تقدير المتبقي سجّل دليل التحقق، وعند تحديد معالجة سجّل مسؤولها وموعدها.",
+    service_review_decision:"تتطلب الموافقة تحقق المعايير والأدلة وقياس المتبقي لكل سيناريو. أعد التقييم أو سجّل القرار المناسب.",
+    service_review_link:"تحقق من رقم الخطر المرتبط في سجل المخاطر.",
     [missingRole]:"لا تملك صلاحية تنفيذ هذا الإجراء.",
     tpra_web_scope:"حدّد موقع الخدمة أو اختر «لا ينطبق»، ثم أكّد النطاق قبل الإرسال.",
     tpra_company_website:"أدخل رابطًا صحيحًا لموقع الشركة يبدأ بـ https:// أو http://.",
@@ -168,6 +177,8 @@ async function write<T extends RecordRow>(table:string, values:Record<string,unk
 }
 
 export default function ThirdPartiesPage(){
+  const assessmentTab=usePathname()==="/third-parties/assessments";
+  const [pick,setPick]=useState(false);
   const [parties,setParties]=useState<Party[]>([]),[assessments,setAssessments]=useState<Assessment[]>([]);
   const [account,setAccount]=useState<{id:string;role:string}|null>(null);
   const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState(false),[revision,setRevision]=useState(0);
@@ -225,7 +236,7 @@ export default function ThirdPartiesPage(){
         service_stage:str(d,"stage"),contract_reference:nullable(d,"contract"),
         contract_number:nullable(d,"contractNumber"),contract_signed_on:nullable(d,"signedOn"),contract_document_ref:nullable(d,"signedDoc"),
         business_unit:nullable(d,"unit"),business_purpose:nullable(d,"purpose"),service_criticality:nullable(d,"criticality"),external_contact:nullable(d,"contact") },mode==="edit"?chosen:undefined);
-      afterService(next);begin("details",next.id);setNotice("تم حفظ بيانات الخدمة.");
+      afterService(next);begin(assessmentTab&&mode==="new"&&next.service_stage!=="ended"?"assess":"details",next.id);setNotice("تم حفظ بيانات الخدمة.");
     }catch(e){setError(messageFor(e));}finally{setBusy(false);}
   }
   async function saveAssessment(data:FormData, scope:Scope, submit:boolean){
@@ -236,6 +247,10 @@ export default function ThirdPartiesPage(){
     }
     if(submit&&(!scopeComplete(scope)||!number(data,"il")||!number(data,"ii")||!str(data,"scenario")||!str(data,"ir"))){
       setError("أكمل نطاق الخدمة والسيناريو والاحتمالية والأثر قبل الإرسال.");return;
+    }
+    if(submit&&scope.service_review){
+      const issue=submissionIssue(scope.service_review);
+      if(issue){setError(issue);return;}
     }
     const payload:Record<string,unknown>={
       scope:{...scope,service_url:checkedUrl(scope.service_url)??undefined},review_trigger:nullable(data,"cycle"),trigger_reference:nullable(data,"triggerRef"),scenario:nullable(data,"scenario"),inherent_likelihood:number(data,"il"),inherent_impact:number(data,"ii"),
@@ -265,9 +280,9 @@ export default function ThirdPartiesPage(){
     }catch(e){setError(messageFor(e));}finally{setBusy(false);}
   }
 
-  return <RegisterScreen section="المخاطر" title="سجل تقييم مخاطر الأطراف الخارجية"
+  return <RegisterScreen section="المخاطر" title={assessmentTab?"تقييم مخاطر الخدمات الخارجية":"سجل تقييم مخاطر الأطراف الخارجية"}
     rows={rows} loading={loading} error={loadError} reload={()=>{setLoading(true);setRevision(v=>v+1);}} notice={notice}
-    add={account?.role==="admin"?{label:"إضافة خدمة خارجية",run:()=>begin("new",null)}:undefined}
+    add={account?.role==="admin"?{label:assessmentTab?"بدء تقييم خدمة":"إضافة خدمة خارجية",run:()=>assessmentTab?setPick(true):begin("new",null)}:undefined}
     searchHint="اسم الطرف أو الخدمة أو المالك أو مرجع العقد"
     searchText={r=>[r.name,r.service,r.company_website,r.assessment?.scope.service_url,r.relationship_owner,r.service_code,r.contract_reference,r.contract_number].join(" ")}
     quick={[{key:"pre",label:"قبل التعاقد",match:r=>r.service_stage==="pre_contract"},{key:"pending",label:"بانتظار القرار",match:r=>r.assessment?.state==="submitted"},
@@ -277,14 +292,33 @@ export default function ThirdPartiesPage(){
       {label:"الحالة أو القرار",options:optionsFrom(rows,scopedStatus),value:scopedStatus}]}
     columns={[
       {label:"الطرف والخدمة",view:r=><><Entry title={r.service} code={r.service_code??`سجل سابق ${r.id}`} open={()=>begin("details",r.id)}/><span className={ui.small}>{r.name}</span>{r.company_website&&<span className={ui.small}><Website value={r.company_website}/></span>}</>},
+      ...(assessmentTab?[{label:"السيناريوهات",view:(r:TableRow)=>r.assessment?.scenario?1+(r.assessment.scope.service_review?.risks.length??0):"—"},
+        {label:"الخطر الكامن الأساسي",view:(r:TableRow)=>r.assessment?.inherent_score!=null?score(r.assessment.inherent_score):"لم يُقيّم"}]:[]),
       {label:"مالك العلاقة",view:r=>r.relationship_owner??"غير معيّن"},
-      {label:"الخطر المتبقي المتحقق",view:r=>r.assessment?.verified_score!=null&&isV2(r.assessment)&&!isOutdated(r)&&r.assessment.state==="decided"&&!blocking(r,r.assessment)?
+      {label:assessmentTab?"المتبقي للخطر الأساسي":"الخطر المتبقي المتحقق",view:r=>r.assessment?.verified_score!=null&&isV2(r.assessment)&&!isOutdated(r)&&r.assessment.state==="decided"&&!blocking(r,r.assessment)?
         <Badge value={score(r.assessment.verified_score)} tone={riskTone(r.assessment.verified_score,NFCRM_RISK)}/>:<Badge value="لم يُتحقق منه"/>},
       {label:"الحالة أو القرار",view:r=><><Badge value={scopedStatus(r)} tone={r.assessment?.state==="submitted"?"warn":r.assessment?.decision==="approved"&&isV2(r.assessment)&&!isOutdated(r)&&!timingGap(r)?"good":"neutral"}/>
         {r.assessment?.state==="submitted"&&blocking(r,r.assessment)>0&&<span className={s.flag}>بانتظار التحقق من الأدلة</span>}
         {timingGap(r)&&<span className={s.flag}>{timingLabels[timingGap(r)!.key]}</span>}</>},
       {label:"الموعد القادم",view:r=><DateCell value={recordDate(r)} late={late(r)} label={outstanding(r).length?"معالجة مفتوحة":!r.assessment&&r.next_review_date?"موعد سابق":undefined}/>},
     ]}>
+    {pick&&<Drawer title="بدء تقييم خدمة" close={()=>setPick(false)}>
+      <form onSubmit={event=>{
+        event.preventDefault();
+        const id=Number(new FormData(event.currentTarget).get("service"));
+        const row=rows.find(r=>r.id===id);
+        if(!row)return;
+        setPick(false);
+        if(!row.service_stage||row.assessment?.state==="submitted"){begin("details",id);return;}
+        begin("assess",id);setNewCycle(row.assessment?.state==="decided");
+      }}>
+        <div className={ui.fields}><label>الخدمة والمزوّد<select name="service" required defaultValue="">
+          <option value="">اختر خدمة مسجّلة</option>{rows.filter(r=>r.service_stage!=="ended").map(r=><option key={r.id} value={r.id}>{r.service} · {r.name} · {r.service_code??r.id}</option>)}
+        </select></label></div>
+        <div className={ui.actions}><button type="submit" className={ui.primary}>فتح التقييم</button>
+        <button type="button" className={ui.secondary} onClick={()=>{setPick(false);begin("new",null);}}>إضافة خدمة ومزوّد جديدين</button></div>
+      </form>
+    </Drawer>}
     {(mode==="new"||mode==="edit")&&<Drawer key="header" title={headings[mode]} subtitle={chosen?.service_code??undefined} busy={busy} close={dismiss}>
       <Editor submit={saveHeader} close={dismiss} busy={busy} error={error} label="حفظ الخدمة">
         <div className={ui.fields}>
@@ -358,7 +392,7 @@ export default function ThirdPartiesPage(){
     </Drawer>}
     {mode==="assess"&&chosen&&<Drawer key="assess" title={headings[mode]} subtitle={chosen.service_code??undefined} busy={busy} close={dismiss}>
       <Facts entries={[["الشركة",chosen.name],["الخدمة",chosen.service],["الموقع الرسمي للشركة",<Website key="website" value={chosen.company_website}/>]]}/>
-      <AssessmentEditor key={displayedAssessment?.id??"fresh"} initial={displayedAssessment} initialScope={newCycle?a?.scope:undefined} defaultCycle={chosen.service_stage==="renewal"?"renewal":newCycle?"periodic":"initial"} close={dismiss} busy={busy} error={error} save={saveAssessment}/>
+      <AssessmentEditor key={displayedAssessment?.id??"fresh"} extended={assessmentTab||!!displayedAssessment?.scope.service_review} initial={displayedAssessment} initialScope={newCycle?a?.scope:undefined} defaultCycle={chosen.service_stage==="renewal"?"renewal":newCycle?"periodic":"initial"} close={dismiss} busy={busy} error={error} save={saveAssessment}/>
     </Drawer>}
     {(mode==="decision"||mode==="return")&&chosen&&a&&canReview&&<Drawer key={mode} title={headings[mode]} subtitle={chosen.service_code??undefined} busy={busy} close={dismiss}>
       <AssessmentScope a={a} party={chosen}/>
@@ -382,6 +416,10 @@ function AssessmentDetails({a}:{a:Assessment}){
         ["مرجع التحقق",a.verified_reference],["نتيجة التحقق",a.verified_reason]
       ]}/></div>
     </Group>
+    {a.scope.service_review&&<Group label="تفاصيل تقييم الخدمة والسيناريوهات">
+      <div className={s.data}><dl>{reviewReport(a.scope.service_review).map(([label,value],i)=><div key={i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {Array.from(new Set([a.scope.service_review.primaryRegisterId,...a.scope.service_review.risks.map(r=>r.registerId)].filter(Boolean))).map(id=><RegisterLink key={id} id={id}/>)}</div>
+    </Group>}
     {!isV2(a)&&<Group label={`المتطلبات السابقة${blocked?` · ${blocked} غير مستوفاة`:""}`} open={a.state==="submitted"&&blocked>0?true:undefined}>
       <div className={s.checks}>
         {!list.length&&<p>لم تُحدد بنود إضافية من قائمة الفرز وفق هذا النطاق.</p>}
@@ -408,11 +446,16 @@ function AssessmentDetails({a}:{a:Assessment}){
   </>;
 }
 
-function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,save}:{
-  initial?:Assessment;initialScope?:Scope;defaultCycle:string;close:()=>void;busy:boolean;error:string;
+function AssessmentEditor({extended,initial,initialScope,defaultCycle,close,busy,error,save}:{
+  extended:boolean;initial?:Assessment;initialScope?:Scope;defaultCycle:string;close:()=>void;busy:boolean;error:string;
   save:(form:FormData,scope:Scope,submit:boolean)=>void;
 }){
   const [scope,setScope]=useState<Scope>(()=>initial?.scope??{...initialScope,website_confirmed:false});
+  const [review,setReview]=useState(()=>initial?.scope.service_review??newServiceReview());
+  const [ratings,setRatings]=useState<Record<string,string>>(()=>({
+    il:String(initial?.inherent_likelihood??""),ii:String(initial?.inherent_impact??""),
+    vl:String(initial?.verified_likelihood??""),vi:String(initial?.verified_impact??"")
+  }));
   const [cycle,setCycle]=useState(initial?.review_trigger??defaultCycle);
   const isManaged=scope.kind==="managed";
   const radioKeys = [
@@ -425,11 +468,14 @@ function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,sa
   ] as [keyof Scope,string][];
   const updateScope=(delta:Partial<Scope>)=>setScope(x=>({...x,...delta}));
   function changeKind(value:string){updateScope({kind:value,remote_soc:value==="managed"?scope.remote_soc:false});}
-  return <form onSubmit={e=>{
+  return <form onChange={e=>{
+    const el=e.target;
+    if(el instanceof HTMLSelectElement && ["il","ii","vl","vi"].includes(el.name))setRatings(prev=>({...prev,[el.name]:el.value}));
+  }} onSubmit={e=>{
     e.preventDefault();
     if(busy)return;
     const emit=(e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="review";
-    const sanitized:Scope={...scope,remote_soc:isManaged?scope.remote_soc:false,
+    const sanitized:Scope={...scope,service_review:extended?review:undefined,remote_soc:isManaged?scope.remote_soc:false,
       data_class:scope.data?scope.data_class:undefined,system_reference:scope.sensitive?scope.system_reference?.trim():undefined,
       hosting_location:scope.cloud?scope.hosting_location?.trim():undefined,
       subcontractor_details:scope.subcontractors?scope.subcontractor_details?.trim():undefined};
@@ -460,6 +506,7 @@ function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,sa
           <Area label="سيناريو الخطر والسبب والأثر" name="scenario" value={initial?.scenario}/>
           <Select label="الاحتمالية الكامنة" name="il" options={likelihoodValues} value={initial?.inherent_likelihood} empty="غير مقيّمة"/>
           <Select label="الأثر الكامن" name="ii" options={impactValues} value={initial?.inherent_impact} empty="غير مقيّم"/>
+          <output aria-live="polite">درجة الخطر الكامن · {ratingLabel(product(ratings.il,ratings.ii))}</output>
           <Area label="مبرر تقدير الاحتمالية والأثر" name="ir" value={initial?.inherent_reason}/>
         </div>
       </section>
@@ -470,9 +517,11 @@ function AssessmentEditor({initial,initialScope,defaultCycle,close,busy,error,sa
         <Area label="أساس التقدير المتوقع" name="er" value={initial?.expected_reason}/>
         <Select label="الاحتمالية بعد التحقق" name="vl" options={likelihoodValues} value={initial?.verified_likelihood} empty="غير مقيّمة"/>
         <Select label="الأثر بعد التحقق" name="vi" options={impactValues} value={initial?.verified_impact} empty="غير مقيّم"/>
+        <output aria-live="polite">درجة الخطر المتبقي · {ratingLabel(product(ratings.vl,ratings.vi))}</output>
         <Input label="مرجع التحقق من الضوابط" name="vr" value={initial?.verified_reference}/>
         <Area label="نتيجة التحقق من الضوابط" name="vb" value={initial?.verified_reason}/>
       </Group>
+      {extended&&<ServiceReviewFields value={review} change={setReview}/>}
       <p className={ui.note}>احفظ المسودة لإضافة الأدلة وإجراءات المعالجة من تفاصيل التقييم. يمكن للمراجع التحقق من الأدلة قبل توثيق القرار.</p>
     </fieldset>
     {error&&<p className={ui.danger} role="alert">{error}</p>}
@@ -491,13 +540,16 @@ function DecisionEditor({a,blocked,close,busy,error,save}:{
   const today=riyadhIsoDate();
   const remaining=actions(a).filter(t=>t.state!=="closed");
   const acceptable=!blocked;
+  const extended=a.scope.service_review;
+  const readyForApproval=!extended||(extended.criteria.every(c=>c.state==="met"||c.state==="na")&&extended.risks.every(r=>product(r.residualLikelihood,r.residualImpact)!==null));
   return <Editor submit={save} close={close} busy={busy} error={error} label="توثيق القرار">
     {blocked>0&&<p className={s.blocker} role="status">{blocked} من المتطلبات المنطبقة بلا تحقق موثق. أعد التقييم للتعديل أو سجّل عدم الاعتماد.</p>}
+    {!readyForApproval&&<p className={s.blocker}>تحتاج الموافقة الكاملة إلى استيفاء المعايير المنطبقة وتقييم المتبقي لكل خطر.</p>}
     {!!remaining.length&&<p className={ui.note}>{remaining.length} إجراء معالجة مفتوح. تُربط الإجراءات تلقائيًا بالقرار المشروط.</p>}
     <div className={ui.fields}>
       <label>القرار<select name="decision" value={decision} onChange={e=>setDecision(e.target.value)} required>
         <option value="">اختر القرار</option>
-        <option value="approved" disabled={!acceptable||a.verified_score===null||remaining.length>0}>معتمد</option>
+        <option value="approved" disabled={!acceptable||!readyForApproval||a.verified_score===null||remaining.length>0}>معتمد</option>
         <option value="conditional" disabled={!acceptable||!remaining.length||(a.verified_score===null&&a.expected_score===null)}>اعتماد مشروط</option>
         <option value="rejected">غير معتمد</option>
       </select></label>
