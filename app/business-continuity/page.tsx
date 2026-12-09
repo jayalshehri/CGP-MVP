@@ -356,7 +356,11 @@ export default function Continuity() {
                 )}
             </div>
           )}
-          <nav className={s.tabs} aria-label="أقسام الخطة">
+          <nav
+            className={s.tabs}
+            aria-label="أقسام الخطة"
+            aria-describedby={!plan ? "bcp-first-save" : undefined}
+          >
             {tabs.map((label, i) => (
               <button
                 key={label}
@@ -368,6 +372,11 @@ export default function Continuity() {
               </button>
             ))}
           </nav>
+          {!plan && (
+            <p id="bcp-first-save" className={s.notice}>
+              احفظ المسودة لفتح المراجعة والاختبارات.
+            </p>
+          )}
           {tab === 0 && (
             <Editor
               body={body}
