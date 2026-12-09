@@ -8,6 +8,8 @@ import { eccImplementationGuideUrl } from "@/lib/ecc-strategy-example";
 import { mapping, sections, stages, template, type Body, type Plan } from "./plan";
 import {
   GuidedDrill,
+  drillScenarios,
+  type DrillScenario,
   TaskList,
   type Drill,
   type Improvement,
@@ -63,7 +65,7 @@ async function readWorkspace() {
       ),
     supabase
       .from("ir_drills")
-      .select("id,version,revision,participants,started_at,playbook,answers")
+      .select("id,version,revision,participants,started_at,scenario,playbook,answers")
       .is("event_id", null)
       .order("started_at", { ascending: false }),
   ]);
@@ -90,7 +92,7 @@ export default function IncidentResponse() {
     [date, setDate] = useState(""),
     [nextReview, setNextReview] = useState("");
   const [expandedDrill, setExpandedDrill] = useState("");
-  const [startKey, setStartKey] = useState("");
+  const [startKey, setStartKey] = useState<{ scenario: DrillScenario; version: number; revision: number; id: string }>();
   const [exercise, setExercise] = useState({
     day: "",
     people: "",
@@ -119,6 +121,7 @@ export default function IncidentResponse() {
       setSelected(
         ((section ? approved : undefined) ?? rows.plans[0])?.version ?? 0,
       );
+      if (section === "exercises") setTab(2);
       if (sections.some((s) => s.key === section)) {
         if (section === "playbook") setTab(1);
         requestAnimationFrame(() =>
@@ -211,20 +214,21 @@ export default function IncidentResponse() {
       setBusy(false);
     }
   };
-  async function startDrill() {
-    if (!plan) return;
-    const id = startKey || crypto.randomUUID();
-    setStartKey(id);
+  async function startDrill(scenario: DrillScenario) {
+    if (!plan || busy) return;
+    const id = startKey?.scenario === scenario && startKey.version === plan.version &&
+      startKey.revision === plan.revision ? startKey.id : crypto.randomUUID();
+    setStartKey({ scenario, version: plan.version, revision: plan.revision, id });
     if (
       await saveExercise("ir_drill_action", {
         p_id: id,
         p_action: "start",
-        p_data: { version: plan.version, revision: plan.revision },
+        p_data: { version: plan.version, revision: plan.revision, scenario },
       })
     ) {
       setExpandedDrill(id);
       setTab(2);
-      setStartKey("");
+      setStartKey(undefined);
     }
   }
   async function downloadPlan(item: Plan) {
@@ -263,7 +267,7 @@ export default function IncidentResponse() {
   }
   const choose = (version: number) => {
     setSelected(version);
-    setStartKey("");
+    setStartKey(undefined);
     setExpandedDrill("");
     setExercise({ day: "", people: "", scenario: "", result: "" });
     setEditing(false);
@@ -395,7 +399,7 @@ export default function IncidentResponse() {
                   </section>
                 ))}
               {tab === 1 && !editing && role !== "control_owner" && (
-                <button onClick={() => void startDrill()}>ابدأ تمرين</button>
+                <button disabled={busy} onClick={() => void startDrill("ransomware")}>ابدأ تمرين الفدية</button>
               )}
               {tab === 1 &&
                 data?.controls
@@ -567,6 +571,11 @@ export default function IncidentResponse() {
                 <p>سجل التمارين متاح لفريق الاستجابة.</p>
               ) : (
                 <>
+                  <section className={styles.section}>
+                    <h3>{drillScenarios.email_disclosure.title}</h3>
+                    <p>{drillScenarios.email_disclosure.situations[0]}</p>
+                    <button disabled={busy} onClick={() => void startDrill("email_disclosure")}>ابدأ تمرين تسرّب البيانات</button>
+                  </section>
                   {data?.drills
                     .filter((d) => d.version === plan.version)
                     .map((d) => (
@@ -575,7 +584,7 @@ export default function IncidentResponse() {
                           <GuidedDrill drill={d} save={saveExercise} />
                         ) : (
                           <button onClick={() => setExpandedDrill(d.id)}>
-                            استئناف تمرين الفدية ·{" "}
+                            استئناف {drillScenarios[d.scenario].title} ·{" "}
                             {d.participants || "تمرين جديد"} ·{" "}
                             {d.started_at.slice(0, 10)} · {d.answers.length}/3
                           </button>
