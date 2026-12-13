@@ -1,7 +1,7 @@
 "use client";
 import { AssuranceSection, ProjectApplied } from "@/components/Assurance";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { formatRiyadhDate, formatRiyadhDateTime } from "@/lib/dates";
