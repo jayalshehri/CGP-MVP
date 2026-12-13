@@ -17,6 +17,8 @@ import "../roadmap.css";
 import "@/app/controls/[id]/detail.css";
 import styles from "./project-detail.module.css";
 import ProjectRequirementEditor from "./ProjectRequirementEditor";
+import {Tasks,Files,type Extras} from "../_requirements/Simple";
+import {request as projectRequest,describe} from "../_requirements/service";
 import Live from "../_requirements/Live";
 import ProjectSecurity from "./ProjectSecurity";
 
@@ -65,7 +67,7 @@ type RequirementControl = {
 };
 type LegacyLink = { project_id: number; control_id: number; controls: Pick<ControlRow, "id" | "control_code" | "title_ar"> | Pick<ControlRow, "id" | "control_code" | "title_ar">[] | null };
 
-const tabs = ["نظرة عامة", "المتطلبات", "الضوابط", "الأدلة", "المعالجات", "سجل التدقيق", "المتطلبات الأمنية"];
+const tabs = ["نظرة عامة", "المتطلبات", "الضوابط", "المرفقات", "المهام", "سجل التدقيق", "المراجعة الأمنية"];
 const treatmentText: Record<string, string> = {
   technology: "تقنية",
   procedure: "إجراء",
@@ -94,6 +96,9 @@ function ProjectDetailContent({ id }: { id: string }) {
   const returnContext = projectReturn(params);
   const [project, setProject] = useState<Project | null>(null);
 
+  const [extra,setExtra]=useState<Extras|null>(null);
+  const [extraError,setExtraError]=useState("");
+  async function loadExtra(){setExtra(await projectRequest<Extras>(Number(id),"extras"))}
   const [evidenceRequirement,setEvidenceRequirement] = useState<number|null>(null);
   const [projectRequirements, setProjectRequirements] = useState<ProjectRequirement[]>([]);
   const [requirementControls, setRequirementControls] = useState<RequirementControl[]>([]);
@@ -107,7 +112,7 @@ function ProjectDetailContent({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
-  const setTab = (index: number) => updateStrategyQuery("tab", projectTabs[index]);
+  const setTab = (index: number) => {if(index!==6)setEvidenceRequirement(null);updateStrategyQuery("tab", projectTabs[index])};
   const setFrameworkFilter = (value: string) => updateStrategyQuery("framework", value);
   const setCoverageFilter = (value: string) => updateStrategyQuery("coverage", value);
   const setVerificationFilter = (value: string) => updateStrategyQuery("verification", value);
@@ -324,9 +329,16 @@ function ProjectDetailContent({ id }: { id: string }) {
 
   const view = projectView(params, controlFrameworks);
   const canSeeProjectSecurity = canManage || role === "cyber_director" || role === "control_owner";
-  const visibleTabs = canSeeProjectSecurity ? [0,6,2,3,5] : [0,1,2,3,4,5];
+  useEffect(()=>{
+    let live=true;
+    if(userId&&(role==="admin"||role==="cyber_director"))projectRequest<Extras>(Number(id),"extras")
+     .then(x=>{if(live){setExtra(x);setExtraError("")}}).catch(e=>{if(live)setExtraError(describe(e))});
+    return ()=>{live=false};
+  },[userId,role,id,view.tab,requirementRevision]);
+  const visibleTabs = canSeeProjectSecurity ? (extra?.skip?[0,4,3]:[0,4,6,3]) : [0,1,2,3,4,5];
   const sourceTab = view.tab === "security" && !canSeeProjectSecurity ? 0 : projectTabs.indexOf(view.tab);
-  const tab = canSeeProjectSecurity && (sourceTab===1 || sourceTab===4) ? 6 : sourceTab;
+  const tab = canSeeProjectSecurity && sourceTab===1?6:sourceTab;
+  if(!visibleTabs.includes(tab))visibleTabs.push(tab);
   const { framework: frameworkFilter, coverage: coverageFilter, verification: verificationFilter } = view;
 
   const filteredControlRows = derivedControls.filter(row => {
@@ -387,7 +399,7 @@ function ProjectDetailContent({ id }: { id: string }) {
             <bdi className={styles.code}>{project.project_code}</bdi>
             <span className={`roadmap-status ${project.status}`}>{statusText[project.status] ?? project.status}</span>
             <span>التقدم <bdi>{clampedProgress}%</bdi></span>
-            {canManage && !project.archived_at && tab !== 6 && <button type="button" className="roadmap-secondary" onClick={() => setTab(6)}>تحديد المتطلبات</button>}
+            {canManage && !extra?.skip && !project.archived_at && tab !== 6 && <button type="button" className="roadmap-secondary" onClick={() => setTab(6)}>المراجعة الأمنية</button>}
             {project.archived_at && <span>مؤرشف</span>}
           </div>
         </header>
@@ -409,10 +421,17 @@ function ProjectDetailContent({ id }: { id: string }) {
           ))}
         </div>
 
+        {extraError&&<p role="alert">تعذّر تحميل بيانات المراجعة والمهام. {extraError}</p>}
         <div id="project-tab-panel" role="tabpanel" aria-labelledby={`project-tab-${projectTabs[tab]}`} tabIndex={0} className={styles.panel}>
             {tab === 0 && (
               <section className="detail-card">
                 <h2>بيانات المشروع</h2>
+                {extra?.skip&&<Live id={project.id} onSkip={()=>{setExtra(null);setTab(6)}}/>}
+                {extra&&(extra.start||extra.due)&&<p>فترة المشروع · <bdi>{extra.start||"—"}</bdi> حتى <bdi>{extra.due||"—"}</bdi></p>}
+                {canSeeProjectSecurity&&<details className={styles.disclosure}><summary>الضوابط وسجل التدقيق</summary>
+                 <button className="roadmap-secondary" onClick={()=>setTab(2)}>الضوابط المرتبطة</button>
+                 <button className="roadmap-secondary" onClick={()=>setTab(5)}>سجل التدقيق</button>
+                </details>}
                 <dl className={`project-facts ${styles.facts}`}>
                   <div><dt>الأولوية وسنة التنفيذ</dt><dd>{project.portfolio_priority && project.execution_year ? <><bdi>{project.portfolio_priority}</bdi> · {executionYearLabels[project.execution_year]}</> : "غير محددة"}</dd></div>
                   <div><dt>الجهة المالكة</dt><dd>{ownerText(project)}</dd></div>
@@ -427,8 +446,11 @@ function ProjectDetailContent({ id }: { id: string }) {
               </section>
             )}
 
+            {tab===4 && extra && <Tasks id={project.id} x={extra} editable={canManage&&!project.archived_at} refresh={loadExtra}/>}
+            {tab===3 && !!extra?.files.length && <div className="madar-check"><div className="panel pad col"><h2>مرفقات قائمة المراجعة</h2><Files files={extra.files}/></div></div>}
             {tab===6 && canSeeProjectSecurity && <>
               <Live key={project.id+"-"+(evidenceRequirement??"")} id={project.id} initialRequirement={evidenceRequirement}
+                onSkip={r=>{setExtra(prev=>prev?{...prev,skip:r}:prev);if(r)setTab(0)}}
                 onApproved={()=>setRequirementRevision(v=>v+1)}/>
               {canManage&&<details className={styles.disclosure}><summary>مكتبة القوالب وسجل التقييم التنظيمي</summary>
                 <ProjectSecurity id={project.id} project={project} manager={canManage} user={userId} archived={Boolean(project.archived_at)}
@@ -585,7 +607,7 @@ function ProjectDetailContent({ id }: { id: string }) {
               </section></ReadSection>
             )}
 
-            {(tab===4 || tab===6) && <details key={"treatments-"+sourceTab} className={styles.disclosure} open={sourceTab===4}><summary>معالجات المشروع</summary>
+            {(tab===4 || tab===6) && <details key={"treatments-"+sourceTab} className={styles.disclosure} open={!canSeeProjectSecurity&&sourceTab===4}><summary>معالجات المشروع</summary>
               <section className="roadmap-treatments">
                 <header>
                   <div>
