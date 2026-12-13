@@ -51,7 +51,7 @@ function Ring({rows}:{rows:Draft[]}){
 type Props={id:number;data:Data;plan:Plan;advanced:()=>void;reload:(next:Data)=>void;skipped?:(reason:string|null)=>void;approved?:()=>void;execution:()=>void};
 export default function Simple({id,data,plan,advanced,reload,skipped,approved,execution}:Props){
  const x=data.extra,phase=plan.phase,submitted=phase==="submitted",accepted=phase==="approved",director=data.role==="cyber_director",manager=["admin","cybersecurity_team"].includes(data.role);
- const [kind,choose]=useState<Pack|"">(plan.scope.packs[0]||x.kind||"");
+ const [kind,choose]=useState<Pack|"">(x.kind||plan.scope.packs[0]||"");
  const [panel,show]=useState(""),[editing,edit]=useState<Draft|null>(null),[reason,note]=useState(""),[busy,lock]=useState(false),[msg,tell]=useState(""),[error,fail]=useState("");
  const running=useRef(false);
  const saved=plan.items.length>0,can=manager&&!submitted&&!accepted&&!data.archived&&!x.skip;
@@ -60,8 +60,8 @@ export default function Simple({id,data,plan,advanced,reload,skipped,approved,ex
  const account=x.responsible&&data.people.some(p=>p.user_id===x.responsible)?x.responsible:"";
  const name=(uid?:string)=>data.people.find(p=>p.user_id===uid)?.display_name||x.department||"غير محدد";
  const [owner,setOwner]=useState(account);
- const close=()=>{show("");edit(null);note("");fail("")};
- function open(p:string,r?:Draft){fail("");tell("");note("");show(p);edit(r?{...r,owner:r.owner||account,due:r.due||x.due||""}:null)}
+ const close=()=>{setOwner(account);show("");edit(null);note("");fail("")};
+ function open(p:string,r?:Draft){if(running.current)return;setOwner(account);fail("");tell("");note("");show(p);edit(r?{...r,owner:r.owner||account,due:r.due||x.due||""}:null)}
  function field(p:Partial<Draft>){if(editing)edit({...editing,...p})}
  const matches=(r:Draft)=>x.files.filter(f=>f.item_key===r.id);
  const archived=data.archived;

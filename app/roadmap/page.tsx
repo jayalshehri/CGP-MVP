@@ -154,7 +154,7 @@ function ProjectRegisterContent() {
     setError("");
   }
 
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
     const fields=new FormData(event.currentTarget);

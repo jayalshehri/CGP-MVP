@@ -176,3 +176,6 @@
 .madar-check .bar .btn{font-size:.8rem;padding:6px}
 }
 
+.madar-check .staff-tabs{display:flex;gap:12px;overflow:auto;margin:15px 0;white-space:nowrap}
+.madar-check .staff-tabs button{border-radius:0;border-bottom:3px solid transparent}
+.madar-check .staff-tabs button[aria-current]{border-color:var(--sea);color:var(--sea)}
