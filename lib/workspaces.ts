@@ -41,6 +41,7 @@ export function canOpenPage(role: UserRole, path: string): boolean {
     return !page || officePages.has(page);
   }
   if (!workspaceHome(role, "cyber")) return false;
+  if (path === "/roadmap" && (role === "cybersecurity_team" || role === "control_owner")) return true;
   if (section === "business-continuity") return ["cyber_director", "cybersecurity_team"].includes(role);
   if (section === "incident-response") return ["cyber_director", "cybersecurity_team", "control_owner"].includes(role);
   if (path === "/governance/procedures") return ["cyber_director", "cybersecurity_team", "control_owner"].includes(role);
@@ -54,3 +55,4 @@ export function canOpenPage(role: UserRole, path: string): boolean {
   if (role === "cybersecurity_team") return governancePages.has(section);
   return ["cybersecurity", "controls", "evidence"].includes(section) || (role === "control_owner" && section === "tasks");
 }
+

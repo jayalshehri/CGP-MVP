@@ -1,4 +1,7 @@
 "use client";
+import { request as requirementsRequest } from "./_requirements/service";
+import Live from "./_requirements/Live";
+import { ProjectActions, StaffList } from "./_requirements/ProjectActions";
 import AssessmentFindingLinks from "@/components/AssessmentFindingLinks";
 import AccessibleDialog from "@/components/AccessibleDialog";
 
@@ -34,6 +37,7 @@ export default function ProjectRegisterPage() {
 function ProjectRegisterContent() {
   const router = useRouter();
   const params = useSearchParams();
+  const [pending,setPending] = useState<number[]>([]);
   const [role, setRole] = useState<UserRole>("control_owner");
   const [projects, setProjects] = useState<Project[]>([]);
   const [links, setLinks] = useState<LinkRow[]>([]);
@@ -93,7 +97,12 @@ function ProjectRegisterContent() {
         const { profile } = await requireProfile();
         if (!live) return;
         setRole(profile.role);
-        await load();
+        if(profile.role==="admin"||profile.role==="cyber_director"){
+          void requirementsRequest<{id:number;phase:string|null}[]>(0,"list")
+            .then(rows=>{if(live)setPending(rows.filter(r=>r.phase==="submitted").map(r=>r.id))})
+            .catch(()=>{if(live)setMessage("تعذر تحديث حالة مراجعة المتطلبات. افتح المشروع للتحقق منها.")});
+        }
+        if(profile.role!=="cybersecurity_team"&&profile.role!=="control_owner")await load();
       } catch (cause) {
         if (!live) return;
         const detail = cause instanceof Error ? cause.message : "";
@@ -169,6 +178,12 @@ function ProjectRegisterContent() {
     }
   }
 
+  if (!loading && !error && (role==="cybersecurity_team"||role==="control_owner")){
+    const project = params.get("requirements");
+    if(project && /^[1-9][0-9]{0,14}$/.test(project))
+      return <main className="roadmap-page" dir="rtl"><Link href="/roadmap">العودة إلى المشاريع</Link><Live key={project} id={Number(project)} staff/></main>;
+    return <StaffList/>;
+  }
   if (loading) {
     return <main className="roadmap-page" dir="rtl"><p className="roadmap-loading">جاري تحميل سجل المشاريع…</p></main>;
   }
@@ -193,12 +208,12 @@ function ProjectRegisterContent() {
           <tbody role="rowgroup">{filteredProjects.map(project => {
             const href = projectHref(project.id, "register", params);
             return <tr role="row" key={project.id}>
-              <th role="rowheader" scope="row"><Link className="strategy-project-link" href={href}>{project.name_ar}</Link><small><bdi>{project.project_code}</bdi>{project.archived_at && <> · مؤرشف</>}</small></th>
+              <th role="rowheader" scope="row"><Link className="strategy-project-link" href={href}>{project.name_ar}</Link>{pending.includes(project.id)&&<small><Link href={`/roadmap/${project.id}?tab=security`}>متطلبات بانتظار المراجعة</Link></small>}<small><bdi>{project.project_code}</bdi>{project.archived_at && <> · مؤرشف</>}</small></th>
               <td role="cell" data-label="الجهة المالكة">{ownerText(project)}</td>
               <td role="cell" data-label="السنة والأولوية">{project.portfolio_priority && project.execution_year ? <span className={styles.phase}><bdi>{executionYearLabels[project.execution_year]}</bdi><bdi className={`register-priority ${project.portfolio_priority}`}>{project.portfolio_priority}</bdi></span> : "بلا أولوية"}</td>
               <td role="cell" data-label="الحالة"><span className={`roadmap-status ${project.status}`}>{statusText[project.status]}</span></td>
               <td role="cell" data-label="التقدم"><span className={styles.progress}><bdi>{Number(project.progress_percent)}%</bdi><progress max={100} value={Number(project.progress_percent)} aria-label={`تقدم ${project.name_ar}`} /></span></td>
-              {canManage && <td role="cell" data-label="إجراءات"><button type="button" className={styles.edit} aria-label={`تعديل ${project.name_ar}`} onClick={() => openProject(project)}>تعديل</button></td>}
+              {canManage && <td role="cell" data-label="إجراءات"><ProjectActions project={project} edit={()=>openProject(project)} reload={async msg=>{setMessage(msg);await load()}}/></td>}
             </tr>;
           })}</tbody>
         </table></div> : <div className={styles.empty}>لا توجد مشاريع تطابق الفلاتر الحالية.</div>)}
@@ -237,4 +252,5 @@ function ProjectRegisterContent() {
     <AssessmentFindingLinks/></main>
   );
 }
+
 

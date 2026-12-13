@@ -1,7 +1,7 @@
 "use client";
 import { AssuranceSection, ProjectApplied } from "@/components/Assurance";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { formatRiyadhDate, formatRiyadhDateTime } from "@/lib/dates";
@@ -14,9 +14,9 @@ import { ApplicabilityRegister, RegulatoryRef, RegulatoryQuestions } from "./Reg
 import { ruleOutcome, declarationLabels, type Declarations } from "@/lib/project-security";
 import s from "./project-security.module.css";
 
-type Person={user_id:string;display_name:string|null};
+export type Person={user_id:string;display_name:string|null};
 type Catalog={id:number;title_ar:string;requirement_code:string};
-type Evidence={id:number;project_requirement_id:number;evidence_name:string;file_name:string;file_path:string;status:string;
+export type Evidence={id:number;project_requirement_id:number;evidence_name:string;file_name:string;file_path:string;status:string;
   is_current:boolean;version_number:number;uploaded_by:string;review_notes:string|null};
 type Screen="scope"|"review"|"follow"|"templates"|"register";
 type Command=(action:string,data:Record<string,unknown>,message?:string)=>Promise<boolean>;
@@ -59,6 +59,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
  const [seed,setSeed]=useState<Answers|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[failedRead,setFailedRead]=useState(false);
  const [selected,setSelected]=useState<number|null>(initialRequirement);
+ const initialRead=useRef(true);
  const load=useCallback(async()=>{
   const [active,attachments,latest,profile,library,owners,refs]=await Promise.all([
    supabase.from("cybersecurity_project_requirements").select(rowsSelect).eq("project_id",id).not("security_current","is",null).order("requirement_id"),
@@ -72,9 +73,13 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
   const bad=[active,attachments,latest,profile,library,owners,refs].find(x=>x?.error)?.error;
   if(bad)throw bad;
   setItems(active.data as unknown as Item[]);setDocs(attachments.data as Evidence[]);
-  setAssessment((latest?.data??null) as Assessment|null);setSeed((profile?.data?.answers??null) as Answers|null);
-  setTemplates((library?.data??[]) as Template[]);setPeople((owners?.data??[]) as Person[]);setCatalog((refs?.data??[]) as Catalog[]);
- },[id,manager]);
+  const chooseInitial=initialRead.current; initialRead.current=false;
+  if(!initialRequirement && manager && !archived && (latest?.data?.state==="approved" || latest?.data?.state==="draft")){
+    setScreen(prev=>prev==="scope" && chooseInitial ? (latest?.data?.state==="approved"?"follow":"review") : prev);
+  }
+  setAssessment(latest?.data?.answers?.packs ? null : (latest?.data??null) as Assessment|null);setSeed((profile?.data?.answers??null) as Answers|null);
+  setTemplates(((library?.data??[]) as Template[]).filter(t=>t.code!=="MP-SNAPSHOT"));setPeople((owners?.data??[]) as Person[]);setCatalog((refs?.data??[]) as Catalog[]);
+ },[id,manager,initialRequirement,archived]);
  const refresh=useCallback(async()=>{try{await load();setFailedRead(false);}catch{setFailedRead(true);}finally{setLoading(false);}},[load]);
  useEffect(()=>{const timeout=setTimeout(()=>{void refresh();},0);return ()=>clearTimeout(timeout);},[refresh]);
  async function command(action:string,data:Record<string,unknown>,message="تم الحفظ."){
@@ -115,7 +120,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
  }
  if(loading)return <p role="status">جارٍ تحميل متطلبات الأمن السيبراني…</p>;
  if(failedRead)return <p className={s.alert} role="alert">تعذّر تحميل متطلبات الأمن السيبراني. <button type="button" className="roadmap-secondary" onClick={()=>void refresh()}>إعادة المحاولة</button></p>;
- const screens:Screen[]=manager?(archived?["review","follow","register"]:["scope","review","follow","register"]):["follow"];
+ const screens:Screen[]=manager?(archived?["review","follow"]:["scope","review","follow"]):["follow"];
  const current=items.filter(x=>x.security_current), history=items.filter(x=>!x.security_current);
  const selectedItem=items.find(x=>x.requirement_id===selected);
  const pending=assessment?.results.filter(x=>finalOutcome(x)==="pending").length??0;
@@ -123,6 +128,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
  return <section className={s.shell} dir="rtl" aria-label="متطلبات الأمن السيبراني للمشروع">
   <header className={s.header}>
    <div><h2>متطلبات الأمن السيبراني للمشروع</h2><p>تحديد النطاق، اعتماد المتطلبات، ثم التحقق من تنفيذها.</p></div>
+   {manager && screen!=="register" && <button type="button" className="roadmap-secondary" onClick={()=>setScreen("register")}>سجل الانطباق</button>}
    {manager&&!archived&&<div className={s.actions}>
     {screen!=="scope"&&<button className="roadmap-primary" type="button" onClick={()=>setScreen("scope")}>تحديد المتطلبات</button>}
     {screen!=="templates"&&<button className="roadmap-secondary" type="button" onClick={()=>{setLibraryKind(extractCandidates("",project).kind??"all");setScreen("templates");}}>مكتبة القوالب</button>}
@@ -293,7 +299,8 @@ function LabeledForm({children,busy,label,save}:{children:ReactNode;busy:boolean
   <fieldset disabled={busy}>{children}</fieldset>
  </form>;
 }
-function Execution({projectId,item,docs,user,manager,people,editable,busy,command,submitFile,openFile}:{
+export function Execution({projectId,item,docs,user,manager,people,editable,busy,command,submitFile,openFile,admin=true}:{
+ admin?:boolean;
  projectId:number;item:Item;docs:Evidence[];user:string;manager:boolean;people:Person[];editable:boolean;busy:boolean;command:Command;
  submitFile:(item:Item,file:File,title:string)=>Promise<void>;openFile:(item:Evidence)=>Promise<void>;
 }){
@@ -307,7 +314,7 @@ function Execution({projectId,item,docs,user,manager,people,editable,busy,comman
   <p>{a.description}</p><p><strong>معيار القبول</strong> {a.acceptance}</p><p><strong>الدليل المتوقع</strong> {a.expected_evidence}</p>
   {a.demo&&<p className={s.warn}>قالب تجريبي · لا يُعد مرجعًا تنظيميًا بحد ذاته.</p>}
   <References values={a.references}/>
-  {manager&&editable&&item.security_state==="verified"&&
+  {admin&&manager&&editable&&item.security_state==="verified"&&
    <AssuranceSection label="ربط بضابط مطبّق"><ProjectApplied projectId={projectId} requirementId={id}/></AssuranceSection>}
   {item.security_note&&<p className={item.security_state==="returned"?s.alert:s.note}><strong>{item.security_state==="returned"?"سبب الإعادة":"ملاحظة المراجعة"}</strong> {item.security_note}</p>}
   {item.security_exception_reason&&<p className={s.note}>مبرر طلب الاستثناء · {item.security_exception_reason}</p>}
@@ -350,13 +357,13 @@ function Execution({projectId,item,docs,user,manager,people,editable,busy,comman
      <div><button className="roadmap-secondary">إرسال طلب الاستثناء</button></div>
     </LabeledForm>
   </details>}
-  {reviewer&&item.security_exception==="requested"&&<LabeledForm busy={busy} label="مراجعة الاستثناء"
+  {admin&&reviewer&&item.security_exception==="requested"&&<LabeledForm busy={busy} label="مراجعة الاستثناء"
     save={d=>void command("review_exception",{id,decision:str(d,"decision"),reason:str(d,"reason")})}>
     <label className={s.field}>سبب قرار الاستثناء<input name="reason" required maxLength={1500}/></label>
     <div className={s.actions}><button className="roadmap-secondary" name="decision" value="approved">اعتماد الاستثناء</button>
      <button className="roadmap-secondary" name="decision" value="rejected">رفض الاستثناء</button></div>
   </LabeledForm>}
-  {reviewer&&<details className={s.disclosure}><summary>اعتماد عدم الانطباق</summary>
+  {admin&&reviewer&&<details className={s.disclosure}><summary>اعتماد عدم الانطباق</summary>
    <LabeledForm busy={busy} label="اعتماد عدم الانطباق" save={d=>void command("not_applicable",{id,reason:str(d,"reason")})}>
     <label className={s.field}>سبب عدم الانطباق<input name="reason" required maxLength={1500}/></label>
     <div><button className="roadmap-secondary">اعتماد «لا ينطبق»</button></div>
@@ -431,3 +438,4 @@ function TemplateEditor({template,catalog,busy,close,command}:{template:Template
   </LabeledForm>
  </div>;
 }
+
