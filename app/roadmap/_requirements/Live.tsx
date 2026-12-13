@@ -7,6 +7,7 @@ import {Execution,type Evidence,type Person} from "../[id]/ProjectSecurity";
 import {packs,classes,hosts,stages,visibleQuestions,questions,guessScope,missing,reconcile,makeRow,type Scope,type Pack,type Row} from "./rules";
 import {request,describe} from "./service";
 import "./requirements.css";
+import Simple,{type Extras} from "./Simple";
 const labels=["تحديد النطاق","مراجعة المتطلبات","متابعة التنفيذ"];
 const statuses={scope:"تحديد النطاق",review:"مسودة",submitted:"بانتظار المراجعة",approved:"قيد التنفيذ"};
 const values=(arr:string[])=>arr.map(o=><option key={o}>{o}</option>);
@@ -15,10 +16,10 @@ function Field({label,options,value,onChange}:{label:string;options:string[];val
  return <label>{label}<select value={value} onChange={e=>onChange(e.target.value)}><option value="">غير محدد</option>{values(options)}</select></label>
 }
 type Phase=keyof typeof statuses;
-type Plan={scope:Scope;items:Row[];phase:Phase;revision:number;review_note:string|null};
+export type Plan={scope:Scope;items:Row[];phase:Phase;revision:number;review_note:string|null};
 type Source=Pick<Row,"title"|"why"|"ref"|"stage"|"proof"|"accept">;
 type Lib=Source&{id:number;code:string;version:number};
-type Data={user:string;role:string;archived:boolean;title:string;code:string;context:{name:string;description?:string;scope?:string;status:string}|null;
+export type Data={extra:Extras;user:string;role:string;archived:boolean;title:string;code:string;context:{name:string;description?:string;scope?:string;status:string}|null;
  plan:Plan|null;people:Person[];links:Item[];docs:Evidence[];library:Lib[];sources:{id:number;name:string}[]};
 const stageNames:Record<string,string>={planning:stages[0],contracting:stages[1],design:stages[2],implementation:stages[3],go_live:stages[4],operation:stages[5]};
 function initial(data:Data){
@@ -28,12 +29,16 @@ function initial(data:Data){
  scope.stage=({planned:"التخطيط",in_progress:"التنفيذ",completed:"التشغيل"} as Record<string,string>)[ctx?.status??""]??"";
  return {scope,items:[],phase:"scope" as const,revision:0,review_note:null};
 }
-export default function Live({id,initialRequirement=null,staff=false,onApproved}:{id:number;initialRequirement?:number|null;staff?:boolean;onApproved?:()=>void}){
+export default function Live({id,initialRequirement=null,staff=false,onApproved,onSkip}:{onSkip?:(r:string|null)=>void;id:number;initialRequirement?:number|null;staff?:boolean;onApproved?:()=>void}){
+ const [more,expand]=useState(false),[count,inc]=useState(0);
  const [data,set]=useState<Data>(),[error,fail]=useState("");
- useEffect(()=>{let ok=true;request<Data>(id,"read").then(d=>{if(ok)set(d)}).catch(e=>{if(ok)fail(describe(e))});return()=>{ok=false}},[id]);
+ useEffect(()=>{let ok=true;request<Data>(id,"read").then(d=>{if(ok)set(d)}).catch(e=>{if(ok)fail(describe(e))});return()=>{ok=false}},[id,count]);
  if(error)return <p role="alert">{error}</p>;
  if(!data)return <p role="status">جارٍ تحميل متطلبات المشروع…</p>;
- return <div dir="rtl" className="mp">{staff&&<h1>{data.title} <bdi>{data.code}</bdi></h1>}
+ const primary=!initialRequirement&&data.role!=="control_owner"&&!(!data.plan&&data.links.length>0);
+ if(primary&&!more)return <>{staff&&<h1>{data.title} <bdi>{data.code}</bdi></h1>}
+  <Simple id={id} data={data} plan={initial(data)} reload={set} advanced={()=>expand(true)} execution={()=>expand(true)} approved={onApproved} skipped={onSkip}/></>;
+ return <div dir="rtl" className="mp">{primary&&<button className="mp-outline" onClick={()=>{expand(false);set(undefined);inc(v=>v+1)}}>العودة إلى قائمة المراجعة</button>}{staff&&<h1>{data.title} <bdi>{data.code}</bdi></h1>}
   <Workspace key={id} id={id} first={data} initialRequirement={initialRequirement} approvedEvent={onApproved}/></div>
 }
 function Workspace({id,first,initialRequirement,approvedEvent}:{id:number;first:Data;initialRequirement:number|null;approvedEvent?:()=>void}){

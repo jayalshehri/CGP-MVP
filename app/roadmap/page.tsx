@@ -1,5 +1,7 @@
 "use client";
 import { request as requirementsRequest } from "./_requirements/service";
+import {Kind} from "./_requirements/Simple";
+import {type Pack} from "./_requirements/rules";
 import Live from "./_requirements/Live";
 import { ProjectActions, StaffList } from "./_requirements/ProjectActions";
 import AssessmentFindingLinks from "@/components/AssessmentFindingLinks";
@@ -46,6 +48,9 @@ function ProjectRegisterContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [quick,setQuick]=useState(true);
+  const [people,setPeople]=useState<{user_id:string;display_name:string|null}[]>([]);
+  const [kind,setKind]=useState<Pack|"">("");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<Project | null>(null);
@@ -132,6 +137,8 @@ function ProjectRegisterContent() {
   const legacy = useMemo(() => legacyRelationships(currentIds, linksReady ? links : null, modern?.paths ?? null), [currentIds, linksReady, links, modern]);
 
   function startCreate() {
+    setQuick(true);setKind("");setPeople([]);
+    void requirementsRequest<typeof people>(0,"people").then(setPeople).catch(()=>setError("تعذّر تحميل المسؤولين."));
     setSelected(null);
     setForm(emptyProjectForm);
     setOpen(true);
@@ -150,11 +157,19 @@ function ProjectRegisterContent() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
+    const fields=new FormData(event.currentTarget);
     setSaving(true);
     setError("");
     setMessage("");
     try {
       const { user } = await requireProfile(["admin", "cybersecurity_team"]);
+      if(!selected&&quick){
+        const start=String(fields.get("start")),end=String(fields.get("end"));
+        if(end<start)throw Error("تاريخ النهاية يسبق البداية.");
+        const created=await requirementsRequest<{id:number}>(0,"new_project",{kind,name:form.name_ar,description:form.description_ar,owner:fields.get("owner"),start,end});
+        router.push(projectHref(created.id,"register",params).replace("tab=overview","tab=security"));
+        return;
+      }
       const payload = {
         ...projectWriteFields(form, selected ?? undefined),
         updated_at: new Date().toISOString(),
@@ -239,7 +254,15 @@ function ProjectRegisterContent() {
               const disclosure = event.target instanceof HTMLElement ? event.target.closest("details") : null;
               if (disclosure) disclosure.open = true;
             }}>
-              <PortfolioProjectFields form={form} onChange={setForm} creating={!selected} />
+              {!selected&&quick?<div className="madar-check wide"><div className="dbody">
+               <label>اسم المشروع<input required maxLength={150} value={form.name_ar} onChange={e=>setForm({...form,name_ar:e.target.value})}/></label>
+               <label>نوع المشروع<Kind value={kind} change={setKind}/></label>
+               <label>المسؤول<select required name="owner" defaultValue=""><option value="">اختر المسؤول</option>{people.map(p=><option key={p.user_id} value={p.user_id}>{p.display_name||"حساب دون اسم"}</option>)}</select></label>
+               <div className="pair dates"><label>البداية<input name="start" type="date" required/></label><label>النهاية<input name="end" type="date" required/></label></div>
+               <label>وصف مختصر (اختياري)<textarea maxLength={1500} value={form.description_ar} onChange={e=>setForm({...form,description_ar:e.target.value})}/></label>
+               <small>يُنشأ رمز المشروع تلقائيًا ويُقترح المسؤول وموعد النهاية لكل بند.</small>
+              </div></div>:<PortfolioProjectFields form={form} onChange={setForm} creating={!selected} />}
+              {!selected&&<button type="button" className="roadmap-secondary wide" onClick={()=>setQuick(!quick)}>{quick?"استخدام نموذج المحفظة المتقدم":"استخدام النموذج المبسط"}</button>}
               {selected?.archived_at && <p className="wide detail-hint">المشروع ضمن المحفظة المؤرشفة{selected.archive_reason ? ` — ${selected.archive_reason}` : ""}. الأرشفة مستقلة عن حالة التنفيذ ولا تُدار من هذا النموذج.</p>}
 
               <footer>

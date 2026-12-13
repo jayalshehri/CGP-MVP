@@ -3,7 +3,7 @@ export async function request<T>(id:number,action:string,body:Record<string,unkn
  const {data,error}=await supabase.rpc("madar_project",{p_id:id,p_action:action,p_body:body});
  if(error){
   const reasons:Record<string,string>={
-   mp_denied:"لا تملك صلاحية هذا الإجراء.",mp_archived:"المشروع مؤرشف.",mp_input:"راجع الحقول المطلوبة وبيانات النطاق.",mp_reason:"أدخل سبب الإعادة.",
+   mp_preserve:"يوجد مرفق على بند سيحذف. احتفظ بالبند وسجّل استبعاده.",mp_incomplete:"أكمل الحالات المنطبقة قبل الإرسال.",mp_denied:"لا تملك صلاحية هذا الإجراء.",mp_archived:"المشروع مؤرشف.",mp_input:"راجع الحقول المطلوبة وبيانات النطاق.",mp_reason:"أدخل المبرر.",
    mp_linked:"لا يمكن حذف المشروع لوجود سجلات مرتبطة به. يمكنك أرشفته بدلًا من ذلك.",mp_confirm:"تغيّرت بيانات المشروع أو لم يتطابق الرمز. حدّث السجل.",
    mp_stale:"تم تعديل النسخة في جلسة أخرى. حدّث الصفحة لمراجعة أحدث نسخة.",mp_changed:"تغيّرت بيانات المشروع. أعد المسودة للموظف لمراجعة النطاق.",
    mp_template:"تغير القالب المعتمد. أعد المسودة للمراجعة.",mp_duplicate:"يوجد متطلب مكرر. راجع العناوين.",
