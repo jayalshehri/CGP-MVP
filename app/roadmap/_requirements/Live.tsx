@@ -4,7 +4,7 @@ import {supabase} from "@/lib/supabase";
 import {riyadhIsoDate} from "@/lib/dates";
 import {executionLabels,projectCompletion,type Item} from "@/lib/project-security";
 import {Execution,type Evidence,type Person} from "../[id]/ProjectSecurity";
-import {packs,classes,hosts,stages,visibleQuestions,questions,guessScope,missing,emptyScope,reconcile,makeRow,type Scope,type Pack,type Row} from "./rules";
+import {packs,classes,hosts,stages,visibleQuestions,questions,guessScope,missing,reconcile,makeRow,type Scope,type Pack,type Row} from "./rules";
 import {request,describe} from "./service";
 import "./requirements.css";
 const labels=["تحديد النطاق","مراجعة المتطلبات","متابعة التنفيذ"];
@@ -58,12 +58,6 @@ function Workspace({id,first,initialRequirement,approvedEvent}:{id:number;first:
  if(s.packs.includes("integration")&&s.integrates==="لا")gaps.push("راجع اختيار التكامل مع إجابة الربط");
  useEffect(()=>{if((editor||selectedItem)&&!dialog.current?.open)dialog.current?.showModal()},[editor,selectedItem]);
  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn)},[dirty]);
- const autosave=useEffectEvent(()=>{void write("save")});
- useEffect(()=>{
-  if(!dirty||frozen||busy||step!==0||error||editor)return;
-  const timer=setTimeout(()=>autosave(),1600);
-  return ()=>clearTimeout(timer)
- },[d,dirty,frozen,busy,step,error,editor]);
  function go(n:number){filterSet("الكل");searchSet("");jump(n);anchor.current?.scrollIntoView({block:"start"})}
  function patch(p:Partial<Plan>){set({...d,...p});mark(true);tell("")}
  function update(p:Partial<Scope>){
@@ -94,6 +88,12 @@ function Workspace({id,first,initialRequirement,approvedEvent}:{id:number;first:
    tell(action==="submit"?"أُرسلت المسودة للمراجعة.":action==="approve"?"اعتمدت المتطلبات وبدأت المتابعة.":action==="send_back"?"أعيدت للموظف مع الملاحظات.":"حُفظت المسودة في سجل المشروع.")
   })
  }
+ const autosave=useEffectEvent(()=>{void write("save")});
+ useEffect(()=>{
+  if(!dirty||frozen||busy||step!==0||error||editor)return;
+  const timer=setTimeout(()=>autosave(),1600);
+  return ()=>clearTimeout(timer)
+ },[d,dirty,frozen,busy,step,error,editor]);
  function generate(){
   if(frozen||!s.packs.length)return;
   if(rows.some(x=>!next.some(y=>x.id===y.id))&&!window.confirm("ستُزال الاقتراحات الخارجة عن النطاق من المسودة. متابعة؟"))return;
