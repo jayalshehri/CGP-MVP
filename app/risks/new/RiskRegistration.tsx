@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { supabase } from "@/lib/supabase";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Area, Input, Select, assetOptions, errorMessage, nullable, number, opts, str, ui, useRegister } from "@/components/registers/RegisterUI";
 import { riyadhIsoDate } from "@/lib/dates";
 import { NFCRM_RISK, likelihoodValues, nfcrmLevel } from "@/lib/register-methods";
@@ -10,9 +11,19 @@ import { riskImpactValues, riskScopes } from "@/lib/risk-register";
 import styles from "./registration.module.css";
 import RiskSteps from "../RiskSteps";
 
-export default function RiskRegistration({ assetId }: { assetId: number | null }) {
+export default function RiskRegistration({ assetId, assessmentId }: { assetId: number | null; assessmentId?: string }) {
   const router = useRouter();
   const register = useRegister("cyber_risks", false);
+  const [origin, setOrigin] = useState<{ name:string; remarks:string; revision:number } | null>();
+  useEffect(() => {
+    if (!assessmentId || !assetId) return;
+    let live = true;
+    void supabase.from("crypto_assessments").select("details,revision")
+      .eq("id",assessmentId).eq("asset_id",assetId).maybeSingle().then(({data})=>{
+        if (live) setOrigin(data ? {name:data.details.name, remarks:data.details.remarks, revision:data.revision} : null);
+      });
+    return () => {live=false;};
+  },[assessmentId,assetId]);
   const [likelihood, setLikelihood] = useState("");
   const [impact, setImpact] = useState("");
   const [error, setError] = useState("");
@@ -65,7 +76,8 @@ export default function RiskRegistration({ assetId }: { assetId: number | null }
 
   return <main dir="rtl" className={`${ui.page} ${styles.page}`}>
     <header className={ui.header}><h1>تسجيل خطر</h1></header>
-    {register.loading ? <p role="status">جارٍ تحميل النموذج…</p> :
+    {assessmentId && assetId && origin === null ? <p role="alert">تعذّر تحميل تقييم التشفير المرتبط. <Link href="/cryptography">عودة للسجل</Link></p> :
+      register.loading || (assessmentId && assetId && origin === undefined) ? <p role="status">جارٍ تحميل النموذج…</p> :
       register.error ? <p role="alert">تعذر تحميل النموذج. <button className={ui.secondary} onClick={register.reload}>إعادة المحاولة</button></p> :
       !register.manage ? <p>تتطلب إضافة خطر صلاحية إدارة السجل. <Link href={listUrl}>العودة للسجل</Link></p> :
       <>
@@ -75,8 +87,8 @@ export default function RiskRegistration({ assetId }: { assetId: number | null }
             <section className={styles.section}>
               <h2>تعريف الخطر</h2>
               <div className={ui.fields}>
-                <div className={ui.wide}><Input label="عنوان الخطر" name="title" maxLength={200} required/></div>
-                <Area label="سيناريو الخطر — ماذا قد يحدث؟" name="description" required/>
+                <div className={ui.wide}><Input label="عنوان الخطر" name="title" value={origin ? ("فجوة تشفير · "+origin.name).slice(0,200) : ""} maxLength={200} required/></div>
+                <Area label="سيناريو الخطر — ماذا قد يحدث؟" name="description" value={origin?.remarks} required/>
                 <Input label="مالك الخطر" name="owner" maxLength={200} required/>
                 <Select label="نطاق الخطر" name="scope" options={opts(riskScopes)} empty="اختر النطاق" required/>
               </div>
@@ -103,7 +115,7 @@ export default function RiskRegistration({ assetId }: { assetId: number | null }
               <div className={ui.fields}>
                 {register.assetError ? <p>تعذر تحميل قائمة الأصول.</p> : <Select label="الأصل المرتبط" name="asset" options={assetOptions(register.assets)} value={assetId} empty="بدون ربط"/>}
                 <Input label="تاريخ تحديد الخطر" name="identified" type="date" value={today} max={today} required/>
-                <Area label="ملاحظات" name="notes"/>
+                <Area label="ملاحظات" name="notes" value={origin ? "تقييم التشفير "+assessmentId+" · مراجعة "+origin.revision : ""}/>
               </div>
             </details>
           </fieldset>
