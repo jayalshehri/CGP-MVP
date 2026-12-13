@@ -17,6 +17,7 @@ import "../roadmap.css";
 import "@/app/controls/[id]/detail.css";
 import styles from "./project-detail.module.css";
 import ProjectRequirementEditor from "./ProjectRequirementEditor";
+import { ProjectPilot } from "../_pilot/Pilot";
 import ProjectSecurity from "./ProjectSecurity";
 
 // Canonical QA portfolio record (lib/project-portfolio.ts) plus detail-only fields.
@@ -64,7 +65,7 @@ type RequirementControl = {
 };
 type LegacyLink = { project_id: number; control_id: number; controls: Pick<ControlRow, "id" | "control_code" | "title_ar"> | Pick<ControlRow, "id" | "control_code" | "title_ar">[] | null };
 
-const tabs = ["نظرة عامة", "المتطلبات", "الضوابط", "الأدلة", "المعالجات", "سجل التدقيق", "متطلبات الأمن السيبراني"];
+const tabs = ["نظرة عامة", "المتطلبات", "الضوابط", "الأدلة", "المعالجات", "سجل التدقيق", "المتطلبات الأمنية"];
 const treatmentText: Record<string, string> = {
   technology: "تقنية",
   procedure: "إجراء",
@@ -92,6 +93,7 @@ function ProjectDetailContent({ id }: { id: string }) {
   const params = useSearchParams();
   const returnContext = projectReturn(params);
   const [project, setProject] = useState<Project | null>(null);
+  const [trial,setTrial] = useState(false);
   const [evidenceRequirement,setEvidenceRequirement] = useState<number|null>(null);
   const [projectRequirements, setProjectRequirements] = useState<ProjectRequirement[]>([]);
   const [requirementControls, setRequirementControls] = useState<RequirementControl[]>([]);
@@ -321,8 +323,9 @@ function ProjectDetailContent({ id }: { id: string }) {
 
   const view = projectView(params, controlFrameworks);
   const canSeeProjectSecurity = canManage || role === "cyber_director" || role === "control_owner";
-  const visibleTabs = tabs.map((_, index) => index).filter(index => index !== 6 || canSeeProjectSecurity);
-  const tab = view.tab === "security" && !canSeeProjectSecurity ? 0 : projectTabs.indexOf(view.tab);
+  const visibleTabs = canSeeProjectSecurity ? [0,6,2,3,5] : [0,1,2,3,4,5];
+  const sourceTab = view.tab === "security" && !canSeeProjectSecurity ? 0 : projectTabs.indexOf(view.tab);
+  const tab = canSeeProjectSecurity && (sourceTab===1 || sourceTab===4) ? 6 : sourceTab;
   const { framework: frameworkFilter, coverage: coverageFilter, verification: verificationFilter } = view;
 
   const filteredControlRows = derivedControls.filter(row => {
@@ -423,7 +426,15 @@ function ProjectDetailContent({ id }: { id: string }) {
               </section>
             )}
 
-            {tab === 1 && (<ReadSection available={requirementsReady}>
+            {tab===6 && canManage && !project.archived_at && <div className={styles.requirementsBar}>
+              <button className="roadmap-secondary" type="button" onClick={()=>setTrial(v=>!v)}>{trial?"الخروج من التجربة والعودة للسجل":"تجربة المسار الجديد دون تغيير السجل"}</button>
+            </div>}
+            {tab===6 && trial && canManage && !project.archived_at && <ProjectPilot key={project.id} project={project} user={userId}/>}
+            <div hidden={trial && canManage && !project.archived_at && tab===6}>{tab === 6 && canSeeProjectSecurity && <ProjectSecurity initialRequirement={evidenceRequirement} id={project.id} project={project}
+              manager={canManage} user={userId} archived={Boolean(project.archived_at)}
+              onApproved={() => setRequirementRevision(value => value + 1)} />}</div>
+            {(tab===1 || tab===6 && !trial) && <details key={"links-"+sourceTab} className={styles.disclosure} open={sourceTab===1}>
+             <summary>المتطلبات المرتبطة والربط بالضوابط</summary><ReadSection available={requirementsReady}>
               <section className="requirements-tab">
                 {canManage && !project.archived_at && <div className={styles.requirementsBar}><button type="button" className="roadmap-primary" onClick={() => setRequirementEditorOpen(true)}>إضافة متطلب أو ربط موجود</button></div>}
                 {!requirementsWithStats.length && <p className={styles.empty}>لا توجد متطلبات مرتبطة بالمشروع بعد.</p>}
@@ -452,7 +463,7 @@ function ProjectDetailContent({ id }: { id: string }) {
                     ),
                 )}
               </section></ReadSection>
-            )}
+            </details>}
 
             {tab === 2 && relatedEmpty && <p className={styles.empty}>لا توجد ضوابط مرتبطة بالمشروع بعد.</p>}
             {tab === 2 && !relatedEmpty && <ReadNotice statuses={[reads.requirements, reads.controls, reads.legacy]} />}
@@ -553,7 +564,7 @@ function ProjectDetailContent({ id }: { id: string }) {
 
             {tab === 3 && canSeeProjectSecurity && <ProjectEvidenceList key={project.id} projectId={project.id}
               names={new Map(projectRequirements.map(row=>[row.requirement_id,single(row.cybersecurity_requirements)?.title_ar || String(row.requirement_id)]))}
-              open={id=>{setEvidenceRequirement(id);setTab(6);}}/>}
+              open={id=>{setEvidenceRequirement(id);setTrial(false);setTab(6);}}/>}
             {tab === 3 && (<ReadSection available={controlsReady}>
               <section className="detail-card">
                 <h2>الأدلة</h2>
@@ -572,7 +583,7 @@ function ProjectDetailContent({ id }: { id: string }) {
               </section></ReadSection>
             )}
 
-            {tab === 4 && (
+            {(tab===4 || tab===6 && !trial) && <details key={"treatments-"+sourceTab} className={styles.disclosure} open={sourceTab===4}><summary>معالجات المشروع</summary>
               <section className="roadmap-treatments">
                 <header>
                   <div>
@@ -621,7 +632,7 @@ function ProjectDetailContent({ id }: { id: string }) {
                   )}
                 </div></details>}
               </section>
-            )}
+            </details>}
 
             {tab === 5 && (canManage || role === "cyber_director") && <details className={styles.disclosure} open><summary>نشاط متطلبات المشروع</summary><GrcAuditTrail projectId={project.id} reliableRead compact /></details>}
             {tab === 5 && (<ReadSection available={controlsReady}>
@@ -639,9 +650,7 @@ function ProjectDetailContent({ id }: { id: string }) {
                 })}
               </section></ReadSection>
             )}
-            {tab === 6 && canSeeProjectSecurity && <ProjectSecurity initialRequirement={evidenceRequirement} id={project.id} project={project}
-              manager={canManage} user={userId} archived={Boolean(project.archived_at)}
-              onApproved={() => setRequirementRevision(value => value + 1)} />}
+            
         </div>
       </section>
       {requirementEditorOpen && canManage && !project.archived_at && <ProjectRequirementEditor projectId={project.id} linkedIds={projectRequirements.map(row => row.requirement_id)} onClose={() => setRequirementEditorOpen(false)} onSaved={() => {

@@ -94,6 +94,7 @@ function NavIcon({ href }: { href: string }) {
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  if (pathname === "/project-trial") return children;
   if (pathname.startsWith("/login/") || ["/", "/login", "/activate", "/workspace"].includes(pathname)) return children;
   const dataOffice = pathname.startsWith("/data-governance");
   return <>

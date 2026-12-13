@@ -59,6 +59,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
  const [seed,setSeed]=useState<Answers|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[failedRead,setFailedRead]=useState(false);
  const [selected,setSelected]=useState<number|null>(initialRequirement);
+ const initialRead=useRef(true);
  const load=useCallback(async()=>{
   const [active,attachments,latest,profile,library,owners,refs]=await Promise.all([
    supabase.from("cybersecurity_project_requirements").select(rowsSelect).eq("project_id",id).not("security_current","is",null).order("requirement_id"),
@@ -72,9 +73,13 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
   const bad=[active,attachments,latest,profile,library,owners,refs].find(x=>x?.error)?.error;
   if(bad)throw bad;
   setItems(active.data as unknown as Item[]);setDocs(attachments.data as Evidence[]);
+  const chooseInitial=initialRead.current; initialRead.current=false;
+  if(!initialRequirement && manager && !archived && (latest?.data?.state==="approved" || latest?.data?.state==="draft")){
+    setScreen(prev=>prev==="scope" && chooseInitial ? (latest?.data?.state==="approved"?"follow":"review") : prev);
+  }
   setAssessment((latest?.data??null) as Assessment|null);setSeed((profile?.data?.answers??null) as Answers|null);
   setTemplates((library?.data??[]) as Template[]);setPeople((owners?.data??[]) as Person[]);setCatalog((refs?.data??[]) as Catalog[]);
- },[id,manager]);
+ },[id,manager,initialRequirement,archived]);
  const refresh=useCallback(async()=>{try{await load();setFailedRead(false);}catch{setFailedRead(true);}finally{setLoading(false);}},[load]);
  useEffect(()=>{const timeout=setTimeout(()=>{void refresh();},0);return ()=>clearTimeout(timeout);},[refresh]);
  async function command(action:string,data:Record<string,unknown>,message="تم الحفظ."){
@@ -115,7 +120,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
  }
  if(loading)return <p role="status">جارٍ تحميل متطلبات الأمن السيبراني…</p>;
  if(failedRead)return <p className={s.alert} role="alert">تعذّر تحميل متطلبات الأمن السيبراني. <button type="button" className="roadmap-secondary" onClick={()=>void refresh()}>إعادة المحاولة</button></p>;
- const screens:Screen[]=manager?(archived?["review","follow","register"]:["scope","review","follow","register"]):["follow"];
+ const screens:Screen[]=manager?(archived?["review","follow"]:["scope","review","follow"]):["follow"];
  const current=items.filter(x=>x.security_current), history=items.filter(x=>!x.security_current);
  const selectedItem=items.find(x=>x.requirement_id===selected);
  const pending=assessment?.results.filter(x=>finalOutcome(x)==="pending").length??0;
@@ -123,6 +128,7 @@ export default function ProjectSecurity({id,project,manager,user,archived,onAppr
  return <section className={s.shell} dir="rtl" aria-label="متطلبات الأمن السيبراني للمشروع">
   <header className={s.header}>
    <div><h2>متطلبات الأمن السيبراني للمشروع</h2><p>تحديد النطاق، اعتماد المتطلبات، ثم التحقق من تنفيذها.</p></div>
+   {manager && screen!=="register" && <button type="button" className="roadmap-secondary" onClick={()=>setScreen("register")}>سجل الانطباق</button>}
    {manager&&!archived&&<div className={s.actions}>
     {screen!=="scope"&&<button className="roadmap-primary" type="button" onClick={()=>setScreen("scope")}>تحديد المتطلبات</button>}
     {screen!=="templates"&&<button className="roadmap-secondary" type="button" onClick={()=>{setLibraryKind(extractCandidates("",project).kind??"all");setScreen("templates");}}>مكتبة القوالب</button>}
