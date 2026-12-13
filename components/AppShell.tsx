@@ -29,6 +29,7 @@ const navigation = [
   { href: "/tasks", label: "المهام اليومية", group: "العمليات السيبرانية", subgroup: "المهام والمشاريع" },
   { href: "/roadmap", label: "المشاريع السيبرانية", group: "العمليات السيبرانية", subgroup: "المهام والمشاريع", team: true },
   { href: "/assets", label: "سجل الأصول", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات", team: true },
+  { href: "/cryptography", label: "إدارة التشفير", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات", team: true },
   { href: "/business-continuity", label: "استمرارية العمليات السيبرانية", group: "العمليات السيبرانية" },
   { href: "/incident-response", label: "الاستجابة للحوادث", group: "العمليات السيبرانية" },
   { href: "/vulnerabilities", label: "سجل الثغرات", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات" },
@@ -70,6 +71,7 @@ function NavIcon({ href }: { href: string }) {
     "/vulnerabilities": "M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M18.4 5.6l-2.1 2.1 M7.7 16.3l-2.1 2.1 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8",
     "/risks": "M12 3l9 16H3L12 3z M12 9v4 M12 17h.01",
     "/business-continuity": "M3 12h4l3-7 4 14 3-7h4",
+    "/cryptography": "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
     "/assets": "M4 7h16v13H4z M7 7V4h10v3 M8 12h8 M8 16h5",
     "/assessments": "M4 19V5 M4 19h16 M8 16v-4 M12 16V8 M16 16v-7 M20 16V5",
     "/mappings": "M5 5h6v6H5z M13 13h6v6h-6z M11 8h2 M12 8v5 M12 13h1",
@@ -180,7 +182,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   const activeGroup = currentItem?.group ?? "";
   const normalized = searchQuery.trim().toLowerCase();
   const navigationResults = normalized ? items.filter(item => {
-    const keywords = item.href === "/tasks" ? (account?.role === "control_owner" ? "التكليفات" : "التكليفات التنبيهات") : item.href === "/roadmap" ? "سجل المشاريع خارطة الطريق تحليل المحفظة" : "";
+    const keywords = item.href === "/cryptography" ? "NCS PQC سجل التشفير الحوسبة الكمية" : item.href === "/tasks" ? (account?.role === "control_owner" ? "التكليفات" : "التكليفات التنبيهات") : item.href === "/roadmap" ? "سجل المشاريع خارطة الطريق تحليل المحفظة" : "";
     return `${navigationLabel(item)} ${keywords}`.toLowerCase().includes(normalized);
   }).slice(0, 5) : [];
   useEffect(() => {

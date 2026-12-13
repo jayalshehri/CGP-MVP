@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import policies from "./catalog.json";
 import standards from "../standards/catalog.json";
@@ -212,6 +213,9 @@ export default function DocumentCenter({ kind }: { kind: Kind }) {
   }
   return <main className={styles.page} dir="rtl">
     <h1>مركز {plural}</h1>
+    {isStandard && (role === "admin" || role === "cyber_director") && (
+      <p><Link href="/cryptography?tab=standard">المعايير الوطنية للتشفير · <bdi>NCS-2:2026</bdi> · استعراض البنود والتقييم</Link></p>
+    )}
     {message && <p role="status">{message}</p>}
     {!role && !message && <p>جارٍ تحميل {plural}…</p>}
     {role && <>

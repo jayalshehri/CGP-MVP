@@ -27,7 +27,7 @@ export function workspaceHome(role: UserRole, workspace: WorkspaceName): string 
 }
 
 const governancePages = new Set(["cybersecurity", "controls", "evidence", "review", "audit", "audit-schedule", "mappings", "reports", "assessments", "dcc-assessment", "tcc-assessment", "osmacc-assessment", "tasks", "shared-controls"]);
-const operationalPages = new Set(["executive", "roadmap", "assets", "vulnerabilities", "risks", "third-parties", "alerts", "applied-controls"]);
+const operationalPages = new Set(["executive", "roadmap", "assets", "cryptography", "vulnerabilities", "risks", "third-parties", "alerts", "applied-controls"]);
 const officePages = new Set(["nudee-dashboard", "nudee-indicator", "nudee", "assets", "quality", "privacy", "sharing", "requests", "reports", "controls"]);
 
 export function canOpenPage(role: UserRole, path: string): boolean {
