@@ -46,6 +46,6 @@ export function StaffList(){
  return <main className="mp roadmap-page" dir="rtl"><section className="mp-card"><h1>متطلبات المشاريع الأمنية</h1>
  <input type="search" value={term} placeholder="البحث باسم المشروع أو رمزه" aria-label="بحث المشاريع" onChange={e=>search(e.target.value)}/>
  {error?<p role="alert">{error}</p>:!list?<p>جارٍ التحميل…</p>:!list.length?<p>لا توجد مشاريع متاحة ضمن النطاق.</p>:list.map(r=>
-  <Link className="mp-line" key={r.id} href={"/roadmap/"+r.id+"?tab=security"}><strong>{r.name}</strong><bdi>{r.code}</bdi>
+  <Link className="mp-line" key={r.id} href={"/roadmap?requirements="+r.id}><strong>{r.name}</strong><bdi>{r.code}</bdi>
   <span>{r.archived?"مؤرشف":r.phase==="submitted"?"بانتظار الاعتماد":r.phase==="approved"?"متابعة التنفيذ":r.phase?"مسودة":"عرض المتطلبات"} ←</span></Link>)}</section></main>
 }

@@ -365,8 +365,6 @@ function ProjectDetailContent({ id }: { id: string }) {
   }, [projectRequirements, uniqueControls, derivedControls, requirementsWithStats]);
 
   if (loading) return <main className="roadmap-page" dir="rtl"><p className="roadmap-loading">جاري تحميل المشروع…</p></main>;
-  if (userId && (role==="cybersecurity_team"||role==="control_owner") && projectIdFromPath(id)!==null)
-    return <main className="roadmap-page" dir="rtl"><Link href="/roadmap">العودة إلى المشاريع</Link><Live key={id} id={Number(id)} staff/></main>;
   if (error || !project) return <main className="roadmap-page" dir="rtl"><p role="alert">{error}</p><Link href={returnContext.href}>العودة إلى {returnContext.label}</Link></main>;
 
   const clampedProgress = Math.max(0, Math.min(100, Number(project.progress_percent) || 0));

@@ -1,5 +1,6 @@
 "use client";
 import { request as requirementsRequest } from "./_requirements/service";
+import Live from "./_requirements/Live";
 import { ProjectActions, StaffList } from "./_requirements/ProjectActions";
 import AssessmentFindingLinks from "@/components/AssessmentFindingLinks";
 import AccessibleDialog from "@/components/AccessibleDialog";
@@ -177,7 +178,12 @@ function ProjectRegisterContent() {
     }
   }
 
-  if (!loading && !error && (role==="cybersecurity_team"||role==="control_owner"))return <StaffList/>;
+  if (!loading && !error && (role==="cybersecurity_team"||role==="control_owner")){
+    const project = params.get("requirements");
+    if(project && /^[1-9][0-9]{0,14}$/.test(project))
+      return <main className="roadmap-page" dir="rtl"><Link href="/roadmap">العودة إلى المشاريع</Link><Live key={project} id={Number(project)} staff/></main>;
+    return <StaffList/>;
+  }
   if (loading) {
     return <main className="roadmap-page" dir="rtl"><p className="roadmap-loading">جاري تحميل سجل المشاريع…</p></main>;
   }
