@@ -6,7 +6,7 @@ export const metadata = { title: "مَدار | بوابة الدخول" };
 
 const offices = [
   { workspace: "data", title: "مكتب إدارة البيانات", description: "متابعة متطلبات نُضيء وأدلتها." },
-  { workspace: "cyber", title: "إدارة الأمن السيبراني", description: "متابعة الضوابط والمخاطر والالتزام." },
+  { workspace: "cyber", title: "إدارة الأمن السيبراني", description: "الضوابط والمخاطر والمشاريع" },
 ] as const;
 
 export default function Portal() {
