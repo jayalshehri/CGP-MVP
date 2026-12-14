@@ -10,7 +10,8 @@ import { supabase } from "@/lib/supabase";
 import { projectReturn } from "@/lib/strategy-navigation";
 import { compactAssessmentForPath } from "@/lib/assessment-navigation";
 import { protectionRegisterPath, protectionRegisterTitle } from "@/lib/protection-register";
-import { canOpenPage, roleHomePath, workspaceHome } from "@/lib/workspaces";
+import CyberSpaceSwitch from "@/components/CyberSpaceSwitch";
+import { canOpenPage, cyberSpacesPath, projectSpacePath, roleHomePath, workspaceHome } from "@/lib/workspaces";
 
 const navigation = [
   { href: "/cybersecurity", label: "المتابعة اليومية", group: "" },
@@ -27,7 +28,6 @@ const navigation = [
   { href: "/shared-controls", label: "الكتالوج الموحد", group: "الامتثال", team: true, data: true },
   { href: "/mappings", label: "مواءمة الضوابط", group: "الامتثال", team: true },
   { href: "/tasks", label: "المهام اليومية", group: "العمليات السيبرانية", subgroup: "المهام" },
-  { href: "/roadmap", label: "المشاريع السيبرانية", group: "", team: true },
   { href: "/assets", label: "سجل الأصول", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات", team: true },
   { href: "/cryptography", label: "إدارة التشفير", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات", team: true },
   { href: "/business-continuity", label: "استمرارية العمليات السيبرانية", group: "العمليات السيبرانية" },
@@ -157,8 +157,6 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   const currentItem = navigation
     .filter(item => (assessmentFramework && item.href === "/controls") || navigationPath === item.href || (item.href !== "/" && navigationPath.startsWith(item.href + "/")))
     .sort((a, b) => b.href.length - a.href.length)[0];
-  // The executive summary is not a navigation item; without this it inherits the
-  // "/roadmap" prefix match and is mislabelled as the project register.
   function navigationLabel(item: typeof navigation[number]) {
     if (item.href === "/data-governance/nudee" && account && !canManageOffice) return "مهامي";
     if (item.href === "/tasks" && account?.role === "control_owner") return "مهامي";
@@ -167,14 +165,14 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   const current = assessmentFramework ? `تقييم ${assessmentFramework.title}`
     : isProtectionRegister ? protectionRegisterTitle
     : pathname === "/roadmap/executive" ? "ملخص محفظة المشاريع السيبرانية"
+    : pathname === "/roadmap" || pathname.startsWith("/roadmap/") ? "المشاريع السيبرانية"
     : currentItem ? navigationLabel(currentItem) : pathname === passwordHref ? "تغيير كلمة المرور" : "لوحة المتابعة";
   const controlId = /^\/controls\/(\d+)/.exec(pathname)?.[1];
   const isProjectDetail = /^\/roadmap\/[^/]+$/.test(pathname) && !["/roadmap/analysis", "/roadmap/dashboard", "/roadmap/executive"].includes(pathname);
   const leaf = pathname === "/risks/new" ? "تسجيل خطر" : pathname.endsWith("/assign") ? "تكليف المالك" : pathname.endsWith("/evidence/new") ? "رفع دليل" : controlId ? "تفاصيل الضابط" : current;
-  const projectDestination = (href:string) => href === "/roadmap" ? {href:"/roadmap/projects",target:"_blank",rel:"noopener noreferrer"} : {href};
   const linkFor = (item:typeof navigation[number]) => {
     const label = navigationLabel(item);
-    return <Link key={item.href} {...projectDestination(item.href)} className="cgp-nav-link" aria-label={label} title={navCollapsed ? label : undefined} aria-current={currentItem?.href === item.href ? "page" : undefined}><NavIcon href={item.href}/><span>{label}</span></Link>;
+    return <Link key={item.href} href={item.href} className="cgp-nav-link" aria-label={label} title={navCollapsed ? label : undefined} aria-current={currentItem?.href === item.href ? "page" : undefined}><NavIcon href={item.href}/><span>{label}</span></Link>;
   };
   const links = items.map(linkFor);
   const ungroupedItems = items.filter(item => !item.group);
@@ -183,7 +181,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   const activeGroup = currentItem?.group ?? "";
   const normalized = searchQuery.trim().toLowerCase();
   const navigationResults = normalized ? items.filter(item => {
-    const keywords = item.href === "/cryptography" ? "NCS PQC سجل التشفير الحوسبة الكمية" : item.href === "/tasks" ? (account?.role === "control_owner" ? "التكليفات" : "التكليفات التنبيهات") : item.href === "/roadmap" ? "سجل المشاريع خارطة الطريق تحليل المحفظة" : "";
+    const keywords = item.href === "/cryptography" ? "NCS PQC سجل التشفير الحوسبة الكمية" : item.href === "/tasks" ? (account?.role === "control_owner" ? "التكليفات" : "التكليفات التنبيهات") : "";
     return `${navigationLabel(item)} ${keywords}`.toLowerCase().includes(normalized);
   }).slice(0, 5) : [];
   useEffect(() => {
@@ -206,7 +204,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   }, [searchQuery, workspace]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (window.location.pathname === "/roadmap/projects") return;
+      if ([projectSpacePath, cyberSpacesPath].includes(window.location.pathname)) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openSearch(); }
       if (event.key === "Escape") setSearchOpen(false);
     };
@@ -247,7 +245,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
   if (!account || wrongArea || forbidden) {
     return <main dir="rtl" className="cgp-loading-screen" role="status">جاري التحقق من صلاحيات الحساب…</main>;
   }
-  if (pathname === "/roadmap/projects") return <>{children}</>;
+  if (pathname === projectSpacePath || pathname === cyberSpacesPath) return <>{children}</>;
   return <div className={`cgp-workspace ${navCollapsed?"cgp-nav-collapsed":""}`} data-workspace={workspace} dir="rtl">
     <a href="#cgp-content" className="cgp-skip" inert={searchOpen}>انتقل إلى المحتوى</a>
     <header className="cgp-topbar" inert={searchOpen}>
@@ -259,6 +257,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
         </span>
       </Link>
       <div className="cgp-topbar-tools">
+        {workspace === "cyber" && canOpenPage(account.role, cyberSpacesPath) && <CyberSpaceSwitch />}
         <button type="button" className="cgp-global-search" aria-label="بحث في مدار" onClick={openSearch} aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls="cgp-search-dialog"><SearchIcon /><span>بحث في مدار</span><kbd dir="ltr" aria-hidden="true">⌘K</kbd></button>
         <details className="cgp-account-menu"><summary aria-label="فتح قائمة الحساب"><span className="cgp-account-avatar" aria-hidden="true">{account?.name?.trim().slice(0, 1) || "ح"}</span><span className="cgp-account"><b>{account?.name || "حسابي"}</b><small>{account ? roleLabels[account.role] : "جاري التحقق من الحساب"}</small></span></summary><div className="cgp-account-panel"><p>{account ? roleLabels[account.role] : "جاري التحقق من الحساب"}</p><button type="button" onClick={signOut} disabled={signingOut} className="cgp-signout">{signingOut ? "جاري الخروج…" : "تسجيل الخروج"}</button></div></details>
       </div>
@@ -269,7 +268,7 @@ function Workspace({ children, pathname }: { children: React.ReactNode; pathname
         <label className="cgp-search-input"><SearchIcon /><input ref={searchInputRef} aria-label={workspace === "cyber" ? "البحث عن صفحة أو ضابط" : "البحث عن صفحة في مساحة العمل"} value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder={workspace === "cyber" ? "ابحث باسم الصفحة أو رقم الضابط أو اسمه" : "ابحث باسم صفحة في مساحة العمل"} /></label>
         {searching && <p className="cgp-search-hint" role="status">جاري البحث…</p>}
         {!searching && searchQuery.trim().length < 2 && <p className="cgp-search-hint">{workspace === "cyber" ? "اكتب حرفين على الأقل للبحث في الضوابط، أو اختر صفحة من القائمة." : "اكتب اسم الصفحة للوصول السريع داخل مساحة العمل الحالية."}</p>}
-        {navigationResults.length > 0 && <div className="cgp-search-section"><h3>الصفحات</h3>{navigationResults.map(item=><Link key={item.href} {...projectDestination(item.href)} onClick={()=>setSearchOpen(false)}><span>{navigationLabel(item)}</span><small>{item.group}</small></Link>)}</div>}
+        {navigationResults.length > 0 && <div className="cgp-search-section"><h3>الصفحات</h3>{navigationResults.map(item=><Link key={item.href} href={item.href} onClick={()=>setSearchOpen(false)}><span>{navigationLabel(item)}</span><small>{item.group}</small></Link>)}</div>}
         {controlResults.length > 0 && <div className="cgp-search-section"><h3>الضوابط</h3>{controlResults.map(item=><Link key={item.id} href={`/controls/${item.id}`} onClick={()=>setSearchOpen(false)}><b dir="ltr">{item.control_code}</b><span>{item.title_ar}</span></Link>)}</div>}
         {!searching && searchQuery.trim().length >= 2 && !navigationResults.length && !controlResults.length && <p className="cgp-search-hint">لا توجد نتائج مطابقة ضمن صلاحياتك.</p>}
       </section>

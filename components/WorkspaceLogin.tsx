@@ -8,7 +8,7 @@ import Link from "next/link";
 import { GatewayMark, GatewayOrbits } from "@/components/GatewayIdentity";
 import gateway from "@/app/portal.module.css";
 import styles from "./workspace-login.module.css";
-import { workspaceHome, type WorkspaceName } from "@/lib/workspaces";
+import { workspaceEntry, type WorkspaceName } from "@/lib/workspaces";
 
 export default function WorkspaceLogin({ workspace }: { workspace: WorkspaceName }) {
   const label = workspace === "data" ? "مكتب إدارة البيانات" : "إدارة الأمن السيبراني";
@@ -30,7 +30,7 @@ export default function WorkspaceLogin({ workspace }: { workspace: WorkspaceName
       if (data.session) {
         const { profile } = await requireProfile();
         if (!mounted) return;
-        const home = workspaceHome(profile.role, workspace);
+        const home = workspaceEntry(profile.role, workspace);
         if (home) router.replace(home);
         else { setWrongWorkspace(true); setCheckingSession(false); }
         return;
@@ -58,7 +58,7 @@ export default function WorkspaceLogin({ workspace }: { workspace: WorkspaceName
         return;
       }
       const { profile } = await requireProfile();
-      const home = workspaceHome(profile.role, workspace);
+      const home = workspaceEntry(profile.role, workspace);
       if (!home) { setWrongWorkspace(true); return; }
       router.replace(home);
       router.refresh();

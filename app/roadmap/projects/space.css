@@ -395,3 +395,9 @@
 .cp-space .link{display:inline-flex;align-items:center;min-height:34px}
 .cp-space .board:not(.three):has(>div:nth-child(5)){grid-template-columns:repeat(5,minmax(218px,1fr))}
 @media print{.cp-space .scroll{overflow:visible}.cp-space table{font-size:10pt;white-space:normal}.cp-space th,.cp-space td{padding:6px}.cp-space .panel,.cp-space tr{break-inside:avoid}.cp-space .panel.scroll{break-inside:auto}}
+
+@media (max-width: 500px) {
+  .cp-space header { flex-wrap: wrap; }
+  .cp-space header .tools { margin-inline-start: auto; }
+  .cp-space header .avatar { display: none; }
+}

@@ -1,6 +1,8 @@
 "use client";
 import {useState,useRef,useEffect,useCallback} from "react";
 import Link from "next/link";
+import CyberSpaceSwitch from "@/components/CyberSpaceSwitch";
+import { cyberSpacesPath } from "@/lib/workspaces";
 import Image from "next/image";
 import {requireProfile,type AuthProfile} from "@/lib/auth";
 import {roleLabels} from "@/lib/role-labels";
@@ -80,16 +82,16 @@ export default function CyberProjects(){
  <small>{list.length} مشروعًا</small></div>{!limited&&page!==8&&<Tabs names={["بطاقات","جدول","لوحة","زمني"]} index={view} change={show}/>}</div>;
  return <div className={"cp-space"+(mobile?" menu-open":"")} dir="rtl">
  <button id="mask" aria-label="إغلاق القائمة" onClick={()=>menu(false)}/>
- <aside><Link href="/cybersecurity" className="logo"><Image src="/projects-orbit.svg" width={48} height={41} unoptimized alt=""/>مدار</Link>
+ <aside><Link href={cyberSpacesPath} className="logo"><Image src="/projects-orbit.svg" width={48} height={41} unoptimized alt=""/>مدار</Link>
  <button className="space" onClick={()=>go(limited?1:0)}><Icon k="grid"/>المشاريع السيبرانية</button>
  <nav aria-label="التنقل في المشاريع">{pages.map((s,i)=>limited&&![1,8].includes(i)?null:<div key={i}>{(i===(limited?1:0)||i===5)&&<small>{i===5?"المتابعة والتحليل":"مساحة العمل"}</small>}
  <button className={(limited&&page===0?1:page)===i?"selected":""} onClick={()=>go(i)}><Icon k={glyphs[i]}/>{limited&&i===1?"مشاريعي":s}{i===6&&count>0&&<span className="count">{count}</span>}</button></div>)}</nav>
  <div className="sky"><svg viewBox="0 0 230 135"><g fill="none" transform="rotate(-28 120 85)" stroke="#41619c" strokeWidth=".8">{[0,1,2,3].map(i=><ellipse key={i} cx="110" cy="80" rx={96+i*17} ry={35+i*10}/>)}
  <circle cx="110" cy="35" r="4" fill="#efbf69"/><circle cx="203" cy="104" r="3" fill="#679bff"/></g></svg></div>
- <footer><Link href="/cybersecurity"><Icon k="left"/>العودة إلى مدار</Link></footer></aside>
+ <footer><Link href={cyberSpacesPath}><Icon k="grid"/>تبديل مساحة العمل</Link></footer></aside>
  <div id="shell">
  <header><div className="row"><button className="icon mob" aria-label="القائمة" onClick={()=>menu(true)}><Icon k="menu"/></button><span className="crumb">المشاريع السيبرانية</span><span className="crumb"><Icon k="left"/></span><b>{title}</b></div>
- <div className="row tools"><button className="finder" aria-label="بحث في المشاريع" onClick={()=>{go(1);requestAnimationFrame(()=>find.current?.focus())}}><Icon k="search"/><span>بحث في المشاريع</span><kbd dir="ltr">⌘ K</kbd></button>
+ <div className="row tools"><CyberSpaceSwitch projects /><button className="finder" aria-label="بحث في المشاريع" onClick={()=>{go(1);requestAnimationFrame(()=>find.current?.focus())}}><Icon k="search"/><span>بحث في المشاريع</span><kbd dir="ltr">⌘ K</kbd></button>
  <button className="icon" aria-label="تحديث البيانات" onClick={()=>void load()} disabled={loading||busy}><Icon k="reset"/></button>
  <div className="avatar">{(profile.display_name||"مدار").split(" ").slice(0,2).map(s=>s[0]).join(" ")}</div><div className="who">{profile.display_name}<small>{roleLabels[profile.role]}</small></div></div></header>
  <main><div className="split heading wrap"><div><h1>{title}</h1><p>{limited?"المشاريع المتاحة حسب صلاحيات الحساب":["ملخص محفظة المشاريع السيبرانية","متابعة المشاريع وتحديث بياناتها","التوزيع حسب سنوات الخطة المعتمدة","الجدولة حسب تواريخ المشاريع المسجلة","متابعة مهام التنفيذ","جميع المبالغ بالريال السعودي","الإجراءات المطلوبة ومتابعة الإغلاق","التقرير التنفيذي للمحفظة","المشاريع المؤرشفة"][page]}</p></div>
