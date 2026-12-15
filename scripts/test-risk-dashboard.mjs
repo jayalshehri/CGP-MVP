@@ -28,10 +28,10 @@ assert.equal(currentStage({...base,current_assessed_at:null,residual_verified_at
 assert(decisionReasons({...stale,action_due_date:null,treatment_owner:null},day,appetite).some(x=>x.includes("كامنة مرتفعة")));
 assert(!m(closed,"late",day)&&!m(closed,"high",day)&&!readyToAccept(closed));
 assert(m(accepted,"review",day)&&!m(accepted,"acceptance",day));
-assert(m(stale,"pending:"+n+":residual",day));assert(!m(legacy,"cell:"+n+":residual:4:4",day));assert(m(legacy,"cell:"+l+":residual:4:4",day));
-assert.equal(currentStage(legacy,"residual").score,16);
+assert(m(stale,"pending:"+n+":residual",day));assert(!m(legacy,"cell:"+n+":residual:4:4",day));assert(!m(legacy,"cell:"+l+":residual:4:4",day));
+assert.equal(currentStage(legacy,"residual").score,16);assert(m(legacy,"legacy",day)&&m(legacy,"awaiting",day)&&!m(legacy,"high",day)&&!m(legacy,"latest-high",day));
 assert(m(test,"tests",day)&&!m(test,"active",day)&&!m(test,"high",day)&&!m(test,"late",day)&&!readyToAccept(test)&&!decisionReasons(test,day,appetite).length);
 function html(rows,accept=false){return renderToStaticMarkup(React.createElement(Dashboard,{rows,selected:"",day,manage:accept,accept,select(){},open(){},recordAcceptance(){},appetite,trend:[{month:"2026-11",active:null,latest_high:null,pending:null,residual_high:null},{month:"2026-12",active:1,latest_high:1,pending:0,residual_high:1}]}))}
-for(const rows of [[],[legacy],[base,stale,legacy,closed,accepted,test]]){const s=html(rows);assert.equal(s.match(/aria-label="احتمالية/g).length,25);assert(s.includes("مخاطر تحتاج متابعة القرار"));assert(s.includes("اكتمال التقييم المتبقي"))}
-assert(html([base],true).includes("مخاطر تحتاج قراري"));assert(html([]).includes("لا توجد حالات مستحقة"));assert(html([test]).includes("سجلات اختبارية مستبعدة"));
+for(const rows of [[],[legacy],[base,stale,legacy,closed,accepted,test]]){const s=html(rows);assert.equal(s.match(/aria-label="احتمالية/g).length,25);assert(s.includes("مخاطر تحتاج متابعة القرار"));assert(s.includes("اكتمال التقييم المتبقي"));assert(s.includes("NFCRM-1:2025"));assert(!s.includes("<select"))}
+assert(html([base],true).includes("مخاطر تحتاج قراري"));assert(html([]).includes("لا توجد حالات مستحقة"));assert(html([test]).includes("سجلات اختبارية مستبعدة"));assert(html([legacy]).includes("تحتاج إعادة تقييم"));
 console.log("PASS risk command centre: score validity, coverage, tests, appetite, decisions, departments, trend and 25-cell rendering");

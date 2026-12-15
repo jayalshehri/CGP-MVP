@@ -31,3 +31,4 @@
 @media(max-width:1220px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.coverage{grid-template-columns:1fr 1fr}.coverage small{grid-column:1/-1}}
 @media(max-width:880px){.panels,.analytics{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.cards button,.panel,.governance{padding:10px}.cards,.panels,.analytics{gap:8px}.facts,.coverage{grid-template-columns:1fr}.matrix{border-spacing:3px}.cards button span{font-size:.82rem}.itemTitle{flex-wrap:wrap}.cards strong{font-size:1.7rem}}
+.legacyLink{color:#805c19;background:#fff6db;border:1px solid #e4c777;border-radius:6px;padding:3px 7px;font-size:.8rem!important;font-weight:650}

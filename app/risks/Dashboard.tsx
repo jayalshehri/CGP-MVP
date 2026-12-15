@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatRiyadhDate } from "@/lib/dates";
-import { LEGACY_RISK, NFCRM_RISK, riskLevel } from "@/lib/register-methods";
+import { NFCRM_RISK, riskLevel } from "@/lib/register-methods";
 import { hasFreshResidual, riskMethodLabel, riskStage, type RiskStage, type RiskExportRow } from "@/lib/risk-register";
 import { isRiskTreatmentOverdue, riskNeedsAction } from "@/lib/operations-followup";
 import s from "./dashboard.module.css";
@@ -24,7 +24,7 @@ const stages={inherent:"الكامن",residual:"المتبقي"};
 const cards={
   active:"المخاطر النشطة", high:"المتبقي المرتفع والكارثي", awaiting:"بانتظار تقييم المتبقي",
   late:"معالجات متأخرة", outside:"خارج مستوى القبول", acceptance:"جاهزة لتوثيق القبول", review:"مراجعات قبول مستحقة",
-  "latest-high":"مرتفعة فأعلى · آخر تقييم", "plan-missing":"بانتظار خطة مكتملة", "plan-verified":"متبقي متاح", "plan-progress":"خطة بانتظار التحقق", "tests":"سجلات اختبارية"
+  "latest-high":"مرتفعة فأعلى · آخر تقييم", "plan-missing":"بانتظار خطة مكتملة", "plan-verified":"متبقي متاح", "plan-progress":"خطة بانتظار التحقق", "tests":"سجلات اختبارية", "legacy":"تحتاج إعادة تقييم وفق NFCRM"
 };
 const levels=["منخفض جدًا","منخفض","متوسط","مرتفع","كارثي"];
 const color=(level:string)=>[s.minimal,s.low,s.medium,s.high,s.critical][level==="حرج"?4:levels.indexOf(level)]??s.neutral;
@@ -35,7 +35,8 @@ export function currentStage(r:DashboardRisk,stage:RiskStage){
   if(value.score===null || (stage==="residual" && (r.risk_method===NFCRM_RISK ? !hasFreshResidual(r) : !!r.current_assessed_at&&!hasFreshResidual(r))))return null;
   return value;
 }
-export function latestStage(r:DashboardRisk){return currentStage(r,"residual")??currentStage(r,"inherent")}
+export function approvedStage(r:DashboardRisk,stage:RiskStage){return r.risk_method===NFCRM_RISK?currentStage(r,stage):null}
+export function latestStage(r:DashboardRisk){return approvedStage(r,"residual")??approvedStage(r,"inherent")}
 export function outsideAppetite(r:DashboardRisk,appetite:Appetite|null|undefined){
   const score=currentStage(r,"residual")?.score;
   return !!appetite&&r.risk_method===NFCRM_RISK&&score!=null&&score>appetite.max_score;
@@ -50,20 +51,21 @@ export function matchesDashboard(r:DashboardRisk,key:string,day:string,appetite?
   if(r.is_test||r.risk_status==="closed")return false;
   switch(key){
     case "active":return true;
-    case "high":return highLevel(currentStage(r,"residual")?.level);
-    case "awaiting":return !currentStage(r,"residual");
+    case "high":return highLevel(approvedStage(r,"residual")?.level);
+    case "awaiting":return !approvedStage(r,"residual");
+    case "legacy":return r.risk_method!==NFCRM_RISK;
     case "late":return isRiskTreatmentOverdue(r,day);
     case "acceptance":return readyToAccept(r);
     case "review":return reviewDue(r,day);
     case "outside":return outsideAppetite(r,appetite);
     case "latest-high":return highLevel(latestStage(r)?.level);
     case "plan-missing":return !completePlan(r);
-    case "plan-verified":return !!currentStage(r,"residual");
-    case "plan-progress":return completePlan(r)&&!currentStage(r,"residual");
+    case "plan-verified":return !!approvedStage(r,"residual");
+    case "plan-progress":return completePlan(r)&&!approvedStage(r,"residual");
   }
   if(key.startsWith("department:"))return department(r)===key.slice("department:".length);
   const [kind,method,stage,l,i]=key.split(":");
-  if(r.risk_method!==method || (stage!=="residual"&&stage!=="inherent"))return false;
+  if(method!==NFCRM_RISK||r.risk_method!==method || (stage!=="residual"&&stage!=="inherent"))return false;
   const value=currentStage(r,stage);
   return kind==="pending"?value===null:kind==="cell"&&value?.likelihood===Number(l)&&value.impact===Number(i);
 }
@@ -76,7 +78,8 @@ export function dashboardLabel(key:string){
 export function decisionReasons(r:DashboardRisk,day:string,appetite?:Appetite|null){
   const reasons:string[]=[];
   if(r.is_test||r.risk_status==="closed")return reasons;
-  const residual=currentStage(r,"residual");
+  const residual=approvedStage(r,"residual");
+  if(r.risk_method!==NFCRM_RISK)reasons.push("يحتاج إعادة تقييم وفق NFCRM-1:2025");
   if(outsideAppetite(r,appetite))reasons.push(r.risk_status==="accepted"?"متبقي خارج مستوى القبول · قبول مسجّل":"خارج مستوى القبول · يتطلب قرارًا أو معالجة إضافية");
   if(highLevel(latestStage(r)?.level))reasons.push(residual?"مخاطر مرتفعة وفق التقييم المتبقي":"مخاطر كامنة مرتفعة · المتبقي غير متاح");
   if(readyToAccept(r))reasons.push("توثيق قرار القبول من صاحب الصلاحية");
@@ -89,7 +92,7 @@ export function RiskSummary({row:r}:{row:DashboardRisk}){
   const score=currentStage(r,"residual");
   return <dl className={s.facts}>{[
     ["مالك الخطر",r.risk_owner],["الإدارة المسؤولة",department(r)],
-    ["الخطر المتبقي",score?`${score.level} · ${ar(score.score!)} / ٢٥`:"بانتظار التقييم أو التحقق"],
+    ["الخطر المتبقي",score?`${r.risk_method!==NFCRM_RISK?"تقييم سابق · ":""}${score.level} · ${ar(score.score!)} / ٢٥`:"بانتظار التقييم أو التحقق"],
     ["مسؤول المعالجة",r.treatment_owner],["موعد المعالجة",formatRiyadhDate(r.action_due_date)],
     ["خطة المعالجة",r.treatment_description],["الخطوة التالية",r.next_steps]
   ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||"غير مسجّل"}</dd></div>)}</dl>;
@@ -99,8 +102,8 @@ type Props={rows:DashboardRisk[];day:string;selected:string;select:(key:string)=
 export default function Dashboard({rows,day,selected,select,open,manage,accept,recordAcceptance,appetite,appetiteLoading,appetiteError,configure,trend=[],trendError}:Props){
   const active=rows.filter(r=>!r.is_test&&r.risk_status!=="closed");
   const tests=rows.filter(r=>r.is_test).length;
-  const [chosenMethod,setMethod]=useState(""),[stage,setStage]=useState<RiskStage>("residual"),[expanded,setExpanded]=useState<number|null>(null),[all,setAll]=useState(false);
-  const method=chosenMethod || (active.length&&active.every(r=>r.risk_method===LEGACY_RISK)?LEGACY_RISK:NFCRM_RISK);
+  const [stage,setStage]=useState<RiskStage>("residual"),[expanded,setExpanded]=useState<number|null>(null),[all,setAll]=useState(false);
+  const method=NFCRM_RISK;
   const pool=active.filter(r=>r.risk_method===method);
   const counts=Array.from({length:5},()=>Array<number>(5).fill(0));
   let rated=0;
@@ -108,9 +111,9 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
     const v=currentStage(r,stage);
     if(v?.likelihood && v.impact){counts[v.likelihood-1][v.impact-1]++;rated++}
   }
-  const available=active.filter(r=>currentStage(r,"residual")).length;
-  const verified=active.filter(r=>r.risk_method===NFCRM_RISK&&currentStage(r,"residual")).length;
-  const appetiteEligible=active.filter(r=>r.risk_method===NFCRM_RISK&&currentStage(r,"residual")).length;
+  const available=active.filter(r=>approvedStage(r,"residual")).length;
+  const legacy=active.length-pool.length;
+  const appetiteEligible=available;
   const queue=active.map(r=>({r,reasons:decisionReasons(r,day,appetite),score:latestStage(r)})).filter(x=>x.reasons.length)
     .sort((a,b)=>Number(outsideAppetite(b.r,appetite))-Number(outsideAppetite(a.r,appetite))||
     (levels.indexOf((b.score?.level==="حرج"?"كارثي":b.score?.level)??"")-levels.indexOf((a.score?.level==="حرج"?"كارثي":a.score?.level)??""))||
@@ -119,8 +122,8 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
   const keyCount=(key:string)=>active.filter(r=>matchesDashboard(r,key,day,appetite)).length;
   const cardKeys=["active","high","awaiting","late","outside","acceptance"] as const;
   const groups=Array.from(active.reduce((acc,r)=>{const key=department(r);acc.set(key,(acc.get(key)??0)+1);return acc},new Map<string,number>())).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
-  const missingPlan=active.filter(r=>!completePlan(r)).length, progress=active.filter(r=>completePlan(r)&&!currentStage(r,"residual")).length;
-  const completed=active.filter(r=>completePlan(r)&&currentStage(r,"residual")).length;
+  const missingPlan=active.filter(r=>!completePlan(r)).length, progress=active.filter(r=>completePlan(r)&&!approvedStage(r,"residual")).length;
+  const completed=active.filter(r=>completePlan(r)&&approvedStage(r,"residual")).length;
   const points=trend.filter(t=>t.active!==null);
   const maxTrend=Math.max(1,...points.map(t=>t.active??0));
   return <section className={s.dashboard} aria-label="لوحة مخاطر الأمن السيبراني">
@@ -136,20 +139,20 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
     </button>)}</div>
     <div className={s.coverage}><div><strong>اكتمال التقييم المتبقي</strong><span>{ar(available)} من {ar(active.length)} · {pct(available,active.length)}</span></div>
       <div className={s.coverageTrack} role="progressbar" aria-label="اكتمال التقييم المتبقي" aria-valuemin={0} aria-valuemax={active.length||1} aria-valuenow={available}><i style={{width:active.length?`${available/active.length*100}%`:"0%"}}/></div>
-      <small>{ar(verified)} تقييم متبقٍ موثّق وفق NFCRM · {ar(available-verified)} من القالب السابق</small>
+      <small>{ar(available)} تقييم متبقٍ موثّق وفق NFCRM{legacy>0&&<> · <button className={s.legacyLink} type="button" onClick={()=>select("legacy")}>{ar(legacy)} تحتاج إعادة تقييم</button></>}</small>
     </div>
     <div className={s.panels}><section className={s.panel}><header><h2>خريطة المخاطر ٥×٥</h2><div className={s.switcher}>{(["residual","inherent"] as const).map(k=><button type="button" key={k} aria-pressed={k===stage} onClick={()=>{setStage(k);changeMatrix()}}>{stages[k]}</button>)}</div></header>
-    <label className={s.method}>منهجية التقييم <select value={method} onChange={e=>{setMethod(e.target.value);changeMatrix()}}>{[NFCRM_RISK,LEGACY_RISK].map(m=><option key={m} value={m}>{riskMethodLabel(m)} · {ar(active.filter(r=>r.risk_method===m).length)}</option>)}</select></label>
+    <div className={s.method}><strong><bdi>NFCRM-1:2025</bdi></strong><span>الإطار الوطني لإدارة مخاطر الأمن السيبراني</span></div>
     <div className={s.axis}>الاحتمالية ↑</div><table dir="ltr" className={s.matrix} aria-label="خريطة الاحتمالية والأثر خمسة في خمسة"><tbody>{[5,4,3,2,1].map(l=><tr key={l}><th scope="row">{ar(l)}</th>{[1,2,3,4,5].map(i=>{
       const key=`cell:${method}:${stage}:${l}:${i}`,level=riskLevel(l*i,method),n=counts[l-1][i-1];
       return <td key={i}><button type="button" className={color(level)} aria-pressed={selected===key} aria-label={`احتمالية ${ar(l)}، أثر ${ar(i)}، ${level}، عدد المخاطر ${ar(n)}`} onClick={()=>select(key)}>{ar(n)}</button></td>
     })}</tr>)}</tbody><tfoot><tr><td/>{[1,2,3,4,5].map(i=><th scope="col" key={i}>{ar(i)}</th>)}</tr></tfoot></table>
     <div className={s.axisCenter}>الأثر · من ١ إلى ٥ باتجاه اليمين</div>
-    <div className={s.legend}>{levels.map((level,i)=><span className={color(level)} key={level}>{i===4&&method===LEGACY_RISK?"حرج":level}</span>)}</div>
+    <div className={s.legend}>{levels.map(level=><span className={color(level)} key={level}>{level}</span>)}</div>
     <footer><span>على الخريطة {ar(rated)} من {ar(pool.length)}</span><button type="button" onClick={()=>select(`pending:${method}:${stage}`)}>غير مقيّمة · {ar(pool.length-rated)}</button></footer></section>
     <section className={s.panel}><header><h2>{accept?"مخاطر تحتاج قراري":"مخاطر تحتاج متابعة القرار"}</h2><b className={s.count}>{ar(queue.length)}</b></header><p>حسب آخر تقييم متاح، مع أسباب التصعيد والاستحقاق.</p>
     {!queue.length&&<p className={s.empty}>لا توجد حالات مستحقة ضمن السجلات المتاحة.</p>}
-    {(all?queue:queue.slice(0,4)).map(({r,reasons,score})=><article className={s.item} key={r.id}><button type="button" aria-expanded={expanded===r.id} onClick={()=>setExpanded(expanded===r.id?null:r.id)}><span className={s.itemTitle}><b>{riskTitle(r)}</b><em className={color(score?.level??"")}>{score?`${score.level} · ${ar(score.score!)}`:"غير مقيّم"}</em></span><small>{currentStage(r,"residual")?"المتبقي":"الكامن"} · {department(r)} · <bdi>{r.risk_code}</bdi></small><span>{reasons.join(" · ")}</span></button>
+    {(all?queue:queue.slice(0,4)).map(({r,reasons,score})=><article className={s.item} key={r.id}><button type="button" aria-expanded={expanded===r.id} onClick={()=>setExpanded(expanded===r.id?null:r.id)}><span className={s.itemTitle}><b>{riskTitle(r)}</b><em className={color(score?.level??"")}>{score?`${score.level} · ${ar(score.score!)}`:"غير مقيّم"}</em></span><small>{r.risk_method!==NFCRM_RISK?"تقييم سابق":approvedStage(r,"residual")?"المتبقي":"الكامن"} · {department(r)} · <bdi>{r.risk_code}</bdi></small><span>{reasons.join(" · ")}</span></button>
       {expanded===r.id&&<div><RiskSummary row={r}/><button type="button" onClick={()=>open(r.id)}>فتح السجل الكامل</button>{manage&&accept&&readyToAccept(r)&&<button type="button" onClick={()=>recordAcceptance(r.id)}>توثيق قرار القبول</button>}</div>}</article>)}
     {queue.length>4&&<button className={s.more} type="button" onClick={()=>setAll(!all)}>{all?"عرض أقل":`عرض جميع الحالات (${queue.length})`}</button>}
     <footer><button type="button" onClick={()=>select("review")}>مراجعات قبول مستحقة · {ar(keyCount("review"))}</button></footer></section></div>

@@ -17,20 +17,22 @@ import Dashboard, { assessmentTriggers, mandatoryTrigger, department, outsideApp
 
 type Risk = RecordRow & DashboardRisk & {asset_id:number|null};
 type Action = "edit"|"measure"|"treatment"|"accept"|"close"|"reopen"|"metadata";
-type Mode = "details"|"matrix"|"override"|"appetite"|Action;
+type Mode = "details"|"matrix"|"override"|"appetite"|"delete"|"trash"|Action;
+type DeletedRisk={id:number;risk_code:string;risk_title:string;deleted_at:string;deletion_reason:string};
 const states:Record<string,string>={open:"مفتوح",treatment_in_progress:"قيد المعالجة",accepted:"مقبول",closed:"مغلق"};
 const title=(r:Risk)=>r.risk_title||r.risk_description.slice(0,86)+(r.risk_description.length>86?"…":"");
-const headings:Record<Mode,string>={details:"",edit:"تعديل بيانات الخطر",measure:"تقييم الخطر",treatment:"خطة المعالجة",accept:"توثيق قرار القبول",close:"إغلاق الخطر",reopen:"إعادة فتح الخطر",matrix:"تحليل المخاطر",override:"مراجعة التصنيف الكامن", metadata:"تصنيف السجل ومصدر التقييم", appetite:"توثيق مستوى قبول المخاطر"};
+const headings:Record<Mode,string>={details:"",edit:"تعديل بيانات الخطر",measure:"تقييم الخطر",treatment:"خطة المعالجة",accept:"توثيق قرار القبول",close:"إغلاق الخطر",reopen:"إعادة فتح الخطر",matrix:"تحليل المخاطر",override:"مراجعة التصنيف الكامن", metadata:"تصنيف السجل ومصدر التقييم", appetite:"توثيق مستوى قبول المخاطر",delete:"حذف سجل الخطر",trash:"السجلات المحذوفة"};
 const tones:Record<string,string>={"منخفض جدًا":"veryLow","منخفض":"low","متوسط":"medium","مرتفع":"high","كارثي":"critical","حرج":"critical"};
 const thresholds=["منخفض جدًا","منخفض","متوسط","مرتفع","كارثي"];
 const needs=(r:Risk)=>r.inherent_score===null&&riskNeedsAction(r);
-const state=(r:Risk)=>needs(r)?"بانتظار التقييم الكامن":states[r.risk_status]??r.risk_status;
+const state=(r:Risk)=>r.risk_method!==NFCRM_RISK&&riskNeedsAction(r)?"بانتظار إعادة التقييم":needs(r)?"بانتظار التقييم الكامن":states[r.risk_status]??r.risk_status;
 const keyTone=(level:string)=>tones[level]??"none";
+const r_legacy=(r:Risk)=>r.risk_method!==NFCRM_RISK;
 function Level({row,stage}:{row:Risk;stage:RiskStage}){
   const assessment=currentStage(row,stage);
   if(!assessment)return <span className={style.tag+" "+style.none}>{stage==="residual"?"بانتظار التقييم أو التحقق":"غير مقيّم"}</span>;
   return <span className={style.tag+" "+style[keyTone(assessment.level)]}>
-    {assessment.level}{assessment.score!==null&&<bdi>{assessment.score}/25</bdi>}
+    {r_legacy(row)&&"سابق · "}{assessment.level}{assessment.score!==null&&<bdi>{assessment.score}/25</bdi>}
   </span>;
 }
 const due=(r:Risk)=>r.risk_status==="accepted"?r.decision_review_date:r.risk_status==="closed"?null:r.action_due_date;
@@ -76,6 +78,10 @@ function RiskRegister(){
   const [appetiteState,setAppetiteState]=useState<"loading"|"ready"|"error">("loading");
   const [trend,setTrend]=useState<TrendPoint[]>([]);
   const [trendError,setTrendError]=useState(false);
+  const [trash,setTrash]=useState<DeletedRisk[]>([]);
+  const [trashLoading,setTrashLoading]=useState(false);
+  const [trashPage,setTrashPage]=useState(0);
+  const trashLimit=25;
   useEffect(()=>{
     if(!register.role||register.loading||register.error)return;
     let live=true;
@@ -113,12 +119,50 @@ function RiskRegister(){
   const start=(next:Mode,id=selection,assessment:RiskStage="inherent")=>{setMode(next);setSelection(id);setStage(assessment);setError("");};
   const dismiss=()=>{setMode(null);setSelection(null);setError("");};
   const allowAccept=register.role==="admin";
+  function deletionError(reason:unknown){
+    const message=reason&&typeof reason==="object"&&"message" in reason?String(reason.message):"";
+    if(message.includes("risk_delete_linked"))return "لا يمكن حذف خطر مرتبط بتقييم أو ضوابط أو مشاريع أو نتائج تدقيق. راجع الارتباطات أولًا.";
+    if(message.includes("risk_delete_conflict"))return "تغيّر السجل منذ فتحه. حدّث القائمة وحاول مرة أخرى.";
+    if(message.includes("risk_delete_confirmation"))return "تحقق من رمز الخطر وسبب الحذف (٣–٥٠٠ حرف).";
+    if(message.includes("risk_delete_forbidden"))return "الحذف والاستعادة متاحان فقط لمدير المنصة.";
+    return "تعذّرت العملية. أعد المحاولة أو راجع صلاحياتك.";
+  }
+  async function loadTrash(page=0){
+    if(!allowAccept)return;
+    setTrashLoading(true);setError("");
+    try{
+      const {data,error:failure}=await supabase.rpc("list_deleted_cyber_risks").range(page*trashLimit,(page+1)*trashLimit-1);
+      if(failure)throw failure;
+      setTrash((data??[]) as DeletedRisk[]);setTrashPage(page);
+    }catch(reason){setError(deletionError(reason));}finally{setTrashLoading(false);}
+  }
+  async function deleteRisk(data:FormData){
+    if(!allowAccept||!chosen)return;
+    const code=str(data,"confirm_code"),reason=str(data,"delete_reason");
+    if(code!==chosen.risk_code||reason.length<3||reason.length>500){setError("اكتب رمز الخطر الصحيح وسبب الحذف (٣–٥٠٠ حرف).");return;}
+    setBusy(true);setError("");
+    try{
+      const {error:failure}=await supabase.rpc("archive_cyber_risk",{p_id:chosen.id,p_updated_at:chosen.updated_at,p_code:code,p_reason:reason});
+      if(failure)throw failure;
+      dismiss();setInlineId(null);setNotice("نُقل الخطر إلى السجلات المحذوفة. يمكن لمدير المنصة استعادته.");register.reload();
+      if(riskId)router.replace("/risks");
+    }catch(reason){setError(deletionError(reason));}finally{setBusy(false);}
+  }
+  async function restoreRisk(row:DeletedRisk){
+    if(!allowAccept||busy)return;
+    setBusy(true);setError("");
+    try{
+      const {error:failure}=await supabase.rpc("restore_cyber_risk",{p_id:row.id,p_deleted_at:row.deleted_at});
+      if(failure)throw failure;
+      setNotice("تمت استعادة الخطر إلى السجل.");await loadTrash(0);register.reload();
+    }catch(reason){setError(deletionError(reason));}finally{setBusy(false);}
+  }
   const locked=chosen?.risk_status==="accepted"||chosen?.risk_status==="closed";
   const suggested=chosen?nextAction(chosen,appetite):null;
   const proposed=suggested?.mode==="details"||suggested?.mode==="accept"&&!allowAccept?null:suggested;
   const refs=assetOptions(register.assets);
   async function save(data:FormData){
-    if(!mode||mode==="matrix"||mode==="details"||mode==="appetite"||!chosen)return;
+    if(!mode||mode==="matrix"||mode==="details"||mode==="appetite"||mode==="delete"||mode==="trash"||!chosen)return;
     const payload:Record<string,unknown>={};
     if(mode==="edit"){
       Object.assign(payload,{risk_title:str(data,"title"),risk_scope:str(data,"scope"),risk_owner:str(data,"owner"),risk_description:str(data,"description"),identification_date:str(data,"identified"),notes:nullable(data,"notes")});
@@ -178,7 +222,7 @@ function RiskRegister(){
     section="الحوكمة السيبرانية"
     initialQuick={focus==="critical"||focus==="overdue"?focus:"all"}
     add={register.manage?{label:"تسجيل خطر",run:()=>router.push(assetId?`/risks/new?asset=${assetId}`:"/risks/new")}:undefined}
-    secondary={!register.loading&&!register.error&&<button className={ui.secondary} onClick={()=>start("matrix",null)}>تحليل تفصيلي</button>}
+    secondary={!register.loading&&!register.error&&<><button className={ui.secondary} onClick={()=>start("matrix",null)}>تحليل تفصيلي</button>{allowAccept&&<button className={ui.secondary} onClick={()=>{start("trash",null);void loadTrash(0)}}>السجلات المحذوفة</button>}</>}
     tools={filtered=><details className={style.export}><summary className={ui.secondary}>تصدير Excel</summary><div>
       <button className={ui.secondary} disabled={!filtered.length} onClick={()=>exportRows(filtered,"نتائج البحث والتصفية")}>نتائج البحث ({filtered.length})</button>
       <button className={ui.secondary} disabled={!register.rows.length} onClick={()=>exportRows(register.rows,"كامل السجل المتاح")}>السجل الكامل ({register.rows.length})</button>
@@ -189,12 +233,12 @@ function RiskRegister(){
       {key:"overdue",label:"معالجات متأخرة",match:r=>!r.is_test&&overdue(r)},
       {key:"review-due",label:"قرارات قبول مستحقة للمراجعة",match:r=>!r.is_test&&r.risk_status==="accepted"&&!!r.decision_review_date&&r.decision_review_date<=now}
     ]}
-    quick={[{key:focus==="critical"?"critical":"priority",label:focus==="critical"?"حرجة ومفتوحة" :"مرتفع فأعلى · أحدث تقييم",match:r=>!r.is_test&&riskNeedsAction(r)&&(focus==="critical"?["كارثي","حرج"]:["مرتفع","كارثي","حرج"]).includes(riskLevelKey(r))},
-      {key:"missing",label:"بانتظار التقييم الكامن",match:r=>!r.is_test&&needs(r)}]}
+    quick={[{key:focus==="critical"?"critical":"priority",label:focus==="critical"?"حرجة ومفتوحة" :"مرتفع فأعلى · أحدث تقييم",match:r=>!r.is_test&&r.risk_method===NFCRM_RISK&&riskNeedsAction(r)&&(focus==="critical"?["كارثي","حرج"]:["مرتفع","كارثي","حرج"]).includes(riskLevelKey(r))},
+      {key:"missing",label:"بانتظار التقييم الكامن",match:r=>!r.is_test&&needs(r)},{key:"reassessment",label:"تحتاج إعادة تقييم",match:r=>r.risk_method!==NFCRM_RISK&&riskNeedsAction(r)}]}
     filters={[{label:"نوع السجل",options:[["live","فعلي"],["test","اختباري"]],value:r=>r.is_test?"test":"live"},{label:"الإدارة المسؤولة",options:optionsFrom(rows,department),value:department},{label:"مصدر التقييم",options:opts(assessmentTriggers),value:r=>r.assessment_trigger??""},{label:"الحالة",options:opts(states),value:r=>r.risk_status},{label:"نطاق الخطر",options:opts(riskScopes),value:r=>r.risk_scope},{label:"مالك الخطر",options:optionsFrom(rows,r=>r.risk_owner),value:r=>r.risk_owner},{label:"أحدث مستوى مسجّل",options:optionsFrom(rows,riskLevelKey),value:riskLevelKey}]}
     searchHint="عنوان الخطر أو رقمه أو إدارته" searchText={r=>[r.risk_title,r.risk_code,r.risk_description,r.risk_owner,department(r),r.trigger_reference,asset(r.asset_id)?.name_ar].join(" ")}
     columns={[
-      {label:"الخطر",view:r=><><Entry title={title(r)} code={r.risk_code} open={()=>setInlineId(inlineId===r.id?null:r.id)}/><small className={ui.small}>{state(r)} · {department(r)} · {r.risk_owner}</small>{r.is_test&&<Badge value="اختباري" tone="warn"/>}</>},
+      {label:"الخطر",view:r=><><Entry title={title(r)} code={r.risk_code} open={()=>setInlineId(inlineId===r.id?null:r.id)}/><small className={ui.small}>{state(r)} · {department(r)} · {r.risk_owner}</small>{r.is_test&&<Badge value="اختباري" tone="warn"/>}{r.risk_method!==NFCRM_RISK&&<Badge value="تقييم سابق" tone="warn"/>}{allowAccept&&<button type="button" className={style.deleteLink} onClick={()=>start("delete",r.id)} aria-label={"حذف الخطر "+title(r)}>حذف</button>}</>},
       {label:"الخطر الكامن",view:r=><Level row={r} stage="inherent"/>},
       {label:"المعالجة ومسؤولها",view:r=><>{r.treatment_description||"بانتظار خطة المعالجة"}<small className={ui.small}>{r.treatment_owner||"لم يُعيّن مسؤول"}</small></>},
       {label:"الخطر المتبقي",view:r=><Level row={r} stage="residual"/>},
@@ -213,6 +257,22 @@ function RiskRegister(){
         <Input label="تاريخ الاعتماد" name="approved_on" type="date" max={now} required/>
       </Editor>
     </Drawer>}
+    {mode==="delete"&&allowAccept&&chosen&&<Drawer title="حذف سجل الخطر" subtitle={chosen.risk_code} busy={busy} close={dismiss}>
+      <p className={style.deleteNotice}>سيُنقل الخطر «{title(chosen)}» إلى السجلات المحذوفة ويُستبعد من اللوحة والتقارير. تبقى بياناته وتاريخه محفوظة ويمكن استعادته. لا يُستخدم الحذف بدل إغلاق خطر تمت معالجته.</p>
+      <Editor submit={deleteRisk} busy={busy} close={()=>start("details",chosen.id)} error={error} label="حذف السجل">
+        <Input label={"أعد كتابة رمز الخطر للتأكيد: "+chosen.risk_code} name="confirm_code" required maxLength={50}/>
+        <Area label="سبب الحذف" name="delete_reason" required/>
+      </Editor>
+    </Drawer>}
+    {mode==="trash"&&allowAccept&&<Drawer title="السجلات المحذوفة" busy={busy} close={dismiss}>
+      <p className={ui.note}>السجلات المحذوفة محفوظة خارج سجل المخاطر الفعلي ويمكن استعادتها بصلاحية مدير المنصة.</p>
+      {error&&<p className={ui.danger} role="alert">{error}</p>}
+      {trashLoading?<p role="status">جارٍ تحميل السجلات المحذوفة…</p>:trash.length===0?<p>لا توجد سجلات محذوفة في هذه الصفحة.</p>:<div className={style.trashList}>{trash.map(r=><article key={r.id}>
+        <div><strong>{r.risk_title}</strong><small><bdi>{r.risk_code}</bdi> · {formatRiyadhDate(r.deleted_at.slice(0,10))}</small><p>{r.deletion_reason}</p></div>
+        <button className={ui.secondary} type="button" disabled={busy} onClick={()=>void restoreRisk(r)}>استعادة</button>
+      </article>)}</div>}
+      <div className={ui.actions}><button type="button" className={ui.secondary} disabled={trashLoading||busy||trashPage===0} onClick={()=>void loadTrash(trashPage-1)}>السابق</button><span>صفحة {trashPage+1}</span><button type="button" className={ui.secondary} disabled={trashLoading||busy||trash.length<trashLimit} onClick={()=>void loadTrash(trashPage+1)}>التالي</button></div>
+    </Drawer>}
     {mode==="matrix"&&<Drawer title="تحليل المخاطر" close={dismiss}><Matrix rows={rows} open={id=>start("details",id)}/></Drawer>}
     {mode==="details"&&chosen&&<Drawer title={title(chosen)} subtitle={chosen.risk_code} close={dismiss}>
       <div className={style.topline}><Badge value={state(chosen)} tone={needs(chosen)?"warn":"neutral"}/><bdi>{riskMethodLabel(chosen.risk_method)}</bdi>{chosen.is_test&&<Badge value="اختباري · مستبعد من اللوحة" tone="warn"/>}</div>
@@ -220,7 +280,7 @@ function RiskRegister(){
       {closeCandidate(chosen)&&!canClose(chosen,appetite)&&<p className={ui.note}>{appetite?"المتبقي خارج المستوى المقبول؛ يلزم معالجة إضافية أو توثيق قرار قبول صاحب الصلاحية.":"الإغلاق متوقف حتى توثيق مستوى المخاطر المقبول المعتمد."}</p>}
       {outsideAppetite(chosen,appetite)&&chosen.risk_status==="accepted"&&<p className={ui.note}>قبول موثّق لخطر خارج المستوى المعتمد؛ راجع القرار في الموعد المحدد.</p>}
       {register.manage&&<div className={ui.actions}>
-        {proposed&&<button className={ui.primary} onClick={()=>start(proposed.mode,chosen.id,proposed.stage)}>{proposed.label}</button>}
+        {proposed&&<button className={ui.primary} onClick={()=>start(proposed.mode,chosen.id,proposed.stage)}>{proposed.label}</button>}{allowAccept&&<button type="button" className={style.deleteAction} onClick={()=>start("delete",chosen.id)}>حذف السجل</button>}
         <details className={style.export}><summary className={ui.secondary}>إجراءات أخرى</summary><div>
           <button className={ui.secondary} onClick={()=>start("metadata")}>تصنيف السجل ومصدر التقييم</button>
           {locked?<button className={ui.secondary} onClick={()=>start("reopen")}>إعادة فتح الخطر</button>:<>
@@ -255,7 +315,7 @@ function RiskRegister(){
         <RiskAssurance riskId={chosen.id} nfcrm={chosen.risk_method===NFCRM_RISK} reviewEnabled={!locked&&!!chosen.inherent_score&&hasTreatment(chosen)} onReviewed={register.reload}/>
       </AssuranceSection>
     </Drawer>}
-    {mode&&mode!=="matrix"&&mode!=="details"&&mode!=="appetite"&&chosen&&<Drawer title={mode==="measure"?(stage==="residual"?"تقييم الخطر المتبقي":"تقييم الخطر الكامن"):headings[mode]} subtitle={chosen?.risk_code} busy={busy} close={dismiss}>
+    {mode&&mode!=="matrix"&&mode!=="details"&&mode!=="appetite"&&mode!=="delete"&&mode!=="trash"&&chosen&&<Drawer title={mode==="measure"?(stage==="residual"?"تقييم الخطر المتبقي":"تقييم الخطر الكامن"):headings[mode]} subtitle={chosen?.risk_code} busy={busy} close={dismiss}>
       {(mode==="treatment" || mode==="measure") && <RiskSteps active={mode==="treatment" ? 2 : stage==="residual" ? 3 : 1}/>}
       <Editor submit={save} busy={busy} close={()=>start("details",chosen.id)} error={error} label="حفظ التحديث">
         {mode==="edit"&&<div className={ui.fields}>
@@ -318,15 +378,14 @@ function RiskMeasure({risk,stage}:{risk?:Risk;stage:RiskStage}){
 }
 function Matrix({rows,open}:{rows:Risk[];open:(id:number)=>void}){
   const [stage,setStage]=useState<"latest"|"inherent"|"residual">("latest");
-  const [method,setMethod]=useState(NFCRM_RISK);
+  const method=NFCRM_RISK;
   const [cell,setCell]=useState<{l:number;i:number}|null>(null);
   const scoped=rows.filter(r=>!r.is_test&&r.risk_method===method&&r.risk_status!=="closed");
   const matrixScore=(r:Risk)=>stage==="latest"?registerRiskLevel(r):currentStage(r,stage);
   const by=(l:number,i:number)=>scoped.filter(r=>{const s=matrixScore(r);return s?.likelihood===l&&s?.impact===i;});
-  const selectMethod=(m:string)=>{setMethod(m);setCell(null);};
   return <>
     <fieldset className={style.matrixTools}><legend>نطاق المصفوفة</legend>
-      <label>المنهجية<select value={method} onChange={e=>selectMethod(e.target.value)}><option value={NFCRM_RISK}>NFCRM-1:2025</option><option value="legacy_nca_workbook">قالب الهيئة السابق</option></select></label>
+      <p><strong>NFCRM-1:2025</strong> · الإطار الوطني لإدارة مخاطر الأمن السيبراني</p>
       <label>المرحلة<select value={stage} onChange={e=>{setStage(e.target.value as "latest"|"inherent"|"residual");setCell(null);}}><option value="latest">المستوى المعتمد في السجل</option><option value="residual">الخطر المتبقي</option><option value="inherent">الخطر الكامن</option></select></label>
     </fieldset>
     <p className={ui.note}>عدد المخاطر غير المغلقة في كل خلية. اختر خلية لفتح قائمة المخاطر فيها.</p>
@@ -336,7 +395,7 @@ function Matrix({rows,open}:{rows:Risk[];open:(id:number)=>void}){
       const count=by(l,i).length;
       return <td key={i}><button type="button" className={style[keyTone(level)]} aria-pressed={cell?.l===l&&cell.i===i} aria-label={`احتمالية ${l}، أثر ${i}، ${level}، ${count} مخاطر`} onClick={()=>setCell({l,i})}>{count}</button></td>;
     })}</tr>)}</tbody></table>
-    <ul className={style.legend}>{[...thresholds.slice(0,-1),method===NFCRM_RISK?"كارثي":"حرج"].map(level=><li key={level} className={style.tag+" "+style[keyTone(level)]}>{level}</li>)}</ul>
+    <ul className={style.legend}>{thresholds.map(level=><li key={level} className={style.tag+" "+style[keyTone(level)]}>{level}</li>)}</ul>
     <p className={ui.note}>غير مقيّمة في المرحلة المختارة: {scoped.filter(r=>matrixScore(r)?.score==null).length}</p>
     {cell&&<section className={style.matches} aria-live="polite"><h3>{`احتمالية ${cell.l} × أثر ${cell.i}`}</h3>
       {by(cell.l,cell.i).length?by(cell.l,cell.i).map(r=><Fragment key={r.id}><Entry title={title(r)} code={r.risk_code} open={()=>open(r.id)}/></Fragment>):<p>لا توجد مخاطر في هذه الخلية.</p>}
