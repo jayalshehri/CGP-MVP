@@ -67,6 +67,7 @@ export function errorMessage(e: unknown) {
   const message = e instanceof Error ? e.message : e && typeof e === "object" && "message" in e ? String(e.message) : "";
   if (message === "register_conflict") return "عُدّل السجل في جلسة أخرى. حدّث الصفحة وافتحه مرة أخرى.";
   if (code === "23505") return "رمز السجل مستخدم. حدّث الصفحة وحاول مرة أخرى.";
+  if (message.includes("tprm_test_link")) return "يجب أن يكون نوع سجل الخطر والخدمة المرتبطة متطابقين (فعلي أو اختباري).";
   if (message.includes("risk_approval")) return "يتطلب تسجيل قرار القبول صلاحية مدير النظام ومرجع الاعتماد وتاريخ المراجعة.";
   if (message.includes("risk_closure")) return "أكمل خطة المعالجة والتقييم المتبقي ووثّق سبب القرار قبل الإغلاق.";
   if (message.includes("vuln_verification")) return "انقل الثغرة إلى «بانتظار التحقق»، ثم وثّق نتيجة التحقق قبل الإغلاق.";
@@ -90,7 +91,7 @@ export type RegisterColumn<T> = { label: string; view: (row: T) => ReactNode; mo
 type Props<T> = {
   title: string; rows: T[]; loading: boolean; error: boolean; reload: () => void;
   add?: { label: string; run: () => void }; secondary?: ReactNode; tools?: ReactNode | ((filtered: T[]) => ReactNode); context?: ReactNode;
-  section?: string; followUp?: QuickFilter<T>[];
+  section?: string; registryTitle?:string; emptyActual?:string; followUp?: QuickFilter<T>[];
   chart?: { match:(row:T,bucket:string)=>boolean; render:(rows:T[],bucket:string,select:(value:string)=>void)=>ReactNode };
   dashboard?: {
     render:(rows:T[],key:string,select:(value:string)=>void)=>ReactNode;
@@ -137,7 +138,7 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
           reset();setAlternate(key==="tests");setDashboardKey(key);
           if(key){const heading=document.getElementById(headingId);heading?.focus({preventScroll:true});heading?.scrollIntoView({block:"start"});}
         })}
-        {p.dashboard && <h2 tabIndex={-1} id={headingId}>سجل المخاطر</h2>}
+        {p.dashboard && <h2 tabIndex={-1} id={headingId}>{p.registryTitle??"سجل المخاطر"}</h2>}
         {p.defaultScope&&<div className={s.quick} role="group" aria-label="نوع السجلات"><button className={s.chip} type="button" aria-pressed={!alternate} onClick={()=>{reset();setAlternate(false)}}>{p.defaultScopeLabel??"السجل الفعلي"} <b>{p.rows.filter(p.defaultScope).length}</b></button><button className={s.chip} type="button" aria-pressed={alternate} onClick={()=>{reset();setAlternate(true)}}>{p.alternateScopeLabel??"السجلات الاختبارية"} <b>{p.rows.filter(r=>!p.defaultScope!(r)).length}</b></button></div>}
         {p.dashboard && dashboardKey && <p className={s.context}>{p.dashboard.label(dashboardKey)} · <button type="button" className={s.textButton} onClick={reset}>عرض السجل الكامل</button></p>}
         {p.followUp && !p.dashboard && <section className={s.followUp} aria-label="متابعة المخاطر">
@@ -158,7 +159,7 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
             <div data-filter-row="" className={s.fields}>{p.filters.map((f,i) => <label key={f.label}>{f.label}<select value={filters[i] ?? ""} onChange={e => {setFilters(old => ({...old,[i]:e.target.value}));setPage(0);}}><option value="">الكل</option>{f.options.map(([k,l]) => <option key={k} value={k}>{l}</option>)}</select></label>)}</div>
           </details>
           <div className={s.results}><span role="status">{filtered.length} من {scopeRows.length} سجلات</span>{hasFilters && <button className={s.textButton} onClick={reset}>مسح التصفية</button>}</div>
-          {visible.length === 0 ? <div className={s.blank}>{hasFilters ? "لا توجد سجلات تطابق خيارات البحث." : p.defaultScope&&!alternate ? "لا توجد مخاطر فعلية بعد. استخدم تسجيل خطر لبدء السجل الفعلي." : "لا توجد سجلات بعد."}</div>
+          {visible.length === 0 ? <div className={s.blank}>{hasFilters ? "لا توجد سجلات تطابق خيارات البحث." : p.defaultScope&&!alternate ? (p.emptyActual??"لا توجد مخاطر فعلية بعد. استخدم تسجيل خطر لبدء السجل الفعلي.") : "لا توجد سجلات بعد."}</div>
             : <table className={s.table} role="table"><thead><tr>{p.columns.map(c => <th scope="col" key={c.label}>{c.label}</th>)}</tr></thead>
               <tbody>{visible.map(r => <Fragment key={r.id}><tr role="row">{p.columns.map((c,i) => <td role={i===0?"rowheader":"cell"} className={c.mobile === false ? s.desktop : undefined} key={c.label} data-label={c.label}>{c.view(r)}</td>)}</tr>{p.expandedRow?.id===r.id&&<tr><td colSpan={p.columns.length}>{p.expandedRow.content}</td></tr>}</Fragment>)}</tbody>
             </table>}
@@ -221,4 +222,5 @@ export const optionsFrom = <T,>(rows: T[], field: (row: T) => string | null): [s
   [...new Set(rows.map(field).filter((name): name is string => !!name))].sort((a,b) => a.localeCompare(b, "ar")).map(v => [v,v]);
 export const assetOptions = (rows: AssetChoice[]): [string,string][] =>
   [...rows].sort((a,b) => a.name_ar.localeCompare(b.name_ar, "ar")).map(a => [String(a.id), `${a.name_ar} · ${a.asset_code}`]);
+
 

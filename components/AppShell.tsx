@@ -34,8 +34,7 @@ const navigation = [
   { href: "/incident-response", label: "الاستجابة للحوادث", group: "العمليات السيبرانية" },
   { href: "/vulnerabilities", label: "سجل الثغرات", group: "العمليات السيبرانية", subgroup: "الأصول والثغرات" },
   { href: "/risks", label: "سجل المخاطر", group: "المخاطر" },
-  { href: "/third-parties/assessments", label: "تقييم مخاطر الخدمات الخارجية", group: "المخاطر", team: true },
-  { href: "/third-parties", label: "مخاطر الأطراف الخارجية", group: "المخاطر", team: true },
+  { href: "/third-parties", label: "إدارة مخاطر الأطراف الخارجية", group: "المخاطر", team: true },
   { href: "/evidence", label: "سجل الأدلة", group: "الامتثال", auditor: true },
   { href: "/review", label: "مراجعة الأدلة", group: "الامتثال", team: true },
   { href: "/audit", label: "سجل التدقيق", group: "الامتثال", team: true },
@@ -302,3 +301,4 @@ function ProjectBreadcrumb() {
   const context = projectReturn(useSearchParams());
   return <nav className="cgp-breadcrumb" aria-label="مسار الصفحة"><Link href="/cybersecurity">الرئيسية</Link><span aria-hidden="true">/</span><Link href={context.href}>{context.label}</Link><span aria-hidden="true">/</span><span aria-current="page">تفاصيل المشروع</span></nav>;
 }
+
