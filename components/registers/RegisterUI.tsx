@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useId, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import AccessibleDialog from "@/components/AccessibleDialog";
 import { requireProfile } from "@/lib/auth";
 import { formatRiyadhDate } from "@/lib/dates";
@@ -92,11 +92,19 @@ type Props<T> = {
   add?: { label: string; run: () => void }; secondary?: ReactNode; tools?: ReactNode | ((filtered: T[]) => ReactNode); context?: ReactNode;
   section?: string; followUp?: QuickFilter<T>[];
   chart?: { match:(row:T,bucket:string)=>boolean; render:(rows:T[],bucket:string,select:(value:string)=>void)=>ReactNode };
+  dashboard?: {
+    render:(rows:T[],key:string,select:(value:string)=>void)=>ReactNode;
+    match:(row:T,key:string)=>boolean;
+    label:(key:string)=>string;
+  };
+  expandedRow?: {id:number; content:ReactNode};
   quick: QuickFilter<T>[]; filters: RegisterFilter<T>[]; columns: RegisterColumn<T>[]; searchText: (row: T) => string;
   searchHint: string; initialQuick?: string; notice?: string; children?: ReactNode;
 };
 
 export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
+  const [dashboardKey,setDashboardKey]=useState("");
+  const headingId=useId();
   const [quick, setQuick] = useState(p.initialQuick ?? "all");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<number, string>>({});
@@ -104,15 +112,16 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
   const [bucket,setBucket] = useState("");
   const selected = p.followUp?.find(q => q.key === quick) ?? p.quick.find(q => q.key === quick);
   const query = search.trim().toLocaleLowerCase();
-  const matching = p.rows.filter(r => (!query || p.searchText(r).toLocaleLowerCase().includes(query)) &&
+  const scoped = p.dashboard && dashboardKey ? p.rows.filter(r=>p.dashboard!.match(r,dashboardKey)) : p.rows;
+  const matching = scoped.filter(r => (!query || p.searchText(r).toLocaleLowerCase().includes(query)) &&
     p.filters.every((f, i) => !filters[i] || f.value(r) === filters[i]));
   const candidates = selected ? matching.filter(selected.match) : matching;
   const filtered = p.chart && bucket ? candidates.filter(row => p.chart!.match(row,bucket)) : candidates;
-  const hasFilters = !!bucket || quick !== "all" || !!query || Object.values(filters).some(Boolean);
+  const hasFilters = !!dashboardKey || !!bucket || quick !== "all" || !!query || Object.values(filters).some(Boolean);
   const last = Math.max(0, Math.ceil(filtered.length / cap) - 1);
   const at = Math.min(page, last);
   const visible = filtered.slice(at * cap, at * cap + cap);
-  const reset = () => { setQuick("all");setBucket(""); setFilters({}); setSearch(""); setPage(0); };
+  const reset = () => { setDashboardKey(""); setQuick("all");setBucket(""); setFilters({}); setSearch(""); setPage(0); };
   return <main dir="rtl" className={s.page}>
     <header className={s.header}><div><span className={s.eyebrow}>{p.section ?? "العمليات"}</span><h1>{p.title}</h1></div>
       <div className={s.actions}>{p.secondary}{p.add && !p.loading && !p.error && <button className={s.primary} onClick={p.add.run} type="button">+ {p.add.label}</button>}</div>
@@ -122,7 +131,13 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
     {p.loading ? <p className={s.blank} role="status">جارٍ تحميل السجل…</p> : p.error
       ? <div className={s.blank} role="alert">تعذر تحميل السجل. <button className={s.secondary} onClick={p.reload}>إعادة المحاولة</button></div>
       : <>
-        {p.followUp && <section className={s.followUp} aria-label="متابعة المخاطر">
+        {p.dashboard?.render(p.rows,dashboardKey,key=>{
+          reset();setDashboardKey(key);
+          if(key){const heading=document.getElementById(headingId);heading?.focus({preventScroll:true});heading?.scrollIntoView({block:"start"});}
+        })}
+        {p.dashboard && <h2 tabIndex={-1} id={headingId}>سجل المخاطر</h2>}
+        {p.dashboard && dashboardKey && <p className={s.context}>{p.dashboard.label(dashboardKey)} · <button type="button" className={s.textButton} onClick={reset}>عرض السجل الكامل</button></p>}
+        {p.followUp && !p.dashboard && <section className={s.followUp} aria-label="متابعة المخاطر">
           <h2>متابعة المخاطر</h2>
           <div>{p.followUp.map(q=><button key={q.key} type="button" aria-pressed={quick===q.key}
             onClick={()=>{setQuick(quick===q.key?"all":q.key);setBucket("");setPage(0);}}>
@@ -131,8 +146,8 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
         </section>}
         {p.chart?.render(candidates,bucket,value=>{setBucket(value===bucket?"":value);setPage(0);})}
         <div className={s.quick} role="group" aria-label="عروض السجل">
-          <button className={s.chip} type="button" aria-pressed={quick === "all" && !bucket} onClick={() => {setQuick("all");setBucket("");setPage(0);}}>الكل <b>{p.followUp ? matching.length : p.rows.length}</b></button>
-          {p.quick.map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setBucket("");setPage(0);}}>{q.label} <b>{(p.followUp ? matching : p.rows).filter(q.match).length}</b></button>)}
+          <button className={s.chip} type="button" aria-pressed={quick === "all" && !bucket && !dashboardKey} onClick={() => {setDashboardKey("");setQuick("all");setBucket("");setPage(0);}}>الكل <b>{p.followUp ? matching.length : p.rows.length}</b></button>
+          {(p.dashboard ? [...(p.followUp ?? []),...p.quick] : p.quick).map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setBucket("");setPage(0);}}>{q.label} <b>{(p.followUp ? matching : p.rows).filter(q.match).length}</b></button>)}
         </div>
         <section className={s.panel} aria-label={p.title}>
           <div data-filter-row="" className={s.toolbar}><input type="search" aria-label="البحث في السجل" placeholder={p.searchHint} value={search} onChange={e => {setSearch(e.target.value);setPage(0);}} />{typeof p.tools==="function"?p.tools(filtered):p.tools}</div>
@@ -142,7 +157,7 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
           <div className={s.results}><span role="status">{filtered.length} من {p.rows.length} سجلات</span>{hasFilters && <button className={s.textButton} onClick={reset}>مسح التصفية</button>}</div>
           {visible.length === 0 ? <div className={s.blank}>{hasFilters ? "لا توجد سجلات تطابق خيارات البحث." : "لا توجد سجلات بعد."}</div>
             : <table className={s.table} role="table"><thead><tr>{p.columns.map(c => <th scope="col" key={c.label}>{c.label}</th>)}</tr></thead>
-              <tbody>{visible.map(r => <tr role="row" key={r.id}>{p.columns.map((c,i) => <td role={i===0?"rowheader":"cell"} className={c.mobile === false ? s.desktop : undefined} key={c.label} data-label={c.label}>{c.view(r)}</td>)}</tr>)}</tbody>
+              <tbody>{visible.map(r => <Fragment key={r.id}><tr role="row">{p.columns.map((c,i) => <td role={i===0?"rowheader":"cell"} className={c.mobile === false ? s.desktop : undefined} key={c.label} data-label={c.label}>{c.view(r)}</td>)}</tr>{p.expandedRow?.id===r.id&&<tr><td colSpan={p.columns.length}>{p.expandedRow.content}</td></tr>}</Fragment>)}</tbody>
             </table>}
           {last > 0 && <nav className={s.pagination} aria-label="صفحات السجل"><button className={s.secondary} disabled={at===0} onClick={() => setPage(at-1)}>السابق</button><span>{at+1} من {last+1}</span><button className={s.secondary} disabled={at===last} onClick={() => setPage(at+1)}>التالي</button></nav>}
         </section>
@@ -203,3 +218,4 @@ export const optionsFrom = <T,>(rows: T[], field: (row: T) => string | null): [s
   [...new Set(rows.map(field).filter((name): name is string => !!name))].sort((a,b) => a.localeCompare(b, "ar")).map(v => [v,v]);
 export const assetOptions = (rows: AssetChoice[]): [string,string][] =>
   [...rows].sort((a,b) => a.name_ar.localeCompare(b.name_ar, "ar")).map(a => [String(a.id), `${a.name_ar} · ${a.asset_code}`]);
+
