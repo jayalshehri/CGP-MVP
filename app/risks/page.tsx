@@ -9,13 +9,12 @@ import { riyadhIsoDate, formatRiyadhDate } from "@/lib/dates";
 import { isRiskTreatmentOverdue, riskNeedsAction } from "@/lib/operations-followup";
 import { NFCRM_RISK, riskLevel, likelihoodValues, recordId } from "@/lib/register-methods";
 import { downloadRiskRegister } from "@/lib/risk-register-export";
-import { hasFreshResidual, registerRiskLevel, riskLevelKey, riskImpactValues, riskMethodLabel, riskOverrideLabels, riskScopes, riskStage, riskTreatments, type RiskExportRow, type RiskStage } from "@/lib/risk-register";
+import { hasFreshResidual, registerRiskLevel, riskLevelKey, riskImpactValues, riskMethodLabel, riskOverrideLabels, riskScopes, riskStage, riskTreatments, type RiskStage } from "@/lib/risk-register";
 import style from "./risk.module.css";
 import RiskSteps from "./RiskSteps";
+import Dashboard, { currentStage, dashboardLabel, matchesDashboard, RiskSummary, type DashboardRisk } from "./Dashboard";
 
-type Risk = RecordRow & RiskExportRow & {
-  risk_title:string|null; risk_status:string; asset_id:number|null; treatment_result:string|null; decision_review_date:string|null;
-};
+type Risk = RecordRow & DashboardRisk & {asset_id:number|null};
 type Action = "edit"|"measure"|"treatment"|"accept"|"close"|"reopen";
 type Mode = "details"|"matrix"|"override"|Action;
 const states:Record<string,string>={open:"مفتوح",treatment_in_progress:"قيد المعالجة",accepted:"مقبول",closed:"مغلق"};
@@ -57,7 +56,8 @@ function InherentRisks({rows,selected,select}:{rows:Risk[];selected:string;selec
   </section></details>;
 }
 function Level({row,stage}:{row:Risk;stage:RiskStage}){
-  const assessment=riskStage(row,stage);
+  const assessment=currentStage(row,stage);
+  if(!assessment)return <span className={style.tag+" "+style.none}>{stage==="residual"?"بانتظار التقييم أو التحقق":"غير مقيّم"}</span>;
   return <span className={style.tag+" "+style[keyTone(assessment.level)]}>
     {assessment.level}{assessment.score!==null&&<bdi>{assessment.score}/25</bdi>}
   </span>;
@@ -93,6 +93,7 @@ function RiskRegister(){
   const continuePlan=params.get("next")==="treatment" && savedId!==null;
   const riskId=recordId(params.get("risk")),assetId=recordId(params.get("asset")),focus=params.get("filter");
   const register=useRegister<Risk>("cyber_risks");
+  const [inlineId,setInlineId]=useState<number|null>(null);
   const [selection,setSelection]=useState<number|null>(continuePlan?savedId:null);
   const [requestedMode,setMode]=useState<Mode|null>(continuePlan?"treatment":null);
   const [stage,setStage]=useState<RiskStage>("inherent");
@@ -101,6 +102,7 @@ function RiskRegister(){
   const overdue=(r:Risk)=>isRiskTreatmentOverdue(r,now);
   const rows=register.rows.filter(r=>(!riskId||r.id===riskId)&&(!assetId||r.asset_id===assetId)).sort((a,b)=>
     Number(overdue(b))-Number(overdue(a))|| (registerRiskLevel(b).score??0)-(registerRiskLevel(a).score??0)||a.id-b.id);
+  const inline=rows.find(r=>r.id===inlineId);
   const chosen=register.rows.find(r=>r.id===selection);
   const mode = requestedMode==="treatment" && chosen && (!register.manage || chosen.risk_status==="closed" || chosen.risk_status==="accepted" || !chosen.inherent_score || chosen.risk_method!==NFCRM_RISK) ? "details" : requestedMode;
   const savedRow = savedId ? register.rows.find(r=>r.id===savedId) : null;
@@ -155,6 +157,10 @@ function RiskRegister(){
   const exportRows=(r:Risk[],scope:string)=>downloadRiskRegister(`CGP-Risk-${now}.xlsx`,r,scope,now);
   return <RegisterScreen key={`${riskId??""}|${assetId??""}|${focus??""}`} title="سجل مخاطر الأمن السيبراني"
     rows={rows} loading={register.loading} error={register.error} reload={register.reload} notice={notice || (savedRow ? `تم حفظ الخطر ${savedRow.risk_code}.` : "")}
+    dashboard={{match:(r,k)=>matchesDashboard(r,k,now),label:dashboardLabel,render:(list,key,select)=>
+      <Dashboard rows={list} day={now} selected={key} select={value=>{setInlineId(null);select(value)}} open={id=>start("details",id)}
+        manage={register.manage} accept={allowAccept} recordAcceptance={id=>start("accept",id)}/>}}
+    expandedRow={inline?{id:inline.id,content:<section aria-label={"تفاصيل "+title(inline)}><RiskSummary row={inline}/><button className={ui.secondary} type="button" onClick={()=>start("details",inline.id)}>فتح السجل الكامل وإجراءاته</button></section>}:undefined}
     section="المخاطر" chart={{match:(r,k)=>inherentBand(r)===k,render:(list,k,select)=><InherentRisks rows={list} selected={k} select={select}/>}}
     initialQuick={focus==="critical"||focus==="overdue"?focus:"all"}
     add={register.manage?{label:"تسجيل خطر",run:()=>router.push(assetId?`/risks/new?asset=${assetId}`:"/risks/new")}:undefined}
@@ -174,7 +180,7 @@ function RiskRegister(){
     filters={[{label:"الحالة",options:opts(states),value:r=>r.risk_status},{label:"نطاق الخطر",options:opts(riskScopes),value:r=>r.risk_scope},{label:"مالك الخطر",options:optionsFrom(rows,r=>r.risk_owner),value:r=>r.risk_owner},{label:"أحدث مستوى مسجّل",options:optionsFrom(rows,riskLevelKey),value:riskLevelKey}]}
     searchHint="عنوان الخطر أو رقمه أو مالكه" searchText={r=>[r.risk_title,r.risk_code,r.risk_description,r.risk_owner,asset(r.asset_id)?.name_ar].join(" ")}
     columns={[
-      {label:"الخطر",view:r=><><Entry title={title(r)} code={r.risk_code} open={()=>start("details",r.id)}/><small className={ui.small}>{state(r)} · {r.risk_owner}</small></>},
+      {label:"الخطر",view:r=><><Entry title={title(r)} code={r.risk_code} open={()=>setInlineId(inlineId===r.id?null:r.id)}/><small className={ui.small}>{state(r)} · {r.risk_owner}</small></>},
       {label:"الخطر الكامن",view:r=><Level row={r} stage="inherent"/>},
       {label:"المعالجة ومسؤولها",view:r=><>{r.treatment_description||"بانتظار خطة المعالجة"}<small className={ui.small}>{r.treatment_owner||"لم يُعيّن مسؤول"}</small></>},
       {label:"الخطر المتبقي",view:r=><Level row={r} stage="residual"/>},
@@ -304,3 +310,4 @@ function Matrix({rows,open}:{rows:Risk[];open:(id:number)=>void}){
     </section>}
   </>;
 }
+
