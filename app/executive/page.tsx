@@ -20,7 +20,7 @@ type Implementation = {id:number; implementation_status:string|null; frameworks:
 async function loadOpenRisks():Promise<Risk[]> {
   return readPages((from,to)=>supabase.from("cyber_risks")
     .select("id,risk_title,risk_description,risk_owner,risk_method,inherent_score,inherent_likelihood,inherent_impact,residual_score,residual_likelihood,residual_impact,residual_verified_at,current_assessed_at",{count:"exact"})
-    .in("risk_status",["open","treatment_in_progress"]).order("id").range(from,to));
+    .eq("is_test",false).in("risk_status",["open","treatment_in_progress"]).order("id").range(from,to));
 }
 
 async function loadImplementation():Promise<Implementation[]> {
