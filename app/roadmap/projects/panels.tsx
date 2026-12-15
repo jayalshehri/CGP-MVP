@@ -6,7 +6,7 @@ export function Icon({k}:{k:string}){return <svg className="ic" aria-hidden view
 export const tint=(c:string)=>({"--c":c} as CSSProperties);
 export const dot=(c:string)=><i className="dot" style={{background:c}}/>;
 export function Progress({p}:{p:Project}){return <span className="prog"><span className="track"><i style={{width:p.percent+"%",background:status(p)===1?colors[1]:"#3266e9"}}/></span><bdi>{p.percent}%</bdi></span>}
-export function Chip({p}:{p:Project}){const n=status(p);return <span className="project-state"><span className="pill" style={tint(colors[n])}>{dot(colors[n])}{states[n]}</span>{overdue(p)&&<span className="pill" style={tint(colors[2])}>متأخر</span>}</span>}
+export function Chip({p}:{p:Project}){const n=status(p);return <span className="project-state"><span className="pill" data-status={p.status} style={tint(colors[n])}>{dot(colors[n])}{states[n]}</span>{overdue(p)&&<span className="pill" style={tint(colors[2])}>متأخر</span>}</span>}
 export function Empty({children}:{children:ReactNode}){return <div className="empty"><Icon k="folder"/><p>{children}</p></div>}
 type Open=(p:Project,i?:number)=>void;
 export function Tabs({names,index,change}:{names:string[];index:number;change:(i:number)=>void}){
@@ -65,8 +65,9 @@ export function Table({rows,open,cost=false,quick}:{rows:Project[];open:Open;cos
 export function Card({p,open}:{p:Project;open:Open}){
  return <button className="panel card" onClick={()=>open(p)}><span className="split"><bdi>{p.code}</bdi><Chip p={p}/></span><strong>{p.name}</strong><small>{teamName(p)} · {p.owner||"بلا مسؤول مسجّل"}</small><Progress p={p}/><span className="split"><small>{p.year?"السنة "+p.year:"بلا سنة"}</small><small>{p.end||"تحتاج جدولة"}</small></span>{p.phase==="submitted"&&<span className="link">بانتظار المراجعة الأمنية</span>}</button>
 }
+const roadmapYearColors=["#168aba","#16ae91","#d54a5d","#7469cd"];
 export function Roadmap({rows,open}:{rows:Project[];open:Open}){
- return <div className="board three">{[1,2,3,null].map((v,i)=>{const a=rows.filter(p=>p.year===v);return v||a.length?<div key={i}><h3>{dot(colors[i])}{["السنة الأولى","السنة الثانية","السنة الثالثة","لم تحدد السنة"][i]} · {a.length}</h3>{a.map(p=><Card key={p.id} p={p} open={open}/>)}</div>:null})}</div>
+ return <div className="board three">{[1,2,3,null].map((v,i)=>{const a=rows.filter(p=>p.year===v);return v||a.length?<div key={i}><h3>{dot(roadmapYearColors[i])}{["السنة الأولى","السنة الثانية","السنة الثالثة","لم تحدد السنة"][i]} · {a.length}</h3>{a.map(p=><Card key={p.id} p={p} open={open}/>)}</div>:null})}</div>
 }
 export function Gantt({rows,open,dates,edit}:{rows:Project[];open:Open;dates:(p:Project,shift:number)=>void;edit:boolean}){
  const [unit,set]=useState(1),[selected,choose]=useState(0),drag=useRef<{x:number;id:number}|null>(null);
