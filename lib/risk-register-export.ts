@@ -25,7 +25,8 @@ function sheet(s:Sheet){
  }).join("")}</row>`).join("");
  return xml(`<worksheet xmlns="${main}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${s.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${cells}</sheetData>${s.filter?`<autoFilter ref="A1:${column(s.widths.length-1)}${s.rows.length}"/>`:""}</worksheet>`);
 }
-export function riskRegisterWorkbook(risks:RiskExportRow[],scope:string,today:string){
+type ExportAction={risk_id:number;description:string;owner:string;due_on:string;state:string;evidence_reference:string|null;review_note:string|null;verified_at:string|null};
+export function riskRegisterWorkbook(risks:RiskExportRow[],scope:string,today:string,actions:ExportAction[]=[]){
  const levels=["منخفض جدًا","منخفض","متوسط","مرتفع","كارثي","حرج"];
  const summary:Cell[][]=[["البند","القيمة","التفاصيل"],["نطاق التصدير",scope],["تاريخ التصدير",today],["إجمالي السجلات",risks.length],
   ["طريقة الاحتساب","الاحتمالية × الأثر","يعرض السجل الخطر الكامن، ثم المعالجة ومسؤولها، ثم الخطر المتبقي."],
@@ -59,6 +60,9 @@ export function riskRegisterWorkbook(risks:RiskExportRow[],scope:string,today:st
   {name:"ملخص المخاطر",rows:summary,widths:[24,76,68]},
   {name:"مصفوفة المخاطر",rows:matrix,widths:[25,19,22,11,11,11,11,11]},
  ];
+ const actionCodes=new Map(risks.filter(r=>"id" in r).map(r=>[Number((r as RiskExportRow&{id:number}).id),r.risk_code]));
+ const matched=actions.filter(a=>actionCodes.has(a.risk_id));
+ if(matched.length)sheets.push({name:"إجراءات المعالجة",rows:[["رمز الخطر","الإجراء","المسؤول","الموعد","الحالة","مرجع الدليل","نتيجة التحقق","تاريخ التحقق"],...matched.map(a=>[actionCodes.get(a.risk_id),a.description,a.owner,a.due_on,({planned:"مخطط",in_progress:"قيد التنفيذ",submitted:"بانتظار التحقق",verified:"تم التحقق"} as Record<string,string>)[a.state]??a.state,a.evidence_reference,a.review_note,a.verified_at?.slice(0,10)])],dateColumns:[3,7],widths:[22,46,24,18,22,32,40,18],filter:true});
  const paths:Record<string,Uint8Array>={
   "[Content_Types].xml":xml(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${contentType}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${contentType}styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${contentType}worksheet+xml"/>`).join("")}</Types>`),
   "_rels/.rels":xml(`<Relationships xmlns="${packageRel}"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
@@ -69,9 +73,10 @@ export function riskRegisterWorkbook(risks:RiskExportRow[],scope:string,today:st
  sheets.forEach((s,i)=>{paths[`xl/worksheets/sheet${i+1}.xml`]=sheet(s);});
  return zipSync(paths);
 }
-export function downloadRiskRegister(filename:string,risks:RiskExportRow[],scope:string,today:string){
- const url=URL.createObjectURL(new Blob([new Uint8Array(riskRegisterWorkbook(risks,scope,today))],
+export function downloadRiskRegister(filename:string,risks:RiskExportRow[],scope:string,today:string,actions:ExportAction[]=[]){
+ const url=URL.createObjectURL(new Blob([new Uint8Array(riskRegisterWorkbook(risks,scope,today,actions))],
   {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
  const link=document.createElement("a");link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+

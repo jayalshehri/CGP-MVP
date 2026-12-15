@@ -99,11 +99,12 @@ type Props<T> = {
   };
   expandedRow?: {id:number; content:ReactNode};
   quick: QuickFilter<T>[]; filters: RegisterFilter<T>[]; columns: RegisterColumn<T>[]; searchText: (row: T) => string;
-  searchHint: string; initialQuick?: string; notice?: string; children?: ReactNode;
+  searchHint: string; initialQuick?: string; notice?: string; children?: ReactNode; defaultScope?: (row:T)=>boolean; defaultScopeLabel?:string; alternateScopeLabel?:string; initialAlternateScope?:boolean;
 };
 
 export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
   const [dashboardKey,setDashboardKey]=useState("");
+  const [alternate,setAlternate]=useState(!!p.initialAlternateScope);
   const headingId=useId();
   const [quick, setQuick] = useState(p.initialQuick ?? "all");
   const [search, setSearch] = useState("");
@@ -112,7 +113,8 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
   const [bucket,setBucket] = useState("");
   const selected = p.followUp?.find(q => q.key === quick) ?? p.quick.find(q => q.key === quick);
   const query = search.trim().toLocaleLowerCase();
-  const scoped = p.dashboard && dashboardKey ? p.rows.filter(r=>p.dashboard!.match(r,dashboardKey)) : p.rows;
+  const scopeRows = p.defaultScope ? p.rows.filter(r=>alternate?!p.defaultScope!(r):p.defaultScope!(r)) : p.rows;
+  const scoped = p.dashboard && dashboardKey ? p.rows.filter(r=>p.dashboard!.match(r,dashboardKey)) : scopeRows;
   const matching = scoped.filter(r => (!query || p.searchText(r).toLocaleLowerCase().includes(query)) &&
     p.filters.every((f, i) => !filters[i] || f.value(r) === filters[i]));
   const candidates = selected ? matching.filter(selected.match) : matching;
@@ -132,10 +134,11 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
       ? <div className={s.blank} role="alert">تعذر تحميل السجل. <button className={s.secondary} onClick={p.reload}>إعادة المحاولة</button></div>
       : <>
         {p.dashboard?.render(p.rows,dashboardKey,key=>{
-          reset();setDashboardKey(key);
+          reset();setAlternate(key==="tests");setDashboardKey(key);
           if(key){const heading=document.getElementById(headingId);heading?.focus({preventScroll:true});heading?.scrollIntoView({block:"start"});}
         })}
         {p.dashboard && <h2 tabIndex={-1} id={headingId}>سجل المخاطر</h2>}
+        {p.defaultScope&&<div className={s.quick} role="group" aria-label="نوع السجلات"><button className={s.chip} type="button" aria-pressed={!alternate} onClick={()=>{reset();setAlternate(false)}}>{p.defaultScopeLabel??"السجل الفعلي"} <b>{p.rows.filter(p.defaultScope).length}</b></button><button className={s.chip} type="button" aria-pressed={alternate} onClick={()=>{reset();setAlternate(true)}}>{p.alternateScopeLabel??"السجلات الاختبارية"} <b>{p.rows.filter(r=>!p.defaultScope!(r)).length}</b></button></div>}
         {p.dashboard && dashboardKey && <p className={s.context}>{p.dashboard.label(dashboardKey)} · <button type="button" className={s.textButton} onClick={reset}>عرض السجل الكامل</button></p>}
         {p.followUp && !p.dashboard && <section className={s.followUp} aria-label="متابعة المخاطر">
           <h2>متابعة المخاطر</h2>
@@ -146,16 +149,16 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
         </section>}
         {p.chart?.render(candidates,bucket,value=>{setBucket(value===bucket?"":value);setPage(0);})}
         <div className={s.quick} role="group" aria-label="عروض السجل">
-          <button className={s.chip} type="button" aria-pressed={quick === "all" && !bucket && !dashboardKey} onClick={() => {setDashboardKey("");setQuick("all");setBucket("");setPage(0);}}>الكل <b>{p.followUp ? matching.length : p.rows.length}</b></button>
-          {(p.dashboard ? [...(p.followUp ?? []),...p.quick] : p.quick).map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setBucket("");setPage(0);}}>{q.label} <b>{(p.followUp ? matching : p.rows).filter(q.match).length}</b></button>)}
+          <button className={s.chip} type="button" aria-pressed={quick === "all" && !bucket && !dashboardKey} onClick={() => {setDashboardKey("");setQuick("all");setBucket("");setPage(0);}}>الكل <b>{p.followUp ? matching.length : scopeRows.length}</b></button>
+          {(p.dashboard ? [...(p.followUp ?? []),...p.quick] : p.quick).map(q => <button className={s.chip} key={q.key} type="button" aria-pressed={quick === q.key} onClick={() => {setQuick(q.key);setBucket("");setPage(0);}}>{q.label} <b>{(p.followUp ? matching : scopeRows).filter(q.match).length}</b></button>)}
         </div>
         <section className={s.panel} aria-label={p.title}>
           <div data-filter-row="" className={s.toolbar}><input type="search" aria-label="البحث في السجل" placeholder={p.searchHint} value={search} onChange={e => {setSearch(e.target.value);setPage(0);}} />{typeof p.tools==="function"?p.tools(filtered):p.tools}</div>
           <details className={s.filters}><summary>الفلاتر{Object.values(filters).some(Boolean) ? ` · ${Object.values(filters).filter(Boolean).length}` : ""}</summary>
             <div data-filter-row="" className={s.fields}>{p.filters.map((f,i) => <label key={f.label}>{f.label}<select value={filters[i] ?? ""} onChange={e => {setFilters(old => ({...old,[i]:e.target.value}));setPage(0);}}><option value="">الكل</option>{f.options.map(([k,l]) => <option key={k} value={k}>{l}</option>)}</select></label>)}</div>
           </details>
-          <div className={s.results}><span role="status">{filtered.length} من {p.rows.length} سجلات</span>{hasFilters && <button className={s.textButton} onClick={reset}>مسح التصفية</button>}</div>
-          {visible.length === 0 ? <div className={s.blank}>{hasFilters ? "لا توجد سجلات تطابق خيارات البحث." : "لا توجد سجلات بعد."}</div>
+          <div className={s.results}><span role="status">{filtered.length} من {scopeRows.length} سجلات</span>{hasFilters && <button className={s.textButton} onClick={reset}>مسح التصفية</button>}</div>
+          {visible.length === 0 ? <div className={s.blank}>{hasFilters ? "لا توجد سجلات تطابق خيارات البحث." : p.defaultScope&&!alternate ? "لا توجد مخاطر فعلية بعد. استخدم تسجيل خطر لبدء السجل الفعلي." : "لا توجد سجلات بعد."}</div>
             : <table className={s.table} role="table"><thead><tr>{p.columns.map(c => <th scope="col" key={c.label}>{c.label}</th>)}</tr></thead>
               <tbody>{visible.map(r => <Fragment key={r.id}><tr role="row">{p.columns.map((c,i) => <td role={i===0?"rowheader":"cell"} className={c.mobile === false ? s.desktop : undefined} key={c.label} data-label={c.label}>{c.view(r)}</td>)}</tr>{p.expandedRow?.id===r.id&&<tr><td colSpan={p.columns.length}>{p.expandedRow.content}</td></tr>}</Fragment>)}</tbody>
             </table>}

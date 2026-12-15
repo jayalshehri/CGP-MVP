@@ -6,11 +6,12 @@ import { supabase } from "@/lib/supabase";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Area, Input, Select, assetOptions, errorMessage, nullable, number, opts, str, ui, useRegister } from "@/components/registers/RegisterUI";
 import { riyadhIsoDate } from "@/lib/dates";
-import { NFCRM_RISK, likelihoodValues, nfcrmLevel } from "@/lib/register-methods";
-import { riskImpactValues, riskScopes } from "@/lib/risk-register";
+import { NFCRM_RISK, nfcrmLevel } from "@/lib/register-methods";
+import { riskScopes } from "@/lib/risk-register";
 import styles from "./registration.module.css";
 import RiskSteps from "../RiskSteps";
-import { assessmentTriggers, mandatoryTrigger } from "../Dashboard";
+import { mandatoryTrigger } from "../Dashboard";
+import { CIAFields, readCIA, ReviewFields, SourceFields, useRiskSources } from "../GovernanceFields";
 
 export default function RiskRegistration({ assetId, assessmentId }: { assetId: number | null; assessmentId?: string }) {
   const router = useRouter();
@@ -25,8 +26,9 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
       });
     return () => {live=false;};
   },[assessmentId,assetId]);
-  const [likelihood, setLikelihood] = useState("");
-  const [impact, setImpact] = useState("");
+  const [likelihood, setLikelihood] = useState<number|null>(null);
+  const [impact, setImpact] = useState<number|null>(null);
+  const sources=useRiskSources(!!register.role&&!register.error);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -42,15 +44,18 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
     const continuePlan = submitter instanceof HTMLButtonElement && submitter.value === "continue";
     const data = new FormData(form);
     const cause = str(data, "cause"), threat = str(data, "threat"), analysis = str(data, "analysis");
-    const assessed = Boolean(score && cause && threat && analysis);
+    const cia=readCIA(data),basis=str(data,"likelihood_basis");
+    const assessed = Boolean(score && cause && threat && analysis && cia && basis);
     const trigger = str(data,"assessment_trigger"), reference = nullable(data,"trigger_reference");
     if(!str(data,"responsible_department")||!trigger){setError("حدد الإدارة المسؤولة ومصدر تقييم الخطر.");return;}
-    if(mandatoryTrigger(trigger)&&!reference){setError("أدخل مرجع المشروع أو التغيير أو الخدمة المرتبطة بالتقييم.");return;}
+    const linkedProject=number(data,"source_project_id"),linkedService=number(data,"source_service_id");
+    if(mandatoryTrigger(trigger)&&!reference&&!linkedProject&&!linkedService){setError("أدخل مرجع المشروع أو التغيير أو الخدمة المرتبطة بالتقييم.");return;}
     if (!str(data, "title") || !str(data, "description") || !str(data, "owner")) {
       setError("أدخل عنوان الخطر والسيناريو واسم مالكه.");
       return;
     }
-    if (!assessed && (continuePlan || cause || threat || analysis || likelihood || impact)) {
+    if(!register.assetError&&!number(data,"asset")&&!str(data,"asset_scope_note")){setError("اختر الأصل أو وثّق نطاق الخطر إذا لم يكن الأصل مسجلًا.");return;}
+    if (!assessed && (continuePlan || cause || threat || analysis || likelihood || impact || basis || ["confidentiality","integrity","availability"].some(k=>str(data,k)))) {
       setError(continuePlan ? "للمتابعة إلى المعالجة، أكمل السبب والتهديد والأثر المتوقع ودرجتي الاحتمالية والأثر." : "أكمل بيانات التقييم الكامن أو اتركها كلها فارغة لحفظ الخطر بانتظار التقييم.");
       return;
     }
@@ -61,10 +66,12 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
       const record = await register.save({
         risk_title: str(data, "title"), risk_description: str(data, "description"),
         risk_owner: str(data, "owner"), risk_scope: str(data, "scope"),
+        is_test:register.role==="admin"&&data.get("is_test")==="test", source_project_id:linkedProject,source_service_id:linkedService,
+        next_review_date:nullable(data,"next_review_date"),review_basis:nullable(data,"review_basis"),asset_scope_note:nullable(data,"asset_scope_note"),vulnerability_reference:nullable(data,"vulnerability_reference"),existing_controls:nullable(data,"existing_controls"),
         responsible_department:str(data,"responsible_department"),assessment_trigger:trigger,trigger_reference:reference,
         identification_date: str(data, "identified"), notes: nullable(data, "notes"),
         asset_id: register.assetError ? assetId : number(data, "asset"), risk_method: NFCRM_RISK,
-        ...(assessed && { inherent_likelihood: Number(likelihood), inherent_impact: Number(impact),
+        ...(assessed && { inherent_likelihood: Number(likelihood), inherent_impact: Number(impact), inherent_cia:cia,likelihood_basis:basis,
           risk_cause: cause, threat, risk_analysis: analysis, assessment_date: today, last_assessment_date: today }),
       });
       const query = new URLSearchParams({ saved: String(record.id) });
@@ -96,9 +103,12 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
                 <Area label="سيناريو الخطر — ماذا قد يحدث؟" name="description" value={origin?.remarks} required/>
                 <Input label="مالك الخطر" name="owner" maxLength={200} required/>
                 <Input label="الإدارة المسؤولة" name="responsible_department" maxLength={200} required/>
-                <Select label="مصدر أو سبب التقييم" name="assessment_trigger" options={opts(assessmentTriggers)} empty="اختر المصدر" required/>
-                <Input label="مرجع المشروع أو التغيير أو الخدمة (عند انطباقه)" name="trigger_reference" maxLength={300}/>
+                <SourceFields sources={sources}/>
+                {register.role==="admin"&&<Select label="نوع السجل" name="is_test" options={[["live","فعلي"],["test","اختباري · يستبعد من التقارير"]]} value="live"/>}
                 <Select label="نطاق الخطر" name="scope" options={opts(riskScopes)} empty="اختر النطاق" required/>
+                {register.assetError?<p>تعذر تحميل قائمة الأصول.</p>:<Select label="الأصل المرتبط" name="asset" options={assetOptions(register.assets)} value={assetId} empty="بدون ربط"/>}
+                <Input label="نطاق التأثر عند عدم تسجيل الأصل" name="asset_scope_note"/>
+                <ReviewFields today={today}/>
               </div>
             </section>
             <section className={styles.section}>
@@ -107,12 +117,9 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
                 <Input label="سبب الخطر" name="cause"/>
                 <Input label="التهديد" name="threat"/>
                 <Area label="الأثر المتوقع على الأعمال (السرية والسلامة والتوافر) ومتى قد يحدث" name="analysis"/>
-                <label>الاحتمالية<select name="likelihood" value={likelihood} onChange={e=>setLikelihood(e.target.value)}>
-                  <option value="">اختر الدرجة</option>{likelihoodValues.map(([v,l])=><option key={v} value={v}>{l}</option>)}
-                </select></label>
-                <label>الأثر<select name="impact" value={impact} onChange={e=>setImpact(e.target.value)}>
-                  <option value="">اختر الدرجة</option>{riskImpactValues.map(([v,l])=><option key={v} value={v}>{l}</option>)}
-                </select></label>
+                <Input label="الثغرة أو مرجعها" name="vulnerability_reference"/>
+                <Area label="الضوابط المطبقة حاليًا (أو لا توجد)" name="existing_controls"/>
+                <CIAFields onScore={(l,i)=>{setLikelihood(l);setImpact(i)}}/>
               </div>
               <output className={styles.score} aria-live="polite">درجة الخطر الكامن
                 <strong>{score === null ? "بانتظار اختيار الدرجتين" : <><bdi>{score}/25</bdi> · {nfcrmLevel(score)}</>}</strong>
@@ -121,7 +128,6 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
             <details className={styles.extra}>
               <summary>تفاصيل إضافية</summary>
               <div className={ui.fields}>
-                {register.assetError ? <p>تعذر تحميل قائمة الأصول.</p> : <Select label="الأصل المرتبط" name="asset" options={assetOptions(register.assets)} value={assetId} empty="بدون ربط"/>}
                 <Input label="تاريخ تحديد الخطر" name="identified" type="date" value={today} max={today} required/>
                 <Area label="ملاحظات" name="notes" value={origin ? "تقييم التشفير "+assessmentId+" · مراجعة "+origin.revision : ""}/>
               </div>

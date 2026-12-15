@@ -35,3 +35,10 @@ function html(rows,accept=false){return renderToStaticMarkup(React.createElement
 for(const rows of [[],[legacy],[base,stale,legacy,closed,accepted,test]]){const s=html(rows);assert.equal(s.match(/aria-label="احتمالية/g).length,25);assert(s.includes("مخاطر تحتاج متابعة القرار"));assert(s.includes("اكتمال التقييم المتبقي"));assert(s.includes("NFCRM-1:2025"));assert(!s.includes("<select"))}
 assert(html([base],true).includes("مخاطر تحتاج قراري"));assert(html([]).includes("لا توجد حالات مستحقة"));assert(html([test]).includes("سجلات اختبارية مستبعدة"));assert(html([legacy]).includes("تحتاج إعادة تقييم"));
 console.log("PASS risk command centre: score validity, coverage, tests, appetite, decisions, departments, trend and 25-cell rendering");
+assert(html([test]).includes("لا توجد مخاطر فعلية نشطة"));
+assert(m({...base,next_review_date:day},"periodic-review",day));
+assert(m({...base,assessment_trigger:"technical_project",source_project_id:null},"source-missing",day));
+assert(!m({...base,assessment_trigger:"technical_project",source_project_id:42},"source-missing",day));
+assert(m({...base,decision_requested_at:"2026-12-15T01:00:00Z"},"decision-pending",day));
+assert(!m({...test,next_review_date:day},"periodic-review",day));
+console.log("PASS governance: review, linked-source completeness, decision request, test isolation and empty actual data");

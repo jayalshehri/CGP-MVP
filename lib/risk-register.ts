@@ -30,6 +30,7 @@ export function riskStageLabel(r:RiskScoreFields, stage:RiskStage){
 export const riskLevelKey=(r:RiskScoreFields)=>registerRiskLevel(r).level;
 
 export type RiskExportRow=RiskScoreFields&{
+  inherent_cia?:{confidentiality:number;integrity:number;availability:number}|null;residual_cia?:{confidentiality:number;integrity:number;availability:number}|null;likelihood_basis?:string|null;residual_likelihood_basis?:string|null;next_review_date?:string|null;review_basis?:string|null;source_project_id?:number|null;source_service_id?:number|null;decision_authority?:string|null;decision_approved_on?:string|null;decision_request_note?:string|null;asset_scope_note?:string|null;vulnerability_reference?:string|null;existing_controls?:string|null;
   risk_code:string;risk_owner:string;risk_scope:string;risk_description:string;identification_date:string;
   risk_cause:string|null;threat:string|null;risk_analysis:string|null;assessment_date:string|null;inherent_override:string|null;
   inherent_override_reason?:string|null;treatment_type:string|null;treatment_description:string|null;treatment_owner:string|null;
@@ -46,6 +47,10 @@ export function riskExportValues(r:RiskExportRow){
     r.is_test?"سجل اختباري — مستبعد من المؤشرات التنفيذية":null,
     r.responsible_department?`الإدارة المسؤولة: ${r.responsible_department}`:null,
     r.trigger_reference?`مرجع التقييم: ${r.trigger_reference}`:null,
+    r.source_project_id?`معرف المشروع: ${r.source_project_id}`:null, r.source_service_id?`معرف الخدمة: ${r.source_service_id}`:null,
+    r.inherent_cia?`CIA الكامن: السرية ${r.inherent_cia.confidentiality} · السلامة ${r.inherent_cia.integrity} · التوافر ${r.inherent_cia.availability}`:null,
+    r.residual_cia?`CIA المتبقي: السرية ${r.residual_cia.confidentiality} · السلامة ${r.residual_cia.integrity} · التوافر ${r.residual_cia.availability}`:null,
+    r.likelihood_basis,r.residual_likelihood_basis,r.asset_scope_note,r.vulnerability_reference,r.existing_controls,r.next_review_date?`المراجعة القادمة: ${r.next_review_date}`:null,r.review_basis,r.decision_request_note,r.decision_authority?`صاحب صلاحية القبول: ${r.decision_authority} · ${r.decision_approved_on??""}`:null,
     level.score!==null?`المستوى المعتمد في السجل (${riskStageLabel(r,level.stage)}): ${level.level} · ${level.score}/25`:null,
     r.inherent_override_reason?`مبرر مراجعة التصنيف: ${r.inherent_override_reason}`:null,
     r.notes,r.treatment_result,r.decision_reference,r.decision_reason,
