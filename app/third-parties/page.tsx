@@ -1,8 +1,9 @@
 "use client";
 
-import { ServiceReviewFields, RegisterLink, reviewReport, ratingLabel } from "./service-review-fields";
+import { ServiceReviewFields, RegisterLink, reviewReport, ratingLabel, type RiskChoice } from "./service-review-fields";
 import { newServiceReview, product, submissionIssue } from "@/lib/service-review";
-import { usePathname } from "next/navigation";
+import TprmDashboard from "./TprmDashboard";
+import { point, tprmMatch, tprmLabel, type TprmSummary } from "@/lib/tprm-dashboard";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { requireProfile } from "@/lib/auth";
@@ -11,12 +12,12 @@ import { readStrategyRows } from "@/lib/strategy-read";
 import { NFCRM_RISK, httpLink, likelihoodValues, nfcrmLevel, riskTone, severityValues } from "@/lib/register-methods";
 import { applicableChecks, blockerCount, scopeComplete, accessLevels, kinds, stages, decisions, dataLevels, yesNo, type Scope, type CheckKey, type CheckValue } from "@/lib/third-party-assessment";
 import { Area, Badge, DateCell, Drawer, Editor, Entry, Facts, Group, Input, RegisterScreen, Select, errorMessage, nullable, number, optionsFrom, opts, str, ui, type RecordRow } from "@/components/registers/RegisterUI";
-import { criticality, cycleReasons, pendingRequirements, signingTrace, timingLabels, type Action, type ContractFields, type CycleFields, type Evidence } from "@/lib/tpra";
+import { criticality, cycleReasons, pendingRequirements, requirements, signingTrace, timingLabels, type Action, type ContractFields, type CycleFields, type Evidence } from "@/lib/tpra";
 import { ActionsPanel, EvidencePanel } from "./tpra-workflow";
 import s from "./third-parties.module.css";
 
 type Party = RecordRow & ContractFields & {
-  company_website:string|null; name:string; service:string; relationship_owner:string|null; service_code:string|null; service_stage:string|null; contract_reference:string|null;
+  is_test:boolean; company_website:string|null; name:string; service:string; relationship_owner:string|null; service_code:string|null; service_stage:string|null; contract_reference:string|null;
   business_unit:string|null; business_purpose:string|null; service_criticality:string|null; external_contact:string|null;
   risk_scenario:string|null; inherent_risk_score:number|null; residual_risk_score:number|null;
   assessment_status:string; decision:string; treatment_plan:string|null; next_review_date:string|null;
@@ -58,6 +59,8 @@ const scopedStatus=(r:TableRow)=>{
 };
 function isOutdated(r:TableRow){
   const a=r.assessment?.service_snapshot;
+  const cycle=r.assessment;
+  if(cycle?.state==="decided"&&(!cycle.scope.inherent_cia||!cycle.scope.service_review||(cycle.scope.sensitive&&cycle.scope.cloud&&!cycle.scope.sensitive_hosting_type)))return true;
   return !!a&&(a.name!==r.name||a.service!==r.service||(a.contract_reference??null)!==(r.contract_reference??null)
     ||(a.contract_number!=null&&a.contract_number!==(r.contract_number??null))||(a.stage!==r.service_stage&&r.service_stage==="renewal"));
 }
@@ -67,6 +70,8 @@ const recordDate=(r:TableRow)=>{
     previous&&!isV2(previous)?previous.condition_due:null,!r.assessment?r.next_review_date:null];
   return candidates.filter((x):x is string=>!!x).sort()[0]??null;
 };
+const ciaSummary=(v:Scope["inherent_cia"])=>v?"السرية "+v.confidentiality+" · السلامة "+v.integrity+" · التوافر "+v.availability:"غير موثق";
+const hostingLabels:Record<string,string>={entity_dc:"مركز بيانات خاص بالجهة",nic:"مركز المعلومات الوطني",sovereign:"سحابة سيادية",other:"غير ذلك"};
 const impactValues: [string,string][] = severityValues.map(([key,label])=>[key,key==="5"?"5 — كارثي":label]);
 const score=(v:number|null)=>v===null?"لم يُقيّم":`${nfcrmLevel(v)} · ${v}/25`;
 function checkedUrl(value:string|null|undefined){
@@ -100,11 +105,16 @@ function AssessmentReport({a,party}:{a:Assessment;party:Party}){
     doc.head.append(style);
     const heading=doc.createElement("h1");heading.textContent=doc.title;doc.body.append(heading);
     const fields=[
-      ["رقم التقييم",String(a.id)],["الطرف الخارجي",header?.name],["الخدمة",header?.service],["الموقع الرسمي للشركة",header?.company_website],
+      ["نوع السجل",party.is_test?"اختباري — ليس تقريرًا فعليًا":"فعلي"],["المنهجية","NFCRM-1:2025 · ECC-2:2024 · CSCC-2:2026 / CCC-2:2024 عند الانطباق"],["رقم التقييم",String(a.id)],["الطرف الخارجي",header?.name],["الخدمة",header?.service],["الموقع الرسمي للشركة",header?.company_website],
       ["الموقع ضمن نطاق التقييم",scopeSite(a.scope)],["تأكيد النطاق",a.scope.website_confirmed?"أكّده المُقيّم":"غير مؤكّد"],
       ["الحالة",a.state==="draft"?"مسودة":a.state==="submitted"?"بانتظار القرار":"صدر القرار"],["سيناريو الخطر",a.scenario],
-      ["الخطر الكامن",score(a.inherent_score)],["المتبقي المتوقع",score(a.expected_score)],["المتبقي بعد التحقق",score(a.verified_score)],
+      ["الخطر الكامن",score(a.inherent_score)],["الأثر الكامن CIA",ciaSummary(a.scope.inherent_cia)],["الأثر المتبقي CIA",ciaSummary(a.scope.residual_cia)],["المتبقي المتوقع",score(a.expected_score)],["المتبقي بعد التحقق",score(a.verified_score)],
       ["القرار",decisions[a.decision??""]],["صاحب الصلاحية",a.decision_authority],["مرجع القرار",a.decision_reference],["مبرر القرار",a.decision_reason],
+      ["سبب التقييم",cycleReasons[a.review_trigger??""]],["مرجع التغيير",a.trigger_reference],
+      ["رقم أو مرجع العقد",header?.contract_number??header?.contract_reference],["تاريخ التوقيع",header?.contract_signed_on],
+      ["موقع الاستضافة",a.scope.hosting_location],["نوع استضافة النظام الحساس",hostingLabels[a.scope.sensitive_hosting_type??""]],
+      ...requirements(a.scope,a.verified_likelihood!=null).map(q=>[q.reference+" · "+q.title,evidence(a).filter(e=>e.check_key===q.key).map(e=>e.state+" · "+e.document_title+" · "+e.document_ref).join(" / ")||"لم يوثق"]),
+      ...actions(a).map(t=>["إجراء المعالجة",t.description+" · "+t.owner+" · "+t.due_on+" · "+t.state+" · "+(t.closure_ref??"")]),
       ...(a.scope.service_review?reviewReport(a.scope.service_review):[]),
       ["تاريخ القرار",a.decided_at?formatRiyadhDateTime(a.decided_at):null],["المراجعة القادمة",a.review_due]
     ];
@@ -116,6 +126,13 @@ function AssessmentReport({a,party}:{a:Assessment;party:Party}){
     doc.body.append(list);win.focus();win.print();
   }
   return <button type="button" className={ui.secondary} onClick={printReport}>طباعة تقرير التقييم</button>;
+}
+function exportServices(rows:TableRow[]){
+  const csv=(value:unknown)=>{const raw=String(value??"");return '"'+(/^[=+@-]|^[\t\r\n]/.test(raw)?"'"+raw:raw).replaceAll('"','""')+'"';};
+  const data=[["نوع السجل","رمز الخدمة","الطرف الخارجي","الخدمة","مالك العلاقة","المرحلة","الحالة","الخطر الكامن","المتبقي المتحقق","الأدلة غير المكتملة","حالة القرار","الموعد القادم"],
+    ...rows.map(r=>[r.is_test?"اختباري":"فعلي",r.service_code??r.id,r.name,r.service,r.relationship_owner,stages[r.service_stage??""],scopedStatus(r),r.assessment?.inherent_score!=null&&isV2(r.assessment)&&!isOutdated(r)?score(r.assessment.inherent_score):"غير مقيّم",r.assessment?.verified_score!=null&&isV2(r.assessment)&&!isOutdated(r)&&r.assessment.state==="decided"&&!blocking(r,r.assessment)?score(r.assessment.verified_score):"غير متحقق",r.assessment?blocking(r,r.assessment):"",r.assessment?.decision?decisions[r.assessment.decision]:"",recordDate(r)])];
+  const url=URL.createObjectURL(new Blob(["\uFEFF"+data.map(row=>row.map(csv).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="Madar-TPRM-"+(rows.every(r=>r.is_test)?"TEST":"LIVE")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 const missingRole="tprm_role";
 function messageFor(e:unknown){
@@ -142,6 +159,9 @@ function messageFor(e:unknown){
     tprm_immutable:"هذا القرار محفوظ في السجل ولا يمكن تعديله.",
     tprm_return:"اكتب سبب إعادة التقييم للتعديل.",
     tprm_transition:"حالة التقييم تغيّرت. حدّث السجل وأعد المحاولة.",
+    tpra_cia:"أكمل تحليل أثر السرية والسلامة والتوافر، وتأكد من اتساق درجة الأثر.",
+    tprm_test_link:"لا يمكن ربط بيانات الاختبار بسجل فعلي أو العكس.",
+    tpra_sensitive_hosting:"حدّد نوع استضافة النظام الحساس وحقق متطلبات CSCC-2:2026 قبل الاعتماد.",
     tpra_contract_date_and_ref:"أضف رقم العقد ومرجع وثيقة التوقيع، وتأكد أن التاريخ ليس في المستقبل.",
     tpra_cycle:"حدّد سبب التقييم. إذا تغيّرت متطلبات تنظيمية، أضف مرجع التغيير.",
     tpra_contract_identity:"أضف رقم العقد أو مرجع طلب الشراء قبل إرسال تقييم الإسناد أو الخدمة المدارة.",
@@ -177,9 +197,10 @@ async function write<T extends RecordRow>(table:string, values:Record<string,unk
 }
 
 export default function ThirdPartiesPage(){
-  const assessmentTab=usePathname()==="/third-parties/assessments";
+  
   const [pick,setPick]=useState(false);
   const [parties,setParties]=useState<Party[]>([]),[assessments,setAssessments]=useState<Assessment[]>([]);
+  const [riskChoices,setRiskChoices]=useState<RiskChoice[]>([]),[riskChoicesError,setRiskChoicesError]=useState(false);
   const [account,setAccount]=useState<{id:string;role:string}|null>(null);
   const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState(false),[revision,setRevision]=useState(0);
   const [current,setCurrent]=useState<number|null>(null),[mode,setMode]=useState<Mode|null>(null);
@@ -189,8 +210,8 @@ export default function ThirdPartiesPage(){
     void (async()=>{
       try {
         const session=await requireProfile(["admin","cyber_director"]);
-        const [p,a]=await Promise.all([read<Party>("third_parties"),read<Assessment>("third_party_service_assessments",assessmentSelect)]);
-        if(live){setParties(p);setAssessments(a);setAccount({id:session.user.id,role:session.profile.role});setLoadError(false);}
+        const [p,a,riskList]=await Promise.all([read<Party>("third_parties"),read<Assessment>("third_party_service_assessments",assessmentSelect),read<RiskChoice & RecordRow>("cyber_risks","id,risk_code,risk_title,is_test,deleted_at,updated_at").catch(()=>null)]);
+        if(live){setParties(p);setAssessments(a);setRiskChoices((riskList??[]).filter(r=>!r.deleted_at));setRiskChoicesError(riskList===null);setAccount({id:session.user.id,role:session.profile.role});setLoadError(false);}
       } catch {if(live)setLoadError(true);}
       finally {if(live)setLoading(false);}
     })();
@@ -201,9 +222,20 @@ export default function ThirdPartiesPage(){
     const values=byId.get(a.service_id)??[];values.push(a);byId.set(a.service_id,values);
   }
   const today=riyadhIsoDate();
-  const late=(r:TableRow)=>r.service_stage!=="ended"&&!!recordDate(r)&&recordDate(r)!<today;
+  const late=(r:TableRow)=>r.service_stage!=="ended"&&!!recordDate(r)&&recordDate(r)!<=today;
   const rows=parties.map(p=>{const history=byId.get(p.id)??[];return {...p,assessment:history[0],history};})
     .sort((a,b)=>Number(late(b))-Number(late(a))||Number(b.assessment?.state==="submitted")-Number(a.assessment?.state==="submitted")||b.id-a.id);
+  const summary=(r:TableRow):TprmSummary=>{
+    const a=r.assessment, current=!!a&&isV2(a)&&!isOutdated(r);
+    const verified=current&&a?.state==="decided"&&!blocking(r,a);
+    const residual=verified?point(a.verified_likelihood,a.verified_impact):null;
+    const inherent=current&&a?.state!=="draft"?point(a?.inherent_likelihood,a?.inherent_impact):null;
+    const due=recordDate(r);
+    return {id:r.id,test:r.is_test,active:r.service_stage!=="ended",name:r.name,service:r.service,state:scopedStatus(r),
+      decision:a?.state==="submitted",needsAssessment:!current||!!timingGap(r)||a?.state==="draft"||a?.decision==="rejected"||!!(a?.review_due&&a.review_due<=today),
+      overdue:!!due&&due<=today,pendingEvidence:!!a&&current&&a.state!=="decided"&&blocking(r,a)>0,timingGap:!!timingGap(r),high:!!residual&&residual[0]*residual[1]>=15,
+      inherent,residual,owner:r.relationship_owner??"غير معين",due,actionCount:outstanding(r).length};
+  };
   const chosen=rows.find(r=>r.id===current);
   const a=chosen?.assessment;
   const displayedAssessment=mode==="assess"&&newCycle?undefined:a;
@@ -232,11 +264,11 @@ export default function ThirdPartiesPage(){
     try{
       const website=nullable(d,"website");
       if(website&&!checkedUrl(website))throw new Error("tpra_company_website");
-      const next=await write<Party>("third_parties",{ company_website:checkedUrl(website),name:str(d,"name"),service:str(d,"service"),relationship_owner:str(d,"owner"),
+      const next=await write<Party>("third_parties",{ ...(mode==="new"?{is_test:str(d,"record_type")==="test"}:{}), company_website:checkedUrl(website),name:str(d,"name"),service:str(d,"service"),relationship_owner:str(d,"owner"),
         service_stage:str(d,"stage"),contract_reference:nullable(d,"contract"),
         contract_number:nullable(d,"contractNumber"),contract_signed_on:nullable(d,"signedOn"),contract_document_ref:nullable(d,"signedDoc"),
         business_unit:nullable(d,"unit"),business_purpose:nullable(d,"purpose"),service_criticality:nullable(d,"criticality"),external_contact:nullable(d,"contact") },mode==="edit"?chosen:undefined);
-      afterService(next);begin(assessmentTab&&mode==="new"&&next.service_stage!=="ended"?"assess":"details",next.id);setNotice("تم حفظ بيانات الخدمة.");
+      afterService(next);begin(mode==="new"&&next.service_stage!=="ended"?"assess":"details",next.id);setNotice("تم حفظ بيانات الخدمة.");
     }catch(e){setError(messageFor(e));}finally{setBusy(false);}
   }
   async function saveAssessment(data:FormData, scope:Scope, submit:boolean){
@@ -248,6 +280,8 @@ export default function ThirdPartiesPage(){
     if(submit&&(!scopeComplete(scope)||!number(data,"il")||!number(data,"ii")||!str(data,"scenario")||!str(data,"ir"))){
       setError("أكمل نطاق الخدمة والسيناريو والاحتمالية والأثر قبل الإرسال.");return;
     }
+    if(submit&&(!scope.inherent_cia||(number(data,"vl")&&!scope.residual_cia))){setError("أكمل تقييم أثر السرية والسلامة والتوافر.");return;}
+    if(submit&&scope.cloud&&scope.sensitive&&!scope.sensitive_hosting_type){setError(messageFor(new Error("tpra_sensitive_hosting")));return;}
     if(submit&&scope.service_review){
       const issue=submissionIssue(scope.service_review);
       if(issue){setError(issue);return;}
@@ -280,9 +314,13 @@ export default function ThirdPartiesPage(){
     }catch(e){setError(messageFor(e));}finally{setBusy(false);}
   }
 
-  return <RegisterScreen section="المخاطر" title={assessmentTab?"تقييم مخاطر الخدمات الخارجية":"سجل تقييم مخاطر الأطراف الخارجية"}
+  return <RegisterScreen section="المخاطر" title="إدارة مخاطر الأطراف الخارجية" registryTitle="سجل الخدمات والتقييمات" emptyActual="لا توجد خدمات فعلية مسجلة بعد. أضف خدمة لبدء تقييم مخاطرها."
     rows={rows} loading={loading} error={loadError} reload={()=>{setLoading(true);setRevision(v=>v+1);}} notice={notice}
-    add={account?.role==="admin"?{label:assessmentTab?"بدء تقييم خدمة":"إضافة خدمة خارجية",run:()=>assessmentTab?setPick(true):begin("new",null)}:undefined}
+    defaultScope={r=>!r.is_test} defaultScopeLabel="الخدمات الفعلية" alternateScopeLabel="بيانات الاختبار"
+    dashboard={{match:(row,key)=>tprmMatch(summary(row),key),label:tprmLabel,render:(all,selected,select)=><TprmDashboard rows={all.map(summary)} selected={selected} select={select} open={id=>begin("details",id)}/>}}
+    add={account?.role==="admin"?{label:"إضافة خدمة وتقييم",run:()=>begin("new",null)}:undefined}
+    secondary={account?.role==="admin"&&!loading&&!loadError&&<button className={ui.secondary} onClick={()=>setPick(true)}>بدء تقييم خدمة مسجلة</button>}
+    tools={filtered=><button type="button" className={ui.secondary} disabled={!filtered.length} onClick={()=>exportServices(filtered)}>تصدير السجل</button>}
     searchHint="اسم الطرف أو الخدمة أو المالك أو مرجع العقد"
     searchText={r=>[r.name,r.service,r.company_website,r.assessment?.scope.service_url,r.relationship_owner,r.service_code,r.contract_reference,r.contract_number].join(" ")}
     quick={[{key:"pre",label:"قبل التعاقد",match:r=>r.service_stage==="pre_contract"},{key:"pending",label:"بانتظار القرار",match:r=>r.assessment?.state==="submitted"},
@@ -291,11 +329,11 @@ export default function ThirdPartiesPage(){
       {label:"مالك العلاقة",options:optionsFrom(rows,r=>r.relationship_owner),value:r=>r.relationship_owner??""},
       {label:"الحالة أو القرار",options:optionsFrom(rows,scopedStatus),value:scopedStatus}]}
     columns={[
-      {label:"الطرف والخدمة",view:r=><><Entry title={r.service} code={r.service_code??`سجل سابق ${r.id}`} open={()=>begin("details",r.id)}/><span className={ui.small}>{r.name}</span>{r.company_website&&<span className={ui.small}><Website value={r.company_website}/></span>}</>},
-      ...(assessmentTab?[{label:"السيناريوهات",view:(r:TableRow)=>r.assessment?.scenario?1+(r.assessment.scope.service_review?.risks.length??0):"—"},
-        {label:"الخطر الكامن الأساسي",view:(r:TableRow)=>r.assessment?.inherent_score!=null?score(r.assessment.inherent_score):"لم يُقيّم"}]:[]),
+      {label:"الطرف والخدمة",view:r=><><Entry title={r.service} code={r.service_code??`سجل سابق ${r.id}`} open={()=>begin("details",r.id)}/><span className={ui.small}>{r.name}</span>{r.is_test&&<Badge value="اختباري" tone="warn"/>}{r.company_website&&<span className={ui.small}><Website value={r.company_website}/></span>}</>},
+      {label:"الخطر الكامن الأساسي",view:r=>summary(r).inherent&&r.assessment?.inherent_score!=null?<Badge value={score(r.assessment.inherent_score)} tone={riskTone(r.assessment.inherent_score,NFCRM_RISK)}/>:<Badge value="لم يُقيّم"/>},
+      {label:"أهمية الخدمة",view:r=>criticality[r.service_criticality??""]??"غير محددة"},
       {label:"مالك العلاقة",view:r=>r.relationship_owner??"غير معيّن"},
-      {label:assessmentTab?"المتبقي للخطر الأساسي":"الخطر المتبقي المتحقق",view:r=>r.assessment?.verified_score!=null&&isV2(r.assessment)&&!isOutdated(r)&&r.assessment.state==="decided"&&!blocking(r,r.assessment)?
+      {label:"الخطر المتبقي المتحقق",view:r=>summary(r).residual&&r.assessment?.verified_score!=null?
         <Badge value={score(r.assessment.verified_score)} tone={riskTone(r.assessment.verified_score,NFCRM_RISK)}/>:<Badge value="لم يُتحقق منه"/>},
       {label:"الحالة أو القرار",view:r=><><Badge value={scopedStatus(r)} tone={r.assessment?.state==="submitted"?"warn":r.assessment?.decision==="approved"&&isV2(r.assessment)&&!isOutdated(r)&&!timingGap(r)?"good":"neutral"}/>
         {r.assessment?.state==="submitted"&&blocking(r,r.assessment)>0&&<span className={s.flag}>بانتظار التحقق من الأدلة</span>}
@@ -313,7 +351,7 @@ export default function ThirdPartiesPage(){
         begin("assess",id);setNewCycle(row.assessment?.state==="decided");
       }}>
         <div className={ui.fields}><label>الخدمة والمزوّد<select name="service" required defaultValue="">
-          <option value="">اختر خدمة مسجّلة</option>{rows.filter(r=>r.service_stage!=="ended").map(r=><option key={r.id} value={r.id}>{r.service} · {r.name} · {r.service_code??r.id}</option>)}
+          <option value="">اختر خدمة مسجّلة</option>{rows.filter(r=>r.service_stage!=="ended").map(r=><option key={r.id} value={r.id}>{r.service} · {r.name} · {r.service_code??r.id}{r.is_test?" · اختباري":""}</option>)}
         </select></label></div>
         <div className={ui.actions}><button type="submit" className={ui.primary}>فتح التقييم</button>
         <button type="button" className={ui.secondary} onClick={()=>{setPick(false);begin("new",null);}}>إضافة خدمة ومزوّد جديدين</button></div>
@@ -327,6 +365,7 @@ export default function ThirdPartiesPage(){
           <Input label="الخدمة المقدمة" name="service" value={chosen?.service} required/>
           <Input label="مالك العلاقة" name="owner" value={chosen?.relationship_owner} required maxLength={200}/>
           <Select label="مرحلة التعاقد" name="stage" options={opts(stages)} value={chosen?.service_stage??"pre_contract"} required/>
+           {mode==="new"?<Select name="record_type" label="نوع السجل" options={[["live","فعلي"],["test","اختباري · مستبعد من المؤشرات"]]} value="live"/>:chosen?.is_test?<p className={ui.note}>سجل اختباري · لا يدخل ضمن المؤشرات الفعلية.</p>:null}
         </div>
         <Group label="العقد ومرجع الشراء" open={mode==="edit"?true:undefined}>
           <Input label="مرجع طلب الشراء أو مسودة العقد" name="contract" value={chosen?.contract_reference}/>
@@ -344,7 +383,7 @@ export default function ThirdPartiesPage(){
     </Drawer>}
     {mode==="details"&&chosen&&<Drawer key="details" title={chosen.service} subtitle={chosen.service_code??undefined} close={dismiss}>
       <Facts entries={[["الطرف الخارجي",chosen.name],["الموقع الرسمي للشركة",<Website key="website" value={chosen.company_website}/>],["مالك العلاقة",chosen.relationship_owner],["المرحلة",stages[chosen.service_stage??""]],["مرجع العقد",chosen.contract_number??chosen.contract_reference],["الحالة",scopedStatus(chosen)],["الموعد القادم",<DateCell key="next" value={recordDate(chosen)} late={late(chosen)}/>]]}/>
-      {isOutdated(chosen)&&<p className={s.blocker}>تغيّرت بيانات العلاقة أو بدأت مرحلة التجديد. القرار السابق مرجع تاريخي وليس اعتمادًا للتغييرات.</p>}
+      {isOutdated(chosen)&&<p className={s.blocker}>تغيّر نطاق العلاقة أو متطلبات التقييم. القرار السابق مرجع تاريخي وليس اعتمادًا للتغييرات.</p>}
       <Group label="بيانات التعاقد وإثبات التوقيت" open={trace?true:undefined}>
         <div className={s.data}>
           {trace&&<div>
@@ -358,7 +397,7 @@ export default function ThirdPartiesPage(){
             ["جهة الاتصال",chosen.external_contact],["الغرض من الخدمة",chosen.business_purpose]]}/>
         </div>
       </Group>
-      {a?<><AssessmentScope a={a} party={chosen}/><AssessmentReport a={a} party={chosen}/><AssessmentDetails a={a}/></>:<p className={ui.note}>لا يوجد تقييم في المسار الجديد. حدّد نطاق الخدمة ثم سجّل تقييمها.</p>}
+       {a?<><AssessmentScope a={a} party={chosen}/><AssessmentReport a={a} party={chosen}/><AssessmentDetails a={a}/></>:<p className={ui.note}>لا يوجد تقييم في المسار الجديد. حدّد نطاق الخدمة ثم سجّل تقييمها.</p>}
       {a&&isV2(a)&&account&&<>
         <EvidencePanel a={a} party={a.state==="decided"?{
           contract_reference:a.service_snapshot?.contract_reference??null,contract_number:a.service_snapshot?.contract_number??null,
@@ -392,7 +431,7 @@ export default function ThirdPartiesPage(){
     </Drawer>}
     {mode==="assess"&&chosen&&<Drawer key="assess" title={headings[mode]} subtitle={chosen.service_code??undefined} busy={busy} close={dismiss}>
       <Facts entries={[["الشركة",chosen.name],["الخدمة",chosen.service],["الموقع الرسمي للشركة",<Website key="website" value={chosen.company_website}/>]]}/>
-      <AssessmentEditor key={displayedAssessment?.id??"fresh"} extended={assessmentTab||!!displayedAssessment?.scope.service_review} initial={displayedAssessment} initialScope={newCycle?a?.scope:undefined} defaultCycle={chosen.service_stage==="renewal"?"renewal":newCycle?"periodic":"initial"} close={dismiss} busy={busy} error={error} save={saveAssessment}/>
+      <AssessmentEditor key={displayedAssessment?.id??"fresh"} extended={true} riskChoices={riskChoices.filter(r=>r.is_test===chosen.is_test)} riskChoicesError={riskChoicesError} initial={displayedAssessment} initialScope={newCycle?{...a?.scope,inherent_cia:undefined,residual_cia:undefined}:undefined} defaultCycle={chosen.service_stage==="renewal"?"renewal":newCycle?"periodic":"initial"} close={dismiss} busy={busy} error={error} save={saveAssessment}/>
     </Drawer>}
     {(mode==="decision"||mode==="return")&&chosen&&a&&canReview&&<Drawer key={mode} title={headings[mode]} subtitle={chosen.service_code??undefined} busy={busy} close={dismiss}>
       <AssessmentScope a={a} party={chosen}/>
@@ -411,8 +450,8 @@ function AssessmentDetails({a}:{a:Assessment}){
       <div className={s.data}><Facts entries={[
         ["نوع الخدمة",kinds[a.scope.kind??""]],["الوصول",accessLevels[a.scope.access??""]],
         ["تصنيف البيانات",a.scope.data?dataLevels[a.scope.data_class??""]:"لا توجد بيانات ضمن النطاق"],
-        ["النظام الحساس",a.scope.system_reference],["الاستضافة",a.scope.hosting_location],["المتعاقدون الفرعيون",a.scope.subcontractor_details],
-        ["المنهجية","NFCRM‑1:2025"],["مرجع سبب التقييم",a.trigger_reference],["سيناريو الخطر",a.scenario],["مبرر التقييم الكامن",a.inherent_reason],["أساس المتبقي المتوقع",a.expected_reason],
+        ["النظام الحساس",a.scope.system_reference],["الاستضافة",a.scope.hosting_location],["نوع استضافة النظام الحساس",hostingLabels[a.scope.sensitive_hosting_type??""]],["المتعاقدون الفرعيون",a.scope.subcontractor_details],
+        ["المنهجية","NFCRM‑1:2025"],["الأثر الكامن CIA",ciaSummary(a.scope.inherent_cia)],["الأثر المتبقي CIA",ciaSummary(a.scope.residual_cia)],["مرجع سبب التقييم",a.trigger_reference],["سيناريو الخطر",a.scenario],["مبرر التقييم الكامن",a.inherent_reason],["أساس المتبقي المتوقع",a.expected_reason],
         ["مرجع التحقق",a.verified_reference],["نتيجة التحقق",a.verified_reason]
       ]}/></div>
     </Group>
@@ -446,8 +485,8 @@ function AssessmentDetails({a}:{a:Assessment}){
   </>;
 }
 
-function AssessmentEditor({extended,initial,initialScope,defaultCycle,close,busy,error,save}:{
-  extended:boolean;initial?:Assessment;initialScope?:Scope;defaultCycle:string;close:()=>void;busy:boolean;error:string;
+function AssessmentEditor({extended,riskChoices,riskChoicesError,initial,initialScope,defaultCycle,close,busy,error,save}:{
+  extended:boolean;riskChoices:RiskChoice[];riskChoicesError:boolean;initial?:Assessment;initialScope?:Scope;defaultCycle:string;close:()=>void;busy:boolean;error:string;
   save:(form:FormData,scope:Scope,submit:boolean)=>void;
 }){
   const [scope,setScope]=useState<Scope>(()=>initial?.scope??{...initialScope,website_confirmed:false});
@@ -456,6 +495,11 @@ function AssessmentEditor({extended,initial,initialScope,defaultCycle,close,busy
     il:String(initial?.inherent_likelihood??""),ii:String(initial?.inherent_impact??""),
     vl:String(initial?.verified_likelihood??""),vi:String(initial?.verified_impact??"")
   }));
+  const [cia,setCia]=useState<Record<string,string>>(()=>Object.fromEntries(["confidentiality","integrity","availability"].map(k=>[k,String(initial?.scope.inherent_cia?.[k as keyof NonNullable<Scope["inherent_cia"]>]??"")])));
+  const [resCia,setResCia]=useState<Record<string,string>>(()=>Object.fromEntries(["confidentiality","integrity","availability"].map(k=>[k,String(initial?.scope.residual_cia?.[k as keyof NonNullable<Scope["residual_cia"]>]??"")])));
+  const ciaScore=(v:Record<string,string>)=>Object.values(v).every(n=>/^[1-5]$/.test(n))?Math.max(...Object.values(v).map(Number)):null;
+  const ciaObject=(v:Record<string,string>)=>ciaScore(v)?{confidentiality:Number(v.confidentiality),integrity:Number(v.integrity),availability:Number(v.availability)}:undefined;
+  const ciaSelect=(v:Record<string,string>,set:(v:Record<string,string>)=>void,label:string)=><div className={ui.wide}><strong>{label}</strong><div className={s.ciaGrid}>{([["confidentiality","السرية"],["integrity","السلامة"],["availability","التوافر"]] as const).map(([k,title])=><label key={k}>{title}<select value={v[k]} onChange={e=>set({...v,[k]:e.target.value})}><option value="">اختر</option>{impactValues.map(([code,name])=><option value={code} key={code}>{name}</option>)}</select></label>)}</div><small>الأثر النهائي: {ciaScore(v)??"—"} · أعلى أثر من الأبعاد الثلاثة</small></div>;
   const [cycle,setCycle]=useState(initial?.review_trigger??defaultCycle);
   const isManaged=scope.kind==="managed";
   const radioKeys = [
@@ -475,9 +519,9 @@ function AssessmentEditor({extended,initial,initialScope,defaultCycle,close,busy
     e.preventDefault();
     if(busy)return;
     const emit=(e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="review";
-    const sanitized:Scope={...scope,service_review:extended?review:undefined,remote_soc:isManaged?scope.remote_soc:false,
+    const sanitized:Scope={...scope,inherent_cia:ciaObject(cia),residual_cia:ciaObject(resCia),service_review:extended?review:undefined,remote_soc:isManaged?scope.remote_soc:false,
       data_class:scope.data?scope.data_class:undefined,system_reference:scope.sensitive?scope.system_reference?.trim():undefined,
-      hosting_location:scope.cloud?scope.hosting_location?.trim():undefined,
+      hosting_location:scope.cloud?scope.hosting_location?.trim():undefined,sensitive_hosting_type:scope.cloud&&scope.sensitive?scope.sensitive_hosting_type:undefined,
       subcontractor_details:scope.subcontractors?scope.subcontractor_details?.trim():undefined};
     save(new FormData(e.currentTarget),sanitized,emit);
   }}>
@@ -498,6 +542,7 @@ function AssessmentEditor({extended,initial,initialScope,defaultCycle,close,busy
           {scope.data&&<label>تصنيف البيانات<select value={scope.data_class??""} onChange={e=>updateScope({data_class:e.target.value})}><option value="">اختر التصنيف</option>{opts(dataLevels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}
           {scope.sensitive&&<label>مرجع النظام الحساس<input maxLength={250} value={scope.system_reference??""} onChange={e=>updateScope({system_reference:e.target.value})}/></label>}
           {scope.cloud&&<label>موقع الاستضافة أو معالجة البيانات<input maxLength={250} value={scope.hosting_location??""} onChange={e=>updateScope({hosting_location:e.target.value})}/></label>}
+          {scope.cloud&&scope.sensitive&&<label>نوع استضافة النظام الحساس · CSCC-2:2026<select value={scope.sensitive_hosting_type??""} onChange={e=>updateScope({sensitive_hosting_type:e.target.value||undefined})}><option value="">اختر النوع</option><option value="entity_dc">مركز بيانات خاص بالجهة</option><option value="nic">مركز المعلومات الوطني</option><option value="sovereign">سحابة سيادية</option><option value="other">غير ذلك · يلزم معالجة الفجوة</option></select></label>}
           {scope.subcontractors&&<label className={ui.wide}>المتعاقدون الفرعيون ونطاقهم<textarea rows={2} maxLength={450} value={scope.subcontractor_details??""} onChange={e=>updateScope({subcontractor_details:e.target.value})}/></label>}
         </div>
       </section>
@@ -505,8 +550,8 @@ function AssessmentEditor({extended,initial,initialScope,defaultCycle,close,busy
         <div className={ui.fields}>
           <Area label="سيناريو الخطر والسبب والأثر" name="scenario" value={initial?.scenario}/>
           <Select label="الاحتمالية الكامنة" name="il" options={likelihoodValues} value={initial?.inherent_likelihood} empty="غير مقيّمة"/>
-          <Select label="الأثر الكامن" name="ii" options={impactValues} value={initial?.inherent_impact} empty="غير مقيّم"/>
-          <output aria-live="polite">درجة الخطر الكامن · {ratingLabel(product(ratings.il,ratings.ii))}</output>
+          {ciaSelect(cia,setCia,"تحليل الأثر الكامن CIA")}<input type="hidden" name="ii" value={ciaScore(cia)??""}/>
+          <output aria-live="polite">درجة الخطر الكامن · {ratingLabel(product(ratings.il,String(ciaScore(cia)??"")))}</output>
           <Area label="مبرر تقدير الاحتمالية والأثر" name="ir" value={initial?.inherent_reason}/>
         </div>
       </section>
@@ -516,12 +561,12 @@ function AssessmentEditor({extended,initial,initialScope,defaultCycle,close,busy
         <Select label="الأثر المتوقع" name="ei" options={impactValues} value={initial?.expected_impact} empty="غير مقيّم"/>
         <Area label="أساس التقدير المتوقع" name="er" value={initial?.expected_reason}/>
         <Select label="الاحتمالية بعد التحقق" name="vl" options={likelihoodValues} value={initial?.verified_likelihood} empty="غير مقيّمة"/>
-        <Select label="الأثر بعد التحقق" name="vi" options={impactValues} value={initial?.verified_impact} empty="غير مقيّم"/>
-        <output aria-live="polite">درجة الخطر المتبقي · {ratingLabel(product(ratings.vl,ratings.vi))}</output>
+        {ciaSelect(resCia,setResCia,"تحليل الأثر بعد التحقق CIA")}<input type="hidden" name="vi" value={ciaScore(resCia)??""}/>
+        <output aria-live="polite">درجة الخطر المتبقي · {ratingLabel(product(ratings.vl,String(ciaScore(resCia)??"")))}</output>
         <Input label="مرجع التحقق من الضوابط" name="vr" value={initial?.verified_reference}/>
         <Area label="نتيجة التحقق من الضوابط" name="vb" value={initial?.verified_reason}/>
       </Group>
-      {extended&&<ServiceReviewFields value={review} change={setReview}/>}
+      {extended&&<ServiceReviewFields value={review} change={setReview} risks={riskChoices} riskError={riskChoicesError}/>}
       <p className={ui.note}>احفظ المسودة لإضافة الأدلة وإجراءات المعالجة من تفاصيل التقييم. يمكن للمراجع التحقق من الأدلة قبل توثيق القرار.</p>
     </fieldset>
     {error&&<p className={ui.danger} role="alert">{error}</p>}
@@ -539,10 +584,11 @@ function DecisionEditor({a,blocked,close,busy,error,save}:{
   const [decision,setDecision]=useState("");
   const today=riyadhIsoDate();
   const remaining=actions(a).filter(t=>t.state!=="closed");
-  const acceptable=!blocked;
+  const acceptable=!blocked&&(!a.scope.cloud||!a.scope.sensitive||["entity_dc","nic","sovereign"].includes(a.scope.sensitive_hosting_type??""));
   const extended=a.scope.service_review;
   const readyForApproval=!extended||(extended.criteria.every(c=>c.state==="met"||c.state==="na")&&extended.risks.every(r=>product(r.residualLikelihood,r.residualImpact)!==null));
   return <Editor submit={save} close={close} busy={busy} error={error} label="توثيق القرار">
+    {a.scope.cloud&&a.scope.sensitive&&!["entity_dc","nic","sovereign"].includes(a.scope.sensitive_hosting_type??"")&&<p className={s.blocker}>استضافة النظام الحساس لا تحقق الخيارات المحددة في CSCC-2:2026. لا يمكن اعتمادها.</p>}
     {blocked>0&&<p className={s.blocker} role="status">{blocked} من المتطلبات المنطبقة بلا تحقق موثق. أعد التقييم للتعديل أو سجّل عدم الاعتماد.</p>}
     {!readyForApproval&&<p className={s.blocker}>تحتاج الموافقة الكاملة إلى استيفاء المعايير المنطبقة وتقييم المتبقي لكل خطر.</p>}
     {!!remaining.length&&<p className={ui.note}>{remaining.length} إجراء معالجة مفتوح. تُربط الإجراءات تلقائيًا بالقرار المشروط.</p>}
@@ -560,3 +606,4 @@ function DecisionEditor({a,blocked,close,busy,error,save}:{
     </div>
   </Editor>;
 }
+

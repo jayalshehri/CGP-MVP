@@ -26,6 +26,7 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
       });
     return () => {live=false;};
   },[assessmentId,assetId]);
+  const [test,setTest]=useState(false);
   const [likelihood, setLikelihood] = useState<number|null>(null);
   const [impact, setImpact] = useState<number|null>(null);
   const sources=useRiskSources(!!register.role&&!register.error);
@@ -103,8 +104,8 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
                 <Area label="سيناريو الخطر — ماذا قد يحدث؟" name="description" value={origin?.remarks} required/>
                 <Input label="مالك الخطر" name="owner" maxLength={200} required/>
                 <Input label="الإدارة المسؤولة" name="responsible_department" maxLength={200} required/>
-                <SourceFields sources={sources}/>
-                {register.role==="admin"&&<Select label="نوع السجل" name="is_test" options={[["live","فعلي"],["test","اختباري · يستبعد من التقارير"]]} value="live"/>}
+                {register.role==="admin"&&<label>نوع السجل<select name="is_test" value={test?"test":"live"} onChange={e=>setTest(e.target.value==="test")}><option value="live">فعلي</option><option value="test">اختباري · يستبعد من التقارير</option></select></label>}
+                <SourceFields key={String(test)} sources={sources} test={test}/>
                 <Select label="نطاق الخطر" name="scope" options={opts(riskScopes)} empty="اختر النطاق" required/>
                 {register.assetError?<p>تعذر تحميل قائمة الأصول.</p>:<Select label="الأصل المرتبط" name="asset" options={assetOptions(register.assets)} value={assetId} empty="بدون ربط"/>}
                 <Input label="نطاق التأثر عند عدم تسجيل الأصل" name="asset_scope_note"/>
@@ -144,4 +145,5 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
       </>}
   </main>;
 }
+
 

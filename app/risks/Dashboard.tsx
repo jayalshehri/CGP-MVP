@@ -143,7 +143,7 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
   const live=rows.filter(r=>!r.is_test);
   const hasAssessment=(r:DashboardRisk)=>!!approvedStage(r,"inherent");
   const linkedProjects=projectCoverage.filter(p=>live.some(r=>r.source_project_id===p.id&&hasAssessment(r))).length;
-  const services=sources?.services??[];const linkedServices=services.filter(p=>live.some(r=>r.source_service_id===p.id&&hasAssessment(r))).length;
+  const services=(sources?.services??[]).filter(p=>!p.is_test);const linkedServices=services.filter(p=>live.some(r=>r.source_service_id===p.id&&hasAssessment(r))).length;
   return <section className={s.dashboard} aria-label="لوحة مخاطر الأمن السيبراني">
     <div className={s.governance}>
       <div><strong>مستوى قبول المخاطر</strong><span>{appetiteLoading?"جارٍ التحميل…":appetiteError?"تعذّر تحميل المستوى المعتمد":appetite?`حتى ${riskLevel(appetite.max_score,NFCRM_RISK)} · ${ar(appetite.max_score)}/٢٥`:"بانتظار اعتماد المستوى المقبول"}</span></div>
@@ -213,3 +213,4 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
     </div></details>
   </section>
 }
+

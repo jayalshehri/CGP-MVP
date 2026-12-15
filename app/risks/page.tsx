@@ -338,7 +338,7 @@ function RiskRegister(){
         </div>}
         {mode==="metadata"&&<div className={ui.fields}>
           <Input label="الإدارة المسؤولة عن الخطر" name="responsible_department" value={chosen.responsible_department} maxLength={200}/>
-          <SourceFields sources={sources} trigger={chosen.assessment_trigger} projectId={chosen.source_project_id} serviceId={chosen.source_service_id} reference={chosen.trigger_reference}/><ReviewFields risk={chosen} today={now}/>
+          <SourceFields sources={sources} trigger={chosen.assessment_trigger} projectId={chosen.source_project_id} serviceId={chosen.source_service_id} test={chosen.is_test} reference={chosen.trigger_reference}/><ReviewFields risk={chosen} today={now}/>
           {allowAccept&&<Select label="نوع السجل" name="is_test" value={chosen.is_test?"test":"live"} options={[["live","فعلي"],["test","اختباري · مستبعد من اللوحة"]]}/>}
           <p className={ui.note}>يلزم توثيق المرجع عند تقييم مشروع تقني أو تغيير جوهري أو خدمة طرف خارجي أو منتج أو خدمة جديدة (ECC 1-5-3).</p>
         </div>}
@@ -409,5 +409,6 @@ function Matrix({rows,open}:{rows:Risk[];open:(id:number)=>void}){
     </section>}
   </>;
 }
+
 
 

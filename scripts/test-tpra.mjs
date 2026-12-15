@@ -41,3 +41,28 @@ test("signing uses audited decisions, same-day ambiguity and Riyadh time",()=>{
   assert.equal(signingTrace({...contract,contract_reference:"PR-2"},[cycle]).key,"missing");
   assert.equal(signingTrace(contract,[{...cycle,scope:normal}]),null);
 });
+
+
+const {tprmMatch,riskBand,point,tprmLabel}=await import("../lib/tprm-dashboard.ts");
+test("TPRM dashboard excludes test and ended services from all factual indicators",()=>{
+  const live={id:1,test:false,active:true,decision:true,high:true,inherent:[4,5],residual:[3,5],needsAssessment:false,timingGap:false,overdue:true,pendingEvidence:true,actionCount:1};
+  const testing={...live,test:true},ended={...live,active:false};
+  for(const key of ["active","decisions","high","evidence","overdue","actions","inherent-4-5","residual-3-5"]){
+    assert.equal(tprmMatch(live,key),true);
+    assert.equal(tprmMatch(testing,key),false);
+    assert.equal(tprmMatch(ended,key),false);
+  }
+  assert.equal(tprmMatch(testing,"tests"),true);
+  assert.equal(tprmMatch(live,"tests"),false);
+  assert.equal(tprmMatch(live,"residual-5-5"),false);
+  assert.match(tprmLabel("inherent-4-5"),/4 × أثر 5/);
+});
+test("NFCRM threshold and validated matrix coordinates",()=>{
+  assert.deepEqual([2,3,7,8,14,15,19,20,25].map(riskBand),["veryLow","low","low","medium","medium","high","high","catastrophic","catastrophic"]);
+  assert.deepEqual(point(5,4),[5,4]);assert.equal(point(6,1),null);assert.equal(point(0,0),null);assert.equal(point(null,5),null);
+});
+test("CSCC 2:2026 identifies sovereign, entity DC and NIC hosting",()=>{
+  const item=requirements(scope).find(x=>x.key==="sensitive_hosting");
+  assert.match(item.reference,/CSCC-2:2026/);
+  assert.match(item.title,/سحابة سيادية/);
+});

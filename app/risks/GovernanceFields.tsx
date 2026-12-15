@@ -7,13 +7,13 @@ import s from "./risk.module.css";
 
 export type CIA = {confidentiality:number;integrity:number;availability:number};
 export type SourceProject = {id:number;project_code:string;name_ar:string;work_type:string|null};
-export type SourceService = {id:number;name:string;service:string|null;service_code:string|null};
+export type SourceService = {id:number;name:string;service:string|null;service_code:string|null;is_test:boolean};
 export type RiskSources={projects:SourceProject[];services:SourceService[];error:boolean;loading:boolean};
 export type RiskGovernance={inherent_cia?:CIA|null;residual_cia?:CIA|null;likelihood_basis?:string|null;residual_likelihood_basis?:string|null;vulnerability_reference?:string|null;existing_controls?:string|null;asset_scope_note?:string|null;source_project_id?:number|null;source_service_id?:number|null;next_review_date?:string|null;review_basis?:string|null;decision_authority?:string|null;decision_approved_on?:string|null;decision_requested_at?:string|null;decision_request_note?:string|null;decision_recorded_by?:string|null};
 export function useRiskSources(enabled:boolean):RiskSources{
  const [data,setData]=useState<RiskSources>({projects:[],services:[],error:false,loading:true});
  useEffect(()=>{if(!enabled)return;let live=true;async function read(){
-  const [p,t]=await Promise.all([supabase.from("cybersecurity_projects").select("id,project_code,name_ar,work_type",{count:"exact"}).is("archived_at",null).order("name_ar").limit(1000),supabase.from("third_parties").select("id,name,service,service_code",{count:"exact"}).order("name").limit(1000)]);
+  const [p,t]=await Promise.all([supabase.from("cybersecurity_projects").select("id,project_code,name_ar,work_type",{count:"exact"}).is("archived_at",null).order("name_ar").limit(1000),supabase.from("third_parties").select("id,name,service,service_code,is_test",{count:"exact"}).order("name").limit(1000)]);
   if(live)setData({projects:(p.data??[]) as SourceProject[],services:(t.data??[]) as SourceService[],loading:false,error:!!p.error||!!t.error||(p.count??0)>(p.data?.length??0)||(t.count??0)>(t.data?.length??0)});
  }void read().catch(()=>{if(live)setData({projects:[],services:[],loading:false,error:true})});return()=>{live=false};},[enabled]);
  return data;
@@ -42,13 +42,13 @@ export function readCIA(d:FormData):CIA|null{
  return values.every(n=>Number.isInteger(n)&&n>=1&&n<=5)?{confidentiality:values[0],integrity:values[1],availability:values[2]}:null;
 }
 export const ciaText=(x:CIA|null|undefined)=>x?axes.map(([key,label])=>label+" "+x[key]+"/5").join(" · "):"لم يوثّق تفصيل الأثر";
-export function SourceFields({sources,trigger,projectId,serviceId,reference}:{sources:RiskSources;trigger?:string|null;projectId?:number|null;serviceId?:number|null;reference?:string|null}){
+export function SourceFields({sources,trigger,projectId,serviceId,reference,test=false}:{sources:RiskSources;trigger?:string|null;projectId?:number|null;serviceId?:number|null;reference?:string|null;test?:boolean}){
  const [t,setT]=useState(trigger??"");
  const kinds=[["technical_project","مشروع تقني"],["major_change","تغيير جوهري في البنية التقنية"],["third_party","خدمة طرف خارجي"],["new_service","منتج أو خدمة تقنية جديدة"],["periodic_review","مراجعة دورية"],["incident","حادثة أو تهديد أو ثغرة"],["other","سبب آخر"]];
  return <>
  <label>مصدر التقييم<select name="assessment_trigger" required value={t} onChange={e=>setT(e.target.value)}><option value="">اختر المصدر</option>{kinds.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  {["technical_project","major_change","new_service"].includes(t)&&<Select name="source_project_id" label="ربط المشروع أو التغيير بسجل المشاريع" value={projectId} empty="اختر المشروع (إن كان مسجلًا)" options={sources.projects.filter(p=>t==="major_change"?p.work_type==="technical_change"||p.id===projectId:t==="technical_project"?p.work_type==="technical_project"||p.id===projectId:true).map(p=>[String(p.id),p.name_ar+" · "+p.project_code])}/>}
- {t==="third_party"&&<Select name="source_service_id" label="الخدمة الخارجية المرتبطة" value={serviceId} empty="اختر الخدمة (إن كانت مسجلة)" options={sources.services.map(p=>[String(p.id),[p.name,p.service,p.service_code].filter(Boolean).join(" · ")])}/>}
+ {t==="third_party"&&<Select name="source_service_id" label="الخدمة الخارجية المرتبطة" value={serviceId} empty="اختر الخدمة (إن كانت مسجلة)" options={sources.services.filter(p=>p.is_test===test).map(p=>[String(p.id),[p.name,p.service,p.service_code].filter(Boolean).join(" · ")])}/>}
  <Input name="trigger_reference" label="مرجع التقييم / سبب عدم وجود سجل مرتبط" value={reference}/>
  {sources.error&&<p className={ui.note}>تعذّر تحميل كل السجلات المرتبطة؛ لا يُعد المرجع النصي ربطًا مكتملًا.</p>}
  </>;
@@ -90,3 +90,4 @@ export function RiskActions({riskId,actions,manage,locked,reload,today}:{riskId:
  </section>;
 }
 export function ciaForStage(r:RiskGovernance,stage:RiskStage){return stage==="inherent"?r.inherent_cia:r.residual_cia}
+

@@ -11,7 +11,9 @@ export function ratingLabel(value:number|null){
 export function RegisterLink({id}:{id:string}){
   return /^[1-9]\d*$/.test(id)?<Link href={"/risks?risk="+id}>عرض الخطر رقم {id} في السجل</Link>:null;
 }
-export function ServiceReviewFields({value,change}:{value:ServiceReview;change:(next:ServiceReview)=>void}){
+export type RiskChoice={id:number;risk_code:string;risk_title:string;is_test:boolean;deleted_at:string|null};
+export function ServiceReviewFields({value,change,risks,riskError}:{value:ServiceReview;change:(next:ServiceReview)=>void;risks:RiskChoice[];riskError:boolean}){
+  const riskSelector=(id:string,label:string,onChange:(id:string)=>void)=><label>{label}<select value={id} onChange={e=>onChange(e.target.value)}><option value="">بدون ربط</option>{id&&!risks.some(r=>String(r.id)===id)&&<option value={id}>مرجع سابق · {id} (تحقق منه)</option>}{risks.map(r=><option key={r.id} value={r.id}>{r.risk_code} · {r.risk_title}</option>)}</select></label>;
   function patchRisk(index:number, patch:Partial<RiskEntry>){
     change({...value,risks:value.risks.map((risk,i)=>i===index?{...risk,...patch}:risk)});
   }
@@ -20,7 +22,7 @@ export function ServiceReviewFields({value,change}:{value:ServiceReview;change:(
       <div className={ui.fields}>
         <label>نطاق المشروع والأنظمة والبيانات ومواقع التشغيل<textarea value={value.boundary} maxLength={1200} onChange={e=>change({...value,boundary:e.target.value})}/></label>
         <label>الأعمال المتأثرة والمدة المقبولة والبديل<textarea value={value.dependency} maxLength={1200} onChange={e=>change({...value,dependency:e.target.value})}/></label>
-        <label>رقم الخطر الأساسي في سجل المخاطر (اختياري)<input inputMode="numeric" pattern="[1-9][0-9]*" maxLength={15} value={value.primaryRegisterId} onChange={e=>change({...value,primaryRegisterId:e.target.value})}/></label>
+        {riskSelector(value.primaryRegisterId,"ربط الخطر الأساسي بسجل المخاطر (اختياري)",id=>change({...value,primaryRegisterId:id}))}{riskError&&<p className={ui.note}>تعذر تحميل سجل المخاطر؛ أعد تحميل الصفحة قبل الربط.</p>}
       </div>
     </details>
     <details className={s.fieldset}><summary>معايير تقييم الخدمة وأدلتها</summary>
@@ -48,7 +50,7 @@ export function ServiceReviewFields({value,change}:{value:ServiceReview;change:(
             {field("reason","مبرر الاحتمالية والأثر")}{field("treatment","إجراء المعالجة")}{field("owner","مسؤول المعالجة")}{field("due","الموعد","date")}
             {rating("residualLikelihood","الاحتمالية بعد التحقق",true)}{rating("residualImpact","الأثر بعد التحقق",false)}
             <output>الخطر المتبقي · {ratingLabel(product(r.residualLikelihood,r.residualImpact))}</output>
-            {field("evidence","الضابط ومرجع التحقق من فعاليته")}{field("registerId","رقم الخطر المرتبط في سجل المخاطر (اختياري)")}
+            {field("evidence","الضابط ومرجع التحقق من فعاليته")}{riskSelector(r.registerId,"ربط الخطر بسجل المخاطر (اختياري)",id=>patchRisk(i,{registerId:id}))}
           </div><button type="button" className={ui.secondary} onClick={()=>change({...value,risks:value.risks.filter((_,n)=>n!==i)})}>حذف السيناريو</button>
         </fieldset>;
       })}
@@ -66,3 +68,4 @@ export function reviewReport(v:ServiceReview):string[][]{
   }
   return fields.filter(([,v])=>v);
 }
+
