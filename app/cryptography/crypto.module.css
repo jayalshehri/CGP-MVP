@@ -64,3 +64,14 @@
   .steps b { display:block; }
   .page :is(input,select,textarea) { font-size:16px; }
 }
+
+.scopeBar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; padding:6px 14px; margin-bottom:12px; border:1px solid var(--line); border-radius:12px; background:#f8fbfa; font-size:13px; color:var(--muted); }
+.scopeBar .actions { margin:4px 0; }
+.miniStats { display:grid; grid-template-columns:repeat(auto-fit,minmax(95px,1fr)); gap:10px; margin:16px 0; }
+.miniStats span { background:#f2f7f5; border:1px solid var(--line); padding:14px; border-radius:10px; font-size:13px; color:var(--muted); }
+.miniStats b { display:block; font-size:24px; color:var(--ink); }
+.barFill { color:#207c71; }
+.sectionEvidence { grid-column:1/-1; font-size:13px; }
+.verify { border:1px solid #b7d3cf; border-radius:12px; background:#f5faf8; padding:14px; margin:16px 0; }
+.page button:disabled { opacity:.55; cursor:not-allowed; }
+.entry .actions { margin-block:8px; }
