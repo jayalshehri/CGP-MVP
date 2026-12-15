@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { assessmentRiskIds, summarizeService, unmappedScenarios } from "@/lib/tprm-portfolio";
+import type { ExternalPortfolio } from "./useExternalPortfolio";
 import { useState } from "react";
 import { formatRiyadhDate } from "@/lib/dates";
 import { NFCRM_RISK, riskLevel } from "@/lib/register-methods";
@@ -105,8 +108,8 @@ export function RiskSummary({row:r}:{row:DashboardRisk}){
   ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||"غير مسجّل"}</dd></div>)}</dl>;
 }
 type Props={rows:DashboardRisk[];day:string;selected:string;select:(key:string)=>void;open:(id:number)=>void;manage:boolean;accept:boolean;recordAcceptance:(id:number)=>void;
-  appetite?:Appetite|null; appetiteLoading?:boolean; appetiteError?:boolean; configure?:()=>void; trend?:TrendPoint[]; trendError?:boolean; sources?:RiskSources; actions?:RiskAction[]; actionError?:boolean;};
-export default function Dashboard({rows,day,selected,select,open,manage,accept,recordAcceptance,appetite,appetiteLoading,appetiteError,configure,trend=[],trendError,sources,actions=[],actionError}:Props){
+  appetite?:Appetite|null; appetiteLoading?:boolean; appetiteError?:boolean; configure?:()=>void; trend?:TrendPoint[]; trendError?:boolean; sources?:RiskSources; actions?:RiskAction[]; actionError?:boolean; external?:ExternalPortfolio;};
+export default function Dashboard({rows,day,selected,select,open,manage,accept,recordAcceptance,appetite,appetiteLoading,appetiteError,configure,trend=[],trendError,sources,actions=[],actionError,external}:Props){
   const active=rows.filter(r=>!r.is_test&&r.risk_status!=="closed");
   const tests=rows.filter(r=>r.is_test).length;
   const [stage,setStage]=useState<RiskStage>("residual"),[expanded,setExpanded]=useState<number|null>(null),[all,setAll]=useState(false),[queueMode,setQueueMode]=useState<"decision"|"followup">("decision");
@@ -128,6 +131,16 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
   const decisionQueue=queue.filter(({r})=>readyToAccept(r)||outsideAppetite(r,appetite)||highLevel(latestStage(r)?.level)||reviewDue(r,day));
   const followupQueue=queue.filter(({r})=>r.risk_method!==NFCRM_RISK||isRiskTreatmentOverdue(r,day)||!!r.next_review_date&&r.next_review_date<=day||!completePlan(r));
   const visibleQueue=queueMode==="decision"?decisionQueue:followupQueue;
+  const externalReady=external?.state==="ready";
+  const externalServices=(external?.services??[]).filter(r=>!r.is_test&&r.service_stage!=="ended");
+  const liveRiskIds=new Set(rows.filter(r=>!r.is_test).map(r=>r.id));
+  const externalCases=externalServices.map(service=>({...summarizeService(service,day),unmapped:unmappedScenarios(service,liveRiskIds)}));
+  const serviceDecisions=externalCases.filter(r=>r.decision||r.high||r.timingGap);
+  const serviceFollowup=externalCases.filter(r=>r.overdue||r.pendingEvidence||r.needsAssessment||r.actionCount>0||r.unmapped>0);
+  const serviceQueue=queueMode==="decision"?serviceDecisions:serviceFollowup;
+  const unmapped=externalCases.reduce((n,r)=>n+r.unmapped,0);
+  const linkedIds=new Set(externalServices.flatMap(assessmentRiskIds));
+  const registeredExternal=active.filter(r=>r.assessment_trigger==="third_party"||!!r.source_service_id||linkedIds.has(r.id)).length;
   const changeMatrix=()=>{if(selected.startsWith("cell:")||selected.startsWith("pending:"))select("")};
   const keyCount=(key:string)=>active.filter(r=>matchesDashboard(r,key,day,appetite)).length;
   const cardKeys=["active","high","awaiting","late","outside","acceptance"] as const;
@@ -143,7 +156,7 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
   const live=rows.filter(r=>!r.is_test);
   const hasAssessment=(r:DashboardRisk)=>!!approvedStage(r,"inherent");
   const linkedProjects=projectCoverage.filter(p=>live.some(r=>r.source_project_id===p.id&&hasAssessment(r))).length;
-  const services=(sources?.services??[]).filter(p=>!p.is_test);const linkedServices=services.filter(p=>live.some(r=>r.source_service_id===p.id&&hasAssessment(r))).length;
+  const services=(sources?.services??[]).filter(p=>!p.is_test);const linkedServices=services.filter(p=>{const service=external?.services.find(s=>s.id===p.id);const ids=new Set(service?assessmentRiskIds(service):[]);return live.some(r=>(r.source_service_id===p.id||ids.has(r.id))&&hasAssessment(r));}).length;
   return <section className={s.dashboard} aria-label="لوحة مخاطر الأمن السيبراني">
     <div className={s.governance}>
       <div><strong>مستوى قبول المخاطر</strong><span>{appetiteLoading?"جارٍ التحميل…":appetiteError?"تعذّر تحميل المستوى المعتمد":appetite?`حتى ${riskLevel(appetite.max_score,NFCRM_RISK)} · ${ar(appetite.max_score)}/٢٥`:"بانتظار اعتماد المستوى المقبول"}</span></div>
@@ -160,6 +173,11 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
       <div className={s.coverageTrack} role="progressbar" aria-label="اكتمال التقييم المتبقي" aria-valuemin={0} aria-valuemax={active.length||1} aria-valuenow={available}><i className={available<active.length?s.partial:undefined} style={{width:active.length?`${available/active.length*100}%`:"0%"}}/></div>
       <small>{ar(available)} تقييم متبقٍ موثّق وفق NFCRM{legacy>0&&<> · <button className={s.legacyLink} type="button" onClick={()=>select("legacy")}>{ar(legacy)} تحتاج إعادة تقييم</button></>}</small>
     </div>
+    {external&&<section className={s.externalStrip} aria-label="مؤشرات الأطراف الخارجية">
+      <div className={s.externalIntro}><strong>الأطراف الخارجية</strong><Link href="/risks?view=third-parties">فتح التقييمات ←</Link></div>
+      {externalReady?<div className={s.externalMetrics}><Link href="/risks?view=third-parties&filter=active"><span>الخدمات الفعلية النشطة</span><b>{ar(externalCases.length)}</b></Link><Link href="/risks?view=third-parties&filter=decisions"><span>خدمات بانتظار قرار</span><b>{ar(externalCases.filter(r=>r.decision).length)}</b></Link><Link href="/risks?view=register&filter=external"><span>مخاطر الأطراف الخارجية النشطة المسجلة</span><b>{ar(registeredExternal)}</b></Link><Link href="/risks?view=third-parties&filter=unmapped"><span>سيناريوهات تقييم غير مرتبطة بالسجل</span><b>{ar(unmapped)}</b></Link></div>:<p role="status">{external.state==="loading"?"جارٍ تحميل مؤشرات الخدمات…":"تعذّر تحميل مؤشرات الخدمات؛ لا يمكن احتسابها."}</p>}
+      <small>مؤشرات الخدمات منفصلة عن عدد المخاطر؛ الخريطة تعرض المخاطر المقيّدة في السجل الموحد فقط.</small>
+    </section>}
     <div className={s.panels}><section className={s.panel}><header><h2>خريطة المخاطر ٥×٥</h2><div className={s.switcher}>{(["residual","inherent"] as const).map(k=><button type="button" key={k} aria-pressed={k===stage} onClick={()=>{setStage(k);changeMatrix()}}>{stages[k]}</button>)}</div></header>
     <div className={s.method}><strong><bdi>NFCRM-1:2025</bdi></strong><span>الإطار الوطني لإدارة مخاطر الأمن السيبراني</span></div>
     <div className={s.axis}>الاحتمالية ↑</div><table dir="rtl" className={s.matrix} aria-label="خريطة الاحتمالية والأثر خمسة في خمسة"><tbody>{[5,4,3,2,1].map(l=><tr key={l}><th scope="row">{ar(l)}</th>{[1,2,3,4,5].map(i=>{
@@ -169,11 +187,12 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
     <div className={s.axisCenter}>الأثر · من ١ إلى ٥ باتجاه اليسار</div>
     <div className={s.legend}>{levels.map(level=><span className={color(level)} key={level}>{level}</span>)}</div>
     <footer><span>على الخريطة {ar(rated)} من {ar(active.length)} مخاطر فعلية</span><button type="button" onClick={()=>select(`pending:${method}:${stage}`)}>غير مقيّمة · {ar(pool.length-rated)}</button>{legacy>0&&<button type="button" onClick={()=>select("legacy")}>تقييم سابق · {ar(legacy)}</button>}</footer></section>
-    <section className={s.panel}><header><h2>{accept?"مخاطر تحتاج قراري":"مخاطر تحتاج متابعة القرار"}</h2><b className={s.count}>{ar(decisionQueue.length)}</b></header><div className={s.switcher}><button type="button" aria-pressed={queueMode==="decision"} onClick={()=>{setQueueMode("decision");setAll(false)}}>قرارات وتصعيد ({ar(decisionQueue.length)})</button><button type="button" aria-pressed={queueMode==="followup"} onClick={()=>{setQueueMode("followup");setAll(false)}}>متابعة تشغيلية ({ar(followupQueue.length)})</button></div>
-    {!visibleQueue.length&&<p className={s.empty}>لا توجد حالات مستحقة ضمن السجلات المتاحة.</p>}
+    <section className={s.panel}><header><h2>{accept?"مخاطر تحتاج قراري":"مخاطر تحتاج متابعة القرار"}</h2><b className={s.count}>{ar(decisionQueue.length)}</b></header><div className={s.switcher}><button type="button" aria-pressed={queueMode==="decision"} onClick={()=>{setQueueMode("decision");setAll(false)}}>قرارات وتصعيد ({ar(decisionQueue.length)} مخاطر{externalReady? ` · ${ar(serviceDecisions.length)} خدمات`:""})</button><button type="button" aria-pressed={queueMode==="followup"} onClick={()=>{setQueueMode("followup");setAll(false)}}>متابعة تشغيلية ({ar(followupQueue.length)} مخاطر{externalReady? ` · ${ar(serviceFollowup.length)} خدمات`:""})</button></div>
+    {!visibleQueue.length&&!serviceQueue.length&&<p className={s.empty}>لا توجد حالات مستحقة ضمن السجلات المتاحة.</p>}
     {(all?visibleQueue:visibleQueue.slice(0,4)).map(({r,reasons,score})=><article className={s.item} key={r.id}><button type="button" aria-expanded={expanded===r.id} onClick={()=>setExpanded(expanded===r.id?null:r.id)}><span className={s.itemTitle}><b>{riskTitle(r)}</b><em className={color(score?.level??"")}>{score?`${score.level} · ${ar(score.score!)}`:"غير مقيّم"}</em></span><small>{r.risk_method!==NFCRM_RISK?"تقييم سابق":approvedStage(r,"residual")?"المتبقي":"الكامن"} · {department(r)} · <bdi>{r.risk_code}</bdi></small><span>{reasons.join(" · ")}</span><small>المالك: {r.risk_owner||"غير مسجل"} · الموعد: {formatRiyadhDate(r.next_review_date??r.action_due_date)}</small></button>
       {expanded===r.id&&<div><RiskSummary row={r}/><button type="button" onClick={()=>open(r.id)}>فتح السجل الكامل</button>{manage&&accept&&readyToAccept(r)&&r.decision_requested_at&&<button type="button" onClick={()=>recordAcceptance(r.id)}>توثيق قرار القبول</button>}</div>}</article>)}
-    {visibleQueue.length>4&&<button className={s.more} type="button" onClick={()=>setAll(!all)}>{all?"عرض أقل":`عرض جميع الحالات (${visibleQueue.length})`}</button>}
+    {serviceQueue.length>0&&<div className={s.serviceQueue}><strong>إجراءات تقييم الخدمات الخارجية</strong>{(all?serviceQueue:serviceQueue.slice(0,4)).map(r=><Link key={r.id} href={`/risks?view=third-parties&service=${r.id}`}><span><b>{r.service}</b><small>{r.name} · {r.state} · {r.owner}</small></span><span>{[r.decision?"بانتظار القرار":null,r.timingGap?"فجوة توقيت":null,r.high?"متبقي مرتفع":null,r.overdue?"مستحقة":null,r.pendingEvidence?"أدلة ناقصة":null,r.unmapped?"ربط بالسجل مطلوب":null,r.actionCount?"معالجات مفتوحة":null].filter(Boolean).join(" · ")||"يحتاج تقييمًا"}</span></Link>)}</div>}
+    {(visibleQueue.length>4||serviceQueue.length>4)&&<button className={s.more} type="button" onClick={()=>setAll(!all)}>{all?"عرض أقل":`عرض جميع الحالات`}</button>}
     <footer><button type="button" onClick={()=>select("decision-pending")}>طلبات اعتماد · {ar(keyCount("decision-pending"))}</button><button type="button" onClick={()=>select("periodic-review")}>مراجعات دورية · {ar(keyCount("periodic-review"))}</button><button type="button" onClick={()=>select("review")}>مراجعات قبول · {ar(keyCount("review"))}</button></footer></section></div>
     <details className={s.analyticsDetails} open={false}><summary>المتابعة والتحليلات ومؤشرات المخاطر</summary><div className={s.analytics}>
       <section className={s.panel}><header><h2>اتجاه المخاطر</h2><span>٦ أشهر</span></header>

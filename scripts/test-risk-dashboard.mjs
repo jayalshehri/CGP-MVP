@@ -42,3 +42,15 @@ assert(!m({...base,assessment_trigger:"technical_project",source_project_id:42},
 assert(m({...base,decision_requested_at:"2026-12-15T01:00:00Z"},"decision-pending",day));
 assert(!m({...test,next_review_date:day},"periodic-review",day));
 console.log("PASS governance: review, linked-source completeness, decision request, test isolation and empty actual data");
+
+const sampleService={id:77,name:"Actual service provider",service:"Actual service",is_test:false,service_stage:"pre_contract",history:[]};
+const fakeService={...sampleService,id:78,name:"Test provider excluded",is_test:true};
+const endedService={...sampleService,id:79,name:"Ended provider excluded",service_stage:"ended"};
+const merged=renderToStaticMarkup(React.createElement(Dashboard,{rows:[{...base,assessment_trigger:"third_party",source_service_id:77},test],selected:"",day,manage:true,accept:true,select(){},open(){},recordAcceptance(){},appetite,external:{state:"ready",services:[sampleService,fakeService,endedService]}}));
+assert.equal((merged.match(/aria-label="احتمالية/g)||[]).length,25);
+assert(merged.includes("مؤشرات الأطراف الخارجية"));
+assert(merged.includes("مخاطر الأطراف الخارجية النشطة المسجلة"));
+assert(merged.includes("سيناريوهات تقييم غير مرتبطة بالسجل"));
+assert(merged.includes("الخريطة تعرض المخاطر المقيّدة في السجل الموحد فقط"));
+assert(!merged.includes("Test provider excluded")&&!merged.includes("Ended provider excluded"));
+console.log("PASS unified risk workspace: exactly one matrix, external indicators, excluded test and ended services");

@@ -13,6 +13,11 @@ import { downloadRiskRegister } from "@/lib/risk-register-export";
 import { hasFreshResidual, registerRiskLevel, riskLevelKey, riskMethodLabel, riskOverrideLabels, riskScopes, riskTreatments, type RiskStage } from "@/lib/risk-register";
 import style from "./risk.module.css";
 import RiskSteps from "./RiskSteps";
+import RiskWorkspaceNav,{type WorkspaceView} from "./RiskWorkspaceNav";
+import RiskMethodology from "./RiskMethodology";
+import ThirdPartyRegister from "@/app/third-parties/ThirdPartyRegister";
+import { useExternalPortfolio } from "./useExternalPortfolio";
+import { assessmentRiskIds } from "@/lib/tprm-portfolio";
 import { CIAFields, readCIA, ciaText, SourceFields, ReviewFields, RiskActions, useRiskSources, type RiskAction, type RiskGovernance } from "./GovernanceFields";
 import Dashboard, { assessmentTriggers, mandatoryTrigger, department, outsideAppetite, currentStage, dashboardLabel, matchesDashboard, type DashboardRisk, type Appetite, type TrendPoint } from "./Dashboard";
 
@@ -60,9 +65,16 @@ function rowAction(r:Risk,appetite:Appetite|null):RowAction{
   return {...step,owner};
 }
 export default function RisksPage(){
-  return <Suspense fallback={<p role="status">جارٍ تحميل سجل المخاطر…</p>}><RiskRegister/></Suspense>;
+  return <Suspense fallback={<p role="status">جارٍ تحميل سجل المخاطر…</p>}><RiskWorkspace/></Suspense>;
 }
-function RiskRegister(){
+function RiskWorkspace(){
+  const params=useSearchParams();
+  const requested=params.get("view"),serviceId=recordId(params.get("service")),filter=params.get("filter")??"";
+  const view:WorkspaceView=requested==="third-parties"||requested==="methodology"||requested==="register"?requested:
+    params.has("risk")||params.has("asset")||params.has("saved")||params.has("service")||params.has("filter")?"register":"overview";
+  return view==="third-parties"?<ThirdPartyRegister key={`${serviceId}|${filter}`} serviceId={serviceId} filter={filter}/>:<RiskRegister key={view} view={view}/>;
+}
+function RiskRegister({view}:{view:WorkspaceView}){
   const params=useSearchParams();
   const router=useRouter();
   const savedId=recordId(params.get("saved"));
@@ -76,6 +88,11 @@ function RiskRegister(){
   const [stage,setStage]=useState<RiskStage>("inherent");
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const now=riyadhIsoDate();
+  const serviceId=recordId(params.get("service"));
+  const canViewExternal=["admin","cyber_director"].includes(register.role);
+  const external=useExternalPortfolio(canViewExternal&&!register.error&&(view==="overview"||!!serviceId||view==="register"),now,register.rows);
+  const relatedService=external.services.find(s=>s.id===serviceId);
+  const relatedIds=new Set(relatedService?assessmentRiskIds(relatedService):[]);
   const [appetite,setAppetite]=useState<Appetite|null>(null);
   const [appetiteState,setAppetiteState]=useState<"loading"|"ready"|"error">("loading");
   const [trend,setTrend]=useState<TrendPoint[]>([]);
@@ -113,7 +130,7 @@ function RiskRegister(){
     }catch{setError("تعذّر تسجيل الاعتماد. تحقق من الصلاحية والمرجع والتاريخ.");}finally{setBusy(false);}
   }
   const overdue=(r:Risk)=>isRiskTreatmentOverdue(r,now);
-  const rows=register.rows.filter(r=>(!riskId||r.id===riskId)&&(!assetId||r.asset_id===assetId)).sort((a,b)=>
+  const rows=register.rows.filter(r=>(!riskId||r.id===riskId)&&(!assetId||r.asset_id===assetId)&&(!serviceId||r.source_service_id===serviceId||relatedIds.has(r.id)&&r.is_test===relatedService?.is_test)).sort((a,b)=>
     Number(overdue(b))-Number(overdue(a))|| (registerRiskLevel(b).score??0)-(registerRiskLevel(a).score??0)||a.id-b.id);
   const chosen=register.rows.find(r=>r.id===selection);
   const mode = requestedMode==="treatment" && chosen && (!register.manage || chosen.risk_status==="closed" || chosen.risk_status==="accepted" || !chosen.inherent_score || chosen.risk_method!==NFCRM_RISK) ? "details" : requestedMode;
@@ -122,6 +139,7 @@ function RiskRegister(){
   const start=(next:Mode,id=selection,assessment:RiskStage="inherent")=>{setMode(next);setSelection(id);setStage(assessment);setError("");};
   const dismiss=()=>{setMode(null);setSelection(null);setError("");};
   const allowAccept=register.role==="admin";
+  const chosenServices=chosen?external.services.filter(s=>s.is_test===chosen.is_test&&(s.id===chosen.source_service_id||assessmentRiskIds(s).includes(chosen.id))):[];
   const chosenActions=actions.filter(a=>a.risk_id===chosen?.id);
   function deletionError(reason:unknown){
     const message=reason&&typeof reason==="object"&&"message" in reason?String(reason.message):"";
@@ -220,30 +238,32 @@ function RiskRegister(){
       setError(msg.includes("risk_actions_pending")?"أكمل التحقق من إجراءات المعالجة أولًا.":msg.includes("risk_approval_authority")?"أكمل طلب القبول واسم صاحب الصلاحية وتاريخ الاعتماد.":msg.includes("risk_appetite_missing")?"لم يُسجّل مستوى قبول معتمد بعد.":msg.includes("risk_appetite_exceeded")?"الخطر المتبقي خارج المستوى المعتمد. يلزم معالجة إضافية أو توثيق القبول.":errorMessage(e));}finally{setBusy(false);}
   }
   const exportRows=(r:Risk[],scope:string)=>downloadRiskRegister(`CGP-Risk-${now}.xlsx`,r,scope,now,actionError?[]:actions);
-  return <RegisterScreen key={`${riskId??""}|${assetId??""}|${focus??""}|${savedRow?.is_test||!!(riskId&&rows[0]?.is_test)}`} title="مخاطر الأمن السيبراني"
-    rows={rows} defaultScope={r=>!r.is_test} initialAlternateScope={!!(savedRow?.is_test||riskId&&rows[0]?.is_test)} defaultScopeLabel="المخاطر الفعلية" alternateScopeLabel="بيانات الاختبار" loading={register.loading} error={register.error} reload={register.reload} notice={notice || (savedRow ? `تم حفظ الخطر ${savedRow.risk_code}.` : "")}
-    dashboard={{match:(r,k)=>matchesDashboard(r,k,now,appetite),label:dashboardLabel,render:(list,key,select)=>
+  return <RegisterScreen key={`${view}|${riskId??""}|${assetId??""}|${serviceId??""}|${focus??""}|${savedRow?.is_test||!!((riskId||serviceId)&&rows[0]?.is_test)||!!relatedService?.is_test}`} title={view==="overview"?"إدارة المخاطر السيبرانية":view==="methodology"?"منهجية إدارة المخاطر":"سجل المخاطر الموحد"} contentOnly={view==="methodology"&&!register.error&&!register.loading}
+    rows={rows} defaultScope={r=>!r.is_test} initialAlternateScope={!!(savedRow?.is_test||(riskId||serviceId)&&rows[0]?.is_test||relatedService?.is_test)} defaultScopeLabel="المخاطر الفعلية" alternateScopeLabel="بيانات الاختبار" loading={register.loading} error={register.error} reload={register.reload} notice={notice || (savedRow ? `تم حفظ الخطر ${savedRow.risk_code}.` : "")}
+    dashboard={view==="overview"?{match:(r,k)=>matchesDashboard(r,k,now,appetite),label:dashboardLabel,render:(list,key,select)=>
       <Dashboard rows={list} day={now} selected={key} select={value=>{select(value)}} open={id=>start("details",id)}
         manage={register.manage} accept={allowAccept} recordAcceptance={id=>start("accept",id)}
-        appetite={appetite} appetiteLoading={appetiteState==="loading"} appetiteError={appetiteState==="error"} configure={allowAccept?()=>start("appetite",null):undefined} trend={trend} trendError={trendError} sources={sources} actions={actions} actionError={actionError}/>}}
+        appetite={appetite} appetiteLoading={appetiteState==="loading"} appetiteError={appetiteState==="error"} configure={allowAccept?()=>start("appetite",null):undefined} trend={trend} trendError={trendError} sources={sources} actions={actions} actionError={actionError} external={canViewExternal?external:undefined}/>}:undefined}
     section="مركز إدارة المخاطر السيبرانية"
-    initialQuick={focus==="critical"||focus==="overdue"||focus==="review"?focus:"all"}
-    add={register.manage?{label:"تسجيل خطر",run:()=>router.push(assetId?`/risks/new?asset=${assetId}`:"/risks/new")}:undefined}
-    secondary={!register.loading&&!register.error&&<><button className={ui.secondary} onClick={()=>start("matrix",null)}>تحليل تفصيلي</button>{allowAccept&&<button className={ui.secondary} onClick={()=>{start("trash",null);void loadTrash(0)}}>السجلات المحذوفة</button>}</>}
+    initialQuick={focus==="critical"||focus==="overdue"||focus==="review"||focus==="external"?focus:"all"}
+    add={view!=="methodology"&&register.manage?{label:"تسجيل خطر",run:()=>router.push(serviceId?`/risks/new?service=${serviceId}`:assetId?`/risks/new?asset=${assetId}`:"/risks/new")}:undefined}
+    secondary={view!=="methodology"&&!register.loading&&!register.error&&<><button className={ui.secondary} onClick={()=>start("matrix",null)}>تحليل تفصيلي</button>{allowAccept&&<button className={ui.secondary} onClick={()=>{start("trash",null);void loadTrash(0)}}>السجلات المحذوفة</button>}</>}
     tools={filtered=><details className={style.export}><summary className={ui.secondary}>تصدير Excel</summary><div>
       <button className={ui.secondary} disabled={!filtered.length} onClick={()=>exportRows(filtered,"نتائج البحث والتصفية")}>نتائج البحث ({filtered.length})</button>
       <button className={ui.secondary} disabled={!register.rows.some(r=>!r.is_test)} onClick={()=>exportRows(register.rows.filter(r=>!r.is_test),"السجل الفعلي الكامل")}>السجل الفعلي ({register.rows.filter(r=>!r.is_test).length})</button>
       </div></details>}
-    context={(riskId||assetId)?<p className={ui.context}>{riskId?"الخطر المرتبط بالتنبيه":`مخاطر الأصل ${asset(assetId)?.name_ar??""}`} · <Link href="/risks">عرض السجل الكامل</Link></p>:undefined}
+    context={<><RiskWorkspaceNav active={view} showExternal={canViewExternal||register.loading}/>{view==="methodology"&&!register.loading&&!register.error&&<RiskMethodology appetite={appetite} state={appetiteState} configure={allowAccept?()=>start("appetite",null):undefined}/>}
+       {(riskId||assetId||serviceId)&&<p className={ui.context}>{riskId?"الخطر المرتبط":serviceId?`مخاطر الخدمة · ${relatedService?.service??sources.services.find(s=>s.id===serviceId)?.service??serviceId}`:`مخاطر الأصل ${asset(assetId)?.name_ar??""}`} · <Link href="/risks?view=register">عرض السجل الكامل</Link>{serviceId&&<> · <Link href={`/risks?view=third-parties&service=${serviceId}`}>فتح تقييم الخدمة</Link></>}</p>}
+       {serviceId&&canViewExternal&&external.state!=="ready"&&<p className={ui.note}>{external.state==="loading"?"جارٍ تحميل ارتباطات التقييم…":"لم تكتمل قراءة ارتباطات التقييم؛ تظهر المخاطر المرتبطة مباشرة فقط."}</p>}</>}
     followUp={[
       {key:"treatment-missing",label:"بانتظار خطة المعالجة",match:r=>!r.is_test&&riskNeedsAction(r)&&r.inherent_score!==null&&!hasTreatment(r)},
       {key:"overdue",label:"معالجات متأخرة",match:r=>!r.is_test&&overdue(r)},
       {key:"review",label:"مراجعات مستحقة",match:r=>!r.is_test&&r.risk_status!=="closed"&&(!!r.next_review_date&&r.next_review_date<=now||r.risk_status==="accepted"&&!!r.decision_review_date&&r.decision_review_date<=now)}
     ]}
-    quick={[{key:focus==="critical"?"critical":"priority",label:focus==="critical"?"حرجة ومفتوحة" :"مرتفع فأعلى · أحدث تقييم",match:r=>!r.is_test&&r.risk_method===NFCRM_RISK&&riskNeedsAction(r)&&(focus==="critical"?["كارثي","حرج"]:["مرتفع","كارثي","حرج"]).includes(riskLevelKey(r))},
+    quick={[{key:"external",label:"مخاطر الأطراف الخارجية النشطة",match:r=>!r.is_test&&r.risk_status!=="closed"&&(r.assessment_trigger==="third_party"||!!r.source_service_id||external.services.some(s=>!s.is_test&&s.service_stage!=="ended"&&assessmentRiskIds(s).includes(r.id)))},{key:focus==="critical"?"critical":"priority",label:focus==="critical"?"حرجة ومفتوحة" :"مرتفع فأعلى · أحدث تقييم",match:r=>!r.is_test&&r.risk_method===NFCRM_RISK&&riskNeedsAction(r)&&(focus==="critical"?["كارثي","حرج"]:["مرتفع","كارثي","حرج"]).includes(riskLevelKey(r))},
       {key:"missing",label:"بانتظار التقييم الكامن",match:r=>!r.is_test&&needs(r)},{key:"reassessment",label:"تحتاج إعادة تقييم",match:r=>!r.is_test&&r.risk_method!==NFCRM_RISK&&riskNeedsAction(r)}]}
     filters={[{label:"الإدارة المسؤولة",options:optionsFrom(rows,department),value:department},{label:"مصدر التقييم",options:opts(assessmentTriggers),value:r=>r.assessment_trigger??""},{label:"الحالة",options:opts(states),value:r=>r.risk_status},{label:"نطاق الخطر",options:opts(riskScopes),value:r=>r.risk_scope},{label:"مالك الخطر",options:optionsFrom(rows,r=>r.risk_owner),value:r=>r.risk_owner},{label:"أحدث مستوى مسجّل",options:optionsFrom(rows,riskLevelKey),value:riskLevelKey}]}
-    searchHint="عنوان الخطر أو رقمه أو إدارته" searchText={r=>[r.risk_title,r.risk_code,r.risk_description,r.risk_owner,department(r),r.trigger_reference,asset(r.asset_id)?.name_ar].join(" ")}
+    searchHint="عنوان الخطر أو رقمه أو إدارته" searchText={r=>[r.risk_title,r.risk_code,r.risk_description,r.risk_owner,department(r),r.trigger_reference,sources.services.find(s=>s.id===r.source_service_id)?.service,asset(r.asset_id)?.name_ar].join(" ")}
     columns={[
       {label:"الخطر",view:r=><><Entry title={title(r)} code={r.risk_code} open={()=>start("details",r.id)}/><small className={ui.small}>{state(r)} · {department(r)} · {r.risk_owner}</small>{r.is_test&&<Badge value="اختباري" tone="warn"/>}{r.risk_method!==NFCRM_RISK&&<Badge value="تقييم سابق" tone="warn"/>}{allowAccept&&<button type="button" className={style.deleteLink} onClick={()=>start("delete",r.id)} aria-label={"حذف الخطر "+title(r)}>حذف</button>}</>},
       {label:"الخطر الكامن",view:r=><Level row={r} stage="inherent"/>},
@@ -304,7 +324,7 @@ function RiskRegister(){
       <div className={style.topline}><strong>مالك الخطر</strong><span>{chosen.risk_owner}</span><strong>الموعد القادم</strong><DateCell value={due(chosen)} late={overdue(chosen)}/></div>
       <Group label="١. الخطر الكامن" open><Facts entries={[
         ["درجة الخطر الكامن",<Level key="inherent" row={chosen} stage="inherent"/>],
-        ["النطاق",riskScopes[chosen.risk_scope]],["الإدارة المسؤولة",department(chosen)],["مصدر التقييم",chosen.assessment_trigger?assessmentTriggers[chosen.assessment_trigger]:"غير محدد"],["مرجع التقييم",chosen.trigger_reference],["الأصل",asset(chosen.asset_id)?.name_ar??null],["نطاق التأثر",chosen.asset_scope_note],["المشروع المرتبط",sources.projects.find(p=>p.id===chosen.source_project_id)?.name_ar],["الخدمة المرتبطة",sources.services.find(p=>p.id===chosen.source_service_id)?.service],["مراجعة دورية قادمة",formatRiyadhDate(chosen.next_review_date??null)],["أساس المراجعة",chosen.review_basis],["تحليل CIA",ciaText(chosen.inherent_cia)],["مبرر الاحتمالية",chosen.likelihood_basis],["الثغرة / المرجع",chosen.vulnerability_reference],["الضوابط الحالية",chosen.existing_controls],
+        ["النطاق",riskScopes[chosen.risk_scope]],["الإدارة المسؤولة",department(chosen)],["مصدر التقييم",chosen.assessment_trigger?assessmentTriggers[chosen.assessment_trigger]:"غير محدد"],["مرجع التقييم",chosen.trigger_reference],["الأصل",asset(chosen.asset_id)?.name_ar??null],["نطاق التأثر",chosen.asset_scope_note],["المشروع المرتبط",sources.projects.find(p=>p.id===chosen.source_project_id)?.name_ar],["الخدمة المرتبطة",chosenServices.length?<span>{chosenServices.map(s=><Link key={s.id} href={`/risks?view=third-parties&service=${s.id}`}>{s.name} · {s.service} </Link>)}</span>:chosen.source_service_id?<Link href={`/risks?view=third-parties&service=${chosen.source_service_id}`}>{sources.services.find(p=>p.id===chosen.source_service_id)?.service??"فتح الخدمة"}</Link>:null],["مراجعة دورية قادمة",formatRiyadhDate(chosen.next_review_date??null)],["أساس المراجعة",chosen.review_basis],["تحليل CIA",ciaText(chosen.inherent_cia)],["مبرر الاحتمالية",chosen.likelihood_basis],["الثغرة / المرجع",chosen.vulnerability_reference],["الضوابط الحالية",chosen.existing_controls],
         ["تاريخ التحديد",formatRiyadhDate(chosen.identification_date)],["تاريخ تحليل الخطر",formatRiyadhDate(chosen.assessment_date)],
         ["السبب",chosen.risk_cause],["التهديد",chosen.threat],["التحليل والعواقب",chosen.risk_analysis],
         ["التصنيف المعدّل (ملاحظة موثقة)",chosen.inherent_override?riskOverrideLabels[chosen.inherent_override]:null],["مبرر مراجعة التصنيف",chosen.inherent_override_reason],
