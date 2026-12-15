@@ -9,7 +9,7 @@ export const teamName=(p:Project)=>p.other||teams[p.team||'none']||teams.none;
 export const states=["قيد التنفيذ","مكتملة","متأخرة","لم تبدأ","متوقفة"];
 export const taskStates=["لم تبدأ","قيد التنفيذ","مكتملة"];
 export const phases=["التخطيط","إعداد الكراسة","الطرح والمنافسة","الترسية والتعاقد","التنفيذ","الاختبارات والاستلام","الإغلاق"];
-export const colors=["#168aba","#16ae91","#d54a5d","#7469cd","#c2822a"];
+export const colors=["#168aba","#16ae91","#d54a5d","#738398","#c2822a"];
 export const review=(p:Project)=>p.phase==="submitted"?"بانتظار المراجعة":p.phase==="approved"?"متابعة التنفيذ":p.phase==="skipped"?"لا تنطبق":p.phase?"مسودة":"المراجعة الأمنية";
 export function status(p:Project){
  if(p.status==="completed")return 1;

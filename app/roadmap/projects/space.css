@@ -140,6 +140,8 @@
 .cp-space .card strong{font-size:1rem}
 .cp-space .card strong bdi{color:#778aa9;font-size:.82rem}
 .cp-space .pill{display:inline-flex;align-items:center;gap:6px;border-radius:20px;background:color-mix(in srgb,var(--c) 10%,white);color:color-mix(in srgb,var(--c) 73%,#112640);padding:3px 10px;font-size:.81rem;white-space:nowrap;font-weight:600}
+.cp-space .pill[data-status="completed"]{color:#14634e}
+.cp-space .pill[data-status="on_hold"]{color:#795015}
 .cp-space .pill .dot{width:7px;height:7px}
 .cp-space .foot{border-top:1px solid var(--line);padding-top:13px;font-size:.845rem;font-weight:400;color:var(--muted)}
 .cp-space .foot .ic{width:16px}
