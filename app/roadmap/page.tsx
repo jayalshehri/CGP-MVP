@@ -196,7 +196,7 @@ function ProjectRegisterContent() {
   if (!loading && !error && (role==="cybersecurity_team"||role==="control_owner")){
     const project = params.get("requirements");
     if(project && /^[1-9][0-9]{0,14}$/.test(project))
-      return <main className="roadmap-page" dir="rtl"><Link href="/roadmap">العودة إلى المشاريع</Link><Live key={project} id={Number(project)} staff/></main>;
+      return <main className="roadmap-page" dir="rtl"><Link href={params.get("from")==="projects"?"/roadmap/projects":"/roadmap"}>العودة إلى المشاريع</Link><Live key={project} id={Number(project)} staff/></main>;
     return <StaffList/>;
   }
   if (loading) {
@@ -228,7 +228,7 @@ function ProjectRegisterContent() {
               <td role="cell" data-label="السنة والأولوية">{project.portfolio_priority && project.execution_year ? <span className={styles.phase}><bdi>{executionYearLabels[project.execution_year]}</bdi><bdi className={`register-priority ${project.portfolio_priority}`}>{project.portfolio_priority}</bdi></span> : "بلا أولوية"}</td>
               <td role="cell" data-label="الحالة"><span className={`roadmap-status ${project.status}`}>{statusText[project.status]}</span></td>
               <td role="cell" data-label="التقدم"><span className={styles.progress}><bdi>{Number(project.progress_percent)}%</bdi><progress max={100} value={Number(project.progress_percent)} aria-label={`تقدم ${project.name_ar}`} /></span></td>
-              {canManage && <td role="cell" data-label="إجراءات"><ProjectActions project={project} edit={()=>openProject(project)} reload={async msg=>{setMessage(msg);await load()}}/></td>}
+              {canManage && <td role="cell" data-label="إجراءات"><ProjectActions project={{...project,locked:project.mapping_reference_count>0}} edit={()=>openProject(project)} reload={async msg=>{setMessage(msg);await load()}}/></td>}
             </tr>;
           })}</tbody>
         </table></div> : <div className={styles.empty}>لا توجد مشاريع تطابق الفلاتر الحالية.</div>)}
