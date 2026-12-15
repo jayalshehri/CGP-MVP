@@ -435,7 +435,7 @@ function ProjectDetailContent({ id }: { id: string }) {
                 <dl className={`project-facts ${styles.facts}`}>
                   <div><dt>الأولوية وسنة التنفيذ</dt><dd>{project.portfolio_priority && project.execution_year ? <><bdi>{project.portfolio_priority}</bdi> · {executionYearLabels[project.execution_year]}</> : "غير محددة"}</dd></div>
                   <div><dt>الجهة المالكة</dt><dd>{ownerText(project)}</dd></div>
-                  <div><dt>مدة المشروع</dt><dd>{formatDuration(project.duration_value, project.duration_unit)}</dd></div>
+                  <div><dt>المدة التقديرية</dt><dd>{formatDuration(project.duration_value, project.duration_unit)}</dd></div>
                   {project.work_type && <div><dt>نوع العمل</dt><dd>{workTypeLabels[project.work_type]}</dd></div>}
                   {project.archived_at && project.archive_reason && <div><dt>سبب الأرشفة</dt><dd>{project.archive_reason}</dd></div>}
                 </dl>

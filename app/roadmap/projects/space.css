@@ -401,3 +401,31 @@
   .cp-space header .tools { margin-inline-start: auto; }
   .cp-space header .avatar { display: none; }
 }
+
+/* Portfolio follow-up */
+.cp-space .coverage,.cp-space .report-intro{margin-bottom:var(--gap);padding:14px 18px}
+.cp-space .coverage strong{font-size:.9rem;color:#78521b}
+.cp-space .project-state{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
+.cp-space .report-intro p{margin-top:9px}
+.cp-space .report-intro bdi{color:var(--muted)}
+.cp-space .report-intro + .cash strong{margin-top:9px}
+.cp-space .board.three:has(>div:nth-child(4)){grid-template-columns:repeat(4,minmax(220px,1fr))}
+.cp-space .fields .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cp-space .fields .pair select{min-width:0}
+.cp-space .fields label small{line-height:1.5}
+.cp-space .fields .link{height:auto}
+.cp-space footer button{color:#fff}
+.cp-space .scroll table .projectBtn{white-space:normal;min-width:165px;text-align:right}
+.cp-space .scroll table td{min-width:0;padding:12px}
+.cp-space .scroll table th{padding:12px}
+.cp-space .scroll table td .prog{min-width:80px}
+@media(max-width:750px){
+ .cp-space .scroll table:has(button[aria-label^="تحديث سريع"]) :is(th,td):last-child{
+  position:sticky;left:0;background:white;border-right:1px solid var(--line);z-index:1;padding:6px
+ }
+ .cp-space .scroll table td .outline{padding:8px;font-size:.8rem}
+ .cp-space .scroll table td .outline svg{display:none}
+ .cp-space .coverage{gap:8px;padding:12px}
+}
+@media(max-width:410px){.cp-space .fields .pair{grid-template-columns:1fr}}
+@media print{.cp-space .toolbar,.cp-space .heading .row{display:none}.cp-space .scroll table .projectBtn{min-width:0}.cp-space .scroll table td,.cp-space .scroll table th{padding:5px}}

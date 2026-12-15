@@ -95,6 +95,7 @@ export function portfolioHref(origin: PortfolioOrigin, params: Params) {
 }
 
 export function projectReturn(params: Params) {
+  if (params.get("from") === "projects") return {href:"/roadmap/projects",label:"المشاريع السيبرانية"};
   const origin = projectOrigin(params);
   return { href: url(origins[origin].path, originParams(params, origin)), label: origins[origin].label };
 }
