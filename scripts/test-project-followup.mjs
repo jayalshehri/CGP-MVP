@@ -1,0 +1,66 @@
+// Run from the repository root. No network or database access.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import ts from "typescript";
+import React from "react";
+import {renderToStaticMarkup} from "react-dom/server";
+const require=createRequire(import.meta.url);
+const modules=new Map();
+function load(name) {
+ if(name.endsWith(".css"))return {};
+ if(name==="lib/supabase")return {supabase:{}};
+ if(name==="react"||name==="react/jsx-runtime"||name.startsWith("next/"))return require(name);
+ if(modules.has(name))return modules.get(name);
+ const file=fs.existsSync(name+".tsx")?name+".tsx":name+".ts";
+ const out={};
+ modules.set(name,out);
+ const source=ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
+ Function("require","exports",source)(p=>load(p.startsWith(".")?path.join(path.dirname(file),p):p.replace(/^@\//,"")),out);
+ return out;
+}
+const m=load("app/roadmap/projects/model");
+const {Stats,Chip,ExecutiveReport,Table}=load("app/roadmap/projects/panels");
+const {Form}=load("app/roadmap/projects/forms");
+const {ProjectActions}=load("app/roadmap/_requirements/ProjectActions");
+const {projectReturn}=load("lib/strategy-navigation");
+const render=(component,props)=>renderToStaticMarkup(React.createElement(component,props));
+const p={id:1,code:"QA",name:"Sample",team:"it",duration:1,unit:"month",status:"planned",percent:0,start:null,end:null,budget:null,paid:null,committed:null,tasks:[],risks:[]};
+const held={...p,id:2,status:"on_hold",start:"2001-01-01",end:"2001-01-31",percent:15};
+const done={...held,id:3,status:"completed",percent:100};
+assert.equal(m.status(held),4);
+assert(m.matchesStatus(held,2)&&m.matchesStatus(held,4));
+assert(!m.overdue(done)&&!m.overdue(p));
+assert(m.matchesStatus(p,5)&&m.matchesStatus(p,6)&&m.matchesStatus(p,7));
+assert.equal(m.proposedEnd("2028-02-01",p),"2028-02-29");
+assert.equal(m.proposedEnd("2027-01-31",p),"2027-02-28");
+assert.equal(m.proposedEnd("2027-01-01",{...p,unit:"day"}),"2027-01-01");
+assert.equal(m.proposedEnd("2027-12-01",{...p,duration:3}),"2028-02-29");
+assert.equal(m.proposedEnd("",p),"");
+assert.equal(m.totals([p]).available,null);
+const costs={...p,budget:100,paid:30,committed:70};
+assert.equal(m.totals([p,costs]).available,30);
+assert.match(m.csv([costs],true),/المتاح للتعاقد/);
+assert.match(m.csv([costs],true),/"70","30","30"/);
+assert.notEqual(m.csv([costs]),m.csv([costs],true));
+assert(m.csv([{...p,name:"=1+1"}]).includes("'=1+1"));
+assert.match(render(Stats,{rows:[p]}),/لا يمكن حساب التأخير/);
+const stats=render(Stats,{rows:[p,held,done]});
+assert.match(stats,/متوقفة<strong>1/);
+assert.match(stats,/متأخرة · 1 من 1/);
+assert.match(render(Chip,{p:held}),/متوقفة.*متأخر/);
+assert.match(render(ExecutiveReport,{rows:[held]}),/تجاوز الموعد/);
+assert.match(render(Table,{rows:[p],quick:()=>{}}),/تحديث سريع/);
+assert.doesNotMatch(render(Table,{rows:[p]}),/تحديث سريع/);
+assert.doesNotMatch(render(ProjectActions,{project:{locked:true}}),/حذف المشروع/);
+assert.match(render(ProjectActions,{project:{locked:false}}),/حذف المشروع/);
+const quick=render(Form,{value:{op:"quick",p},rows:[p]});
+for(const k of ["owner","start","end","status","percent","team","priority"])assert(quick.includes('name="'+k+'"'));
+for(const op of ["task","risk"]){
+ const markup=render(Form,{value:{op,p},rows:[p]});
+ assert.match(markup,/name="assignee"/);assert.match(markup,/name="due"/);
+}
+assert.equal(projectReturn(new URLSearchParams("from=projects")).href,"/roadmap/projects");
+assert.equal(projectReturn(new URLSearchParams("from=invalid")).href,"/roadmap");
+console.log("PASS portfolio status, scheduling, exports, assignment forms, linked record protection and return paths");
