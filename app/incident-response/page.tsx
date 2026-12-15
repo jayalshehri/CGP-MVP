@@ -1,11 +1,30 @@
 "use client";
 
-import Link from "next/link";
+import { downloadPdf } from "@/components/operations/downloadPdf";
+import PlanSummary from "@/components/operations/PlanSummary";
+import {
+  PlanControls,
+  readControls,
+} from "@/components/operations/PlanControls";
+import {
+  dependencies,
+  type Requirement,
+} from "@/components/operations/controls";
+import ui from "@/components/operations/plans.module.css";
+import { formatRiyadhDate, riyadhIsoDate } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { requireProfile, type UserRole } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { eccImplementationGuideUrl } from "@/lib/ecc-strategy-example";
-import { mapping, sections, stages, template, type Body, type Plan } from "./plan";
+
+import {
+  mapping,
+  guidance,
+  sections,
+  stages,
+  template,
+  type Body,
+  type Plan,
+} from "./plan";
 import {
   GuidedDrill,
   drillScenarios,
@@ -36,10 +55,20 @@ type Event = {
   note: string;
   created_at: string;
 };
-type Control = { id: number; control_code: string };
-const tabs = ["الخطة", "أدلة الاستجابة", "التمارين والتحسينات"] as const;
+const requirements: Requirement[] = mapping.map((m) => [
+  "ECC",
+  m.code,
+  m.title,
+  m.proof,
+]);
+const tabs = [
+  "الخطة",
+  "المراجعة والاعتماد",
+  "التمارين",
+  "الضوابط والأدلة",
+] as const;
 
-async function readWorkspace() {
+async function readWorkspace(readOnly = false) {
   const [plans, log, controls, drills] = await Promise.all([
     supabase
       .from("ir_plan_versions")
@@ -53,29 +82,24 @@ async function readWorkspace() {
         "id,version,revision,action,actor_name,note,created_at,ir_exercise_tasks(id,title,owner_name,due_date,closed_at,verification)",
       )
       .order("id", { ascending: false }),
-    supabase
-      .from("controls")
-      .select("id,control_code,frameworks!inner(code,is_active,version)")
-      .eq("frameworks.code", "ECC")
-      .eq("frameworks.version", "2-2024")
-      .eq("frameworks.is_active", true)
-      .in(
-        "control_code",
-        mapping.map((item) => item.code),
-      ),
+    readControls([...requirements, ...dependencies]),
     supabase
       .from("ir_drills")
-      .select("id,version,revision,participants,started_at,scenario,playbook,answers")
+      .select(
+        "id,version,revision,participants,started_at,scenario,playbook,answers",
+      )
       .is("event_id", null)
       .order("started_at", { ascending: false }),
   ]);
-  if (drills.error || plans.error || log.error || controls.error)
+  if (drills.error || plans.error || log.error)
     throw new Error("تعذر تحميل مساحة الاستجابة. أعد تحميل الصفحة.");
   return {
     drills: (drills.data ?? []) as Drill[],
-    plans: (plans.data ?? []) as Plan[],
+    plans: ((plans.data ?? []) as Plan[]).filter(
+      (p) => !readOnly || p.stage === "approved",
+    ),
     events: (log.data ?? []) as Event[],
-    controls: (controls.data ?? []) as Control[],
+    controls,
   };
 }
 
@@ -92,7 +116,12 @@ export default function IncidentResponse() {
     [date, setDate] = useState(""),
     [nextReview, setNextReview] = useState("");
   const [expandedDrill, setExpandedDrill] = useState("");
-  const [startKey, setStartKey] = useState<{ scenario: DrillScenario; version: number; revision: number; id: string }>();
+  const [startKey, setStartKey] = useState<{
+    scenario: DrillScenario;
+    version: number;
+    revision: number;
+    id: string;
+  }>();
   const [exercise, setExercise] = useState({
     day: "",
     people: "",
@@ -110,7 +139,7 @@ export default function IncidentResponse() {
         "cyber_director",
         "control_owner",
       ]);
-      const rows = await readWorkspace();
+      const rows = await readWorkspace(profile.role === "control_owner");
       if (!active) return;
       const section = new URLSearchParams(window.location.search).get(
         "section",
@@ -118,17 +147,17 @@ export default function IncidentResponse() {
       const approved = rows.plans.find((p) => p.stage === "approved");
       setRole(profile.role);
       setData(rows);
-      setSelected(
-        ((section ? approved : undefined) ?? rows.plans[0])?.version ?? 0,
-      );
-      if (section === "exercises") setTab(2);
+      setSelected((approved ?? rows.plans[0])?.version ?? 0);
+      if (section === "exercises" && profile.role !== "control_owner")
+        setTab(2);
       if (sections.some((s) => s.key === section)) {
-        if (section === "playbook") setTab(1);
-        requestAnimationFrame(() =>
-          document
-            .getElementById("ir-" + section)
-            ?.scrollIntoView({ block: "center" }),
-        );
+        requestAnimationFrame(() => {
+          const target = document.getElementById("ir-" + section);
+          if (target instanceof HTMLDetailsElement) {
+            target.open = true;
+            target.scrollIntoView({ block: "center" });
+          }
+        });
       }
     })().catch((e) => {
       if (active) setMessage(e.message);
@@ -147,6 +176,28 @@ export default function IncidentResponse() {
   const director = role === "cyber_director";
   const events = data?.events.filter((e) => e.version === plan?.version) ?? [];
   const body = editing ? draft : plan?.sections;
+  const member = role !== "control_owner";
+  const reports = events.filter((e) => e.action === "exercise");
+  const drills = data?.drills.filter((d) => d.version === plan?.version) ?? [];
+  const tasks = reports
+    .flatMap((e) => e.ir_exercise_tasks ?? [])
+    .filter((t) => !t.closed_at);
+  const today = riyadhIsoDate();
+  const overdue =
+    !!plan?.next_review &&
+    plan.next_review < today &&
+    activePlan?.version === plan.version;
+  const dirty =
+    editing && sections.some(({ key }) => draft[key] !== plan?.sections[key]);
+  useEffect(() => {
+    if (!dirty) return;
+    const protect = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [dirty]);
   async function apply(action: string, payload: object = {}) {
     if (busy) return;
     setBusy(true);
@@ -168,6 +219,7 @@ export default function IncidentResponse() {
       setData(updated);
       setSelected(updated.plans[0]?.version ?? 0);
       setEditing(false);
+      if (action === "create" || action === "return") setTab(0);
       setNote("");
       setReference("");
       setDate("");
@@ -216,9 +268,18 @@ export default function IncidentResponse() {
   };
   async function startDrill(scenario: DrillScenario) {
     if (!plan || busy) return;
-    const id = startKey?.scenario === scenario && startKey.version === plan.version &&
-      startKey.revision === plan.revision ? startKey.id : crypto.randomUUID();
-    setStartKey({ scenario, version: plan.version, revision: plan.revision, id });
+    const id =
+      startKey?.scenario === scenario &&
+      startKey.version === plan.version &&
+      startKey.revision === plan.revision
+        ? startKey.id
+        : crypto.randomUUID();
+    setStartKey({
+      scenario,
+      version: plan.version,
+      revision: plan.revision,
+      id,
+    });
     if (
       await saveExercise("ir_drill_action", {
         p_id: id,
@@ -235,30 +296,11 @@ export default function IncidentResponse() {
     setDownloading(true);
     setMessage("");
     try {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) throw new Error("سجّل الدخول مجددًا لتنزيل الخطة.");
-      const query = new URLSearchParams({
-        version: String(item.version),
-        revision: String(item.revision),
-      });
-      const response = await fetch(`/incident-response/pdf?${query}`, {
-        headers: { Authorization: `Bearer ${data.session.access_token}` },
-        cache: "no-store",
-      });
-      if (response.status === 409) {
-        throw new Error("تغيّرت النسخة المعروضة. حدّث الصفحة ثم نزّل الخطة.");
-      }
-      if (!response.ok || response.headers.get("content-type") !== "application/pdf") {
-        throw new Error("تعذّر تنزيل الخطة. أعد المحاولة.");
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `Madar-IRP-v${item.version}-${item.stage}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      await downloadPdf(
+        "/incident-response/pdf",
+        { version: String(item.version), revision: String(item.revision) },
+        `Madar-IRP-v${item.version}-${item.stage}.pdf`,
+      );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تعذّر تنزيل الخطة.");
     } finally {
@@ -287,15 +329,25 @@ export default function IncidentResponse() {
   }
   return (
     <main dir="rtl" className={styles.page}>
-      <header>
-        <h1>الاستجابة للحوادث</h1>
-        <p>
-          {!data
-            ? ""
-            : activePlan
-              ? `الخطة السارية · الإصدار ${activePlan.version}`
-              : "لم يصدر اعتماد لخطة الاستجابة بعد."}
-        </p>
+      <header className={ui.hero}>
+        <div>
+          <h1>
+            <bdi>IRP</bdi> خطة الاستجابة للحوادث السيبرانية
+          </h1>
+          {data && (
+            <p>
+              {activePlan
+                ? `آخر اعتماد · الإصدار ${activePlan.version}`
+                : "لا توجد نسخة معتمدة"}
+              {latest && latest !== activePlan && member
+                ? ` · الإصدار ${latest.version} ${stages[latest.stage]}`
+                : ""}
+            </p>
+          )}
+        </div>
+        {data && member && !editing && (
+          <a href="/business-continuity">خطة استمرارية الأعمال</a>
+        )}
       </header>
       {message && (
         <p role="status" className={styles.notice}>
@@ -303,9 +355,50 @@ export default function IncidentResponse() {
         </p>
       )}
       {!data && !message && <p>جارٍ تحميل الخطة…</p>}
-      {data && !plan && <p>لا توجد خطة متاحة لهذا الحساب.</p>}
+      {data && !plan && (
+        <section className={styles.card}>
+          {canWork ? (
+            <>
+              <h2>إعداد أول إصدار</h2>
+              <button
+                disabled={busy}
+                onClick={() => void apply("create", { sections: template })}
+              >
+                إنشاء مسودة من النموذج
+              </button>
+            </>
+          ) : (
+            <p>لا توجد خطة معتمدة متاحة لهذا الحساب.</p>
+          )}
+        </section>
+      )}
       {plan && body && (
         <fieldset disabled={busy} className={styles.frame}>
+          <PlanSummary
+            items={[
+              [
+                "حالة الإصدار",
+                plan.stage === "approved" && plan !== activePlan
+                  ? "معتمدة سابقًا"
+                  : stages[plan.stage],
+              ],
+              [
+                overdue ? "المراجعة متأخرة" : "المراجعة القادمة",
+                formatRiyadhDate(plan.next_review, "غير محددة"),
+                overdue,
+              ],
+              ...(member
+                ? ([
+                    ["تقارير التمارين", reports.length],
+                    [
+                      "تحسينات مفتوحة",
+                      tasks.length,
+                      tasks.some((t) => t.due_date < today),
+                    ],
+                  ] as [string, number, boolean?][])
+                : []),
+            ]}
+          />
           <div className={styles.bar}>
             <label>
               الإصدار المعروض{" "}
@@ -324,8 +417,27 @@ export default function IncidentResponse() {
                 ))}
               </select>
             </label>
+            {latest &&
+              latest !== plan &&
+              latest.stage !== "approved" &&
+              member &&
+              !editing && (
+                <button
+                  onClick={() => {
+                    choose(latest.version);
+                    setTab(latest.stage === "draft" ? 0 : 1);
+                  }}
+                >
+                  متابعة الإصدار {latest.version}
+                </button>
+              )}
             {!editing && (
-              <button type="button" disabled={downloading} onClick={() => void downloadPlan(plan)}>
+              <button
+                type="button"
+                className={styles.primary}
+                disabled={downloading}
+                onClick={() => void downloadPlan(plan)}
+              >
                 {downloading ? "جارٍ تجهيز الملف…" : "تنزيل الخطة (PDF)"}
               </button>
             )}
@@ -341,7 +453,7 @@ export default function IncidentResponse() {
           </div>
           <nav aria-label="أقسام الاستجابة" className={styles.tabs}>
             {tabs.map((name, i) =>
-              i === 2 && role === "control_owner" ? null : (
+              (i === 2 || i === 1) && !member ? null : (
                 <button
                   key={name}
                   disabled={editing}
@@ -349,133 +461,148 @@ export default function IncidentResponse() {
                   onClick={() => setTab(i)}
                 >
                   {name}
+                  {i === 2 && drills.length > 0 ? ` (${drills.length})` : ""}
                 </button>
               ),
             )}
           </nav>
-          {tab !== 2 && (
+          {tab === 0 && (
             <section className={styles.card}>
-              <h2>
-                {tab === 0
-                  ? "خطة الاستجابة للحوادث السيبرانية"
-                  : "أدلة الاستجابة التفصيلية"}
-              </h2>
+              <div className={ui.heading}>
+                <h2>بنود الخطة</h2>
+                {canWork && plan.stage === "draft" && !editing && (
+                  <button
+                    className={styles.primary}
+                    onClick={() => {
+                      setDraft(plan.sections);
+                      setEditing(true);
+                    }}
+                  >
+                    تعديل الخطة
+                  </button>
+                )}
+              </div>
               {plan.decision_ref && (
                 <p>
                   قرار اللجنة {plan.decision_ref} · {plan.decision_date} ·
                   المراجعة القادمة {plan.next_review}
                 </p>
               )}
-              {sections
-                .filter((s) =>
-                  tab === 1 ? s.key === "playbook" : s.key !== "playbook",
-                )
-                .map((s) => (
-                  <section
-                    key={s.key}
-                    id={"ir-" + s.key}
-                    className={styles.section}
-                  >
-                    <h3>{s.label}</h3>
-                    {editing && s.key === "roles" && (
-                      <p>
-                        حدّد لكل قرار حساس صاحب الصلاحية، وحدود تفويضه، وبديله
-                        بعد الدوام.
-                      </p>
+              {sections.map((s) => (
+                <details
+                  className={styles.section}
+                  key={s.key + String(editing)}
+                  id={"ir-" + s.key}
+                  open={editing || s.key === "scope"}
+                >
+                  <summary>
+                    {s.label}
+                    {!body[s.key]?.trim() && (
+                      <small className={ui.warning}> · غير موثّق</small>
                     )}
-                    {editing ? (
+                  </summary>
+                  {editing ? (
+                    <>
+                      <small>{guidance[s.key]}</small>
                       <textarea
                         aria-label={s.label}
-                        rows={5}
+                        rows={4}
                         maxLength={12000}
-                        value={draft[s.key]}
+                        value={draft[s.key] ?? ""}
                         onChange={(e) =>
                           setDraft({ ...draft, [s.key]: e.target.value })
                         }
                       />
-                    ) : (
-                      <p>{body[s.key]}</p>
-                    )}
-                  </section>
-                ))}
-              {tab === 1 && !editing && role !== "control_owner" && (
-                <button disabled={busy} onClick={() => void startDrill("ransomware")}>ابدأ تمرين الفدية</button>
-              )}
-              {tab === 1 &&
-                data?.controls
-                  .filter((c) => c.control_code === "2-13-3-1")
-                  .map((c) => (
-                    <Link
-                      key={c.id}
-                      href={`/controls/${c.id}#control-evidence`}
-                    >
-                      أدلة تطبيق سيناريو الفدية في سجل الضابط
-                    </Link>
-                  ))}
-              {canWork && plan.stage === "draft" && (
-                <div className={styles.bar}>
-                  {editing ? (
-                    <>
-                      <button
-                        disabled={Object.values(draft).some((v) => !v.trim())}
-                        onClick={() => void apply("save", { sections: draft })}
-                      >
-                        حفظ التعديلات
-                      </button>
-                      <button onClick={() => setEditing(false)}>إلغاء</button>
+                      {s.key === "intelligence" &&
+                        !draft.intelligence?.trim() && (
+                          <button
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                intelligence: template.intelligence,
+                              })
+                            }
+                          >
+                            إدراج صياغة مقترحة للمراجعة
+                          </button>
+                        )}
                     </>
                   ) : (
-                    <button
-                      onClick={() => {
-                        setDraft(plan.sections);
-                        setEditing(true);
-                      }}
-                    >
-                      تعديل {tab === 1 ? "الدليل" : "الخطة"}
-                    </button>
+                    <p>{body[s.key] || guidance[s.key]}</p>
                   )}
+                </details>
+              ))}
+              {editing && (
+                <div className={styles.bar}>
+                  <button
+                    className={styles.primary}
+                    disabled={
+                      !dirty ||
+                      Object.entries(draft).some(
+                        ([key, v]) => key !== "intelligence" && !v?.trim(),
+                      )
+                    }
+                    onClick={() => void apply("save", { sections: draft })}
+                  >
+                    حفظ التعديلات
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (
+                        !dirty ||
+                        window.confirm("تجاهل التعديلات غير المحفوظة؟")
+                      )
+                        setEditing(false);
+                    }}
+                  >
+                    إلغاء
+                  </button>
                 </div>
+              )}
+              {!editing && canWork && plan.stage !== "approved" && (
+                <button onClick={() => setTab(1)}>مراجعة الإصدار</button>
               )}
             </section>
           )}
-          {tab === 0 && !editing && (
+          {tab === 3 && (
+            <PlanControls
+              rows={data?.controls ?? null}
+              main={requirements}
+              related={dependencies}
+            />
+          )}
+          {tab === 1 && member && (
             <>
-              <section className={styles.card}>
-                <h2>الضوابط والأدلة المرتبطة</h2>
-                {mapping.map((m) => {
-                  const control = data?.controls.find(
-                    (c) => c.control_code === m.code,
-                  );
-                  return (
-                    <div className={styles.row} key={m.code}>
-                      <span>
-                        <bdi>{m.code}</bdi> · {m.title}
-                      </span>
-                      {control ? (
-                        <Link href={`/controls/${control.id}#control-evidence`}>
-                          فتح الضابط وأدلته
-                        </Link>
-                      ) : (
-                        <small>تعذر العثور على الضابط في الإصدار النشط</small>
-                      )}
-                    </div>
-                  );
-                })}
-                <a
-                  href={eccImplementationGuideUrl + "#page=106"}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  دليل تطبيق الضوابط الأساسية · صفحة 106
-                </a>
-              </section>
+              {plan.stage === "approved" && (
+                <section className={styles.card}>
+                  <h2>قرار الاعتماد</h2>
+                  <p>
+                    {plan.decision_ref} · {formatRiyadhDate(plan.decision_date)}
+                  </p>
+                </section>
+              )}
               {canWork && plan.stage !== "approved" && (
                 <section className={styles.card}>
                   <h2>مراجعة الإصدار واعتماده</h2>
                   {plan.stage === "draft" && (
-                    <button onClick={() => void apply("submit")}>
-                      إرسال للمراجعة
-                    </button>
+                    <>
+                      <p>
+                        تحقّق من التفويض وقنوات الطوارئ وإجراءات البلاغ ومشاركة
+                        التهديدات.
+                      </p>
+                      {!body.intelligence?.trim() && (
+                        <p className={ui.warning}>
+                          بند معلومات التهديدات غير موثّق في هذا الإصدار. أضفه من
+                          تعديل الخطة أو تحقّق من مرجعه في إجراء مستقل.
+                        </p>
+                      )}
+                      <button
+                        className={styles.primary}
+                        onClick={() => void apply("submit")}
+                      >
+                        إرسال للمراجعة
+                      </button>
+                    </>
                   )}
                   {plan.stage === "review" && (
                     <p>
@@ -515,6 +642,7 @@ export default function IncidentResponse() {
                         تاريخ القرار
                         <input
                           type="date"
+                          max={today}
                           value={date}
                           onChange={(e) => setDate(e.target.value)}
                         />
@@ -529,7 +657,10 @@ export default function IncidentResponse() {
                       </label>
                       <button
                         disabled={
-                          !reference.trim() || !date || nextReview <= date
+                          !reference.trim() ||
+                          !date ||
+                          date > today ||
+                          nextReview <= date
                         }
                         onClick={() =>
                           void apply("record", { reference, date, nextReview })
@@ -549,19 +680,17 @@ export default function IncidentResponse() {
                   )}
                 </section>
               )}
-              {role !== "control_owner" && (
-                <details className={styles.card}>
-                  <summary>سجل القرارات</summary>
-                  {events
-                    .filter((e) => e.action !== "exercise")
-                    .map((e) => (
-                      <p key={e.id}>
-                        {actions[e.action]} · {e.actor_name} ·{" "}
-                        {e.created_at.slice(0, 10)} {e.note}
-                      </p>
-                    ))}
-                </details>
-              )}
+              <details className={styles.card}>
+                <summary>سجل القرارات</summary>
+                {events
+                  .filter((e) => e.action !== "exercise")
+                  .map((e) => (
+                    <p key={e.id}>
+                      {actions[e.action]} · {e.actor_name} ·{" "}
+                      {e.created_at.slice(0, 10)} {e.note}
+                    </p>
+                  ))}
+              </details>
             </>
           )}
           {tab === 2 && (
@@ -571,31 +700,42 @@ export default function IncidentResponse() {
                 <p>سجل التمارين متاح لفريق الاستجابة.</p>
               ) : (
                 <>
-                  <section className={styles.section}>
-                    <h3>{drillScenarios.email_disclosure.title}</h3>
-                    <p>{drillScenarios.email_disclosure.situations[0]}</p>
-                    <button disabled={busy} onClick={() => void startDrill("email_disclosure")}>ابدأ تمرين تسرّب البيانات</button>
-                  </section>
-                  <section className={styles.section}>
-                    <h3>{drillScenarios.executive_impersonation.title}</h3>
-                    <p>{drillScenarios.executive_impersonation.objective}</p>
-                    <button disabled={busy} onClick={() => void startDrill("executive_impersonation")}>ابدأ تمرين الانتحال الصوتي</button>
-                  </section>
-                  {data?.drills
-                    .filter((d) => d.version === plan.version)
-                    .map((d) => (
-                      <div key={d.id}>
-                        {expandedDrill === d.id ? (
-                          <GuidedDrill drill={d} save={saveExercise} />
-                        ) : (
-                          <button onClick={() => setExpandedDrill(d.id)}>
-                            استئناف {drillScenarios[d.scenario].title} ·{" "}
-                            {d.participants || "تمرين جديد"} ·{" "}
-                            {d.started_at.slice(0, 10)} · {d.answers.length}/3
+                  <p>
+                    للإصدار {plan.version} · {drills.length} قيد التنفيذ ·{" "}
+                    {reports.length} مكتملة
+                  </p>
+                  <div className={styles.bar}>
+                    {(Object.keys(drillScenarios) as DrillScenario[]).map(
+                      (key) => (
+                        <button
+                          key={key}
+                          disabled={busy}
+                          onClick={() => void startDrill(key)}
+                        >
+                          بدء {drillScenarios[key].title}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  {!!drills.length && <h3>استئناف تمرين</h3>}
+                  {drills.map((d) => (
+                    <div key={d.id} className={styles.section}>
+                      {expandedDrill === d.id ? (
+                        <>
+                          <button onClick={() => setExpandedDrill("")}>
+                            طيّ التمرين
                           </button>
-                        )}
-                      </div>
-                    ))}
+                          <GuidedDrill drill={d} save={saveExercise} />
+                        </>
+                      ) : (
+                        <button onClick={() => setExpandedDrill(d.id)}>
+                          استئناف {drillScenarios[d.scenario].title} ·{" "}
+                          {d.participants || "تمرين جديد"} ·{" "}
+                          {d.started_at.slice(0, 10)} · {d.answers.length}/3
+                        </button>
+                      )}
+                    </div>
+                  ))}
                   {canWork && (
                     <details className={styles.section}>
                       <summary>تسجيل تمرين نُفّذ خارج مدار</summary>
@@ -619,6 +759,7 @@ export default function IncidentResponse() {
                               required
                               maxLength={600}
                               type={k === "day" ? "date" : "text"}
+                              max={k === "day" ? today : undefined}
                               value={exercise[k]}
                               onChange={(e) =>
                                 setExercise({
@@ -633,22 +774,20 @@ export default function IncidentResponse() {
                       </form>
                     </details>
                   )}
-                  {events
-                    .filter((e) => e.action === "exercise")
-                    .map((e) => (
-                      <article key={e.id} className={styles.section}>
-                        <h3>
-                          تقرير تمرين · إصدار {e.version} · مراجعة {e.revision}
-                        </h3>
-                        <p>{e.note}</p>
-                        <small>وثّقه {e.actor_name}</small>
-                        <TaskList
-                          eventId={e.id}
-                          tasks={e.ir_exercise_tasks}
-                          save={saveExercise}
-                        />
-                      </article>
-                    ))}
+                  {reports.map((e) => (
+                    <article key={e.id} className={styles.section}>
+                      <h3>
+                        تقرير تمرين · إصدار {e.version} · مراجعة {e.revision}
+                      </h3>
+                      <p>{e.note}</p>
+                      <small>وثّقه {e.actor_name}</small>
+                      <TaskList
+                        eventId={e.id}
+                        tasks={e.ir_exercise_tasks}
+                        save={saveExercise}
+                      />
+                    </article>
+                  ))}
                   {!events.some((e) => e.action === "exercise") && (
                     <p>لا توجد تقارير تمارين مكتملة لهذا الإصدار.</p>
                   )}

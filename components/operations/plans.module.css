@@ -1,0 +1,126 @@
+.hero,
+.heading,
+.control,
+.line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hero {
+  background: linear-gradient(110deg, #edf7f4, #fff 85%);
+  padding: 20px 24px;
+  border-radius: 16px;
+  border: 1px solid #cfdfdb;
+  border-inline-start: 5px solid #1d766d;
+}
+.hero h1,
+.hero p,
+.panel h2,
+.panel p,
+.panel h3 {
+  margin: 0;
+}
+.hero p,
+.panel p,
+.control small,
+.line small {
+  color: #49655f;
+  font-size: 0.9rem;
+}
+.hero bdi,
+.control bdi {
+  display: inline-block;
+  background: #e5f1ed;
+  color: #155952;
+  font-size: 0.82rem;
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  font-weight: 650;
+}
+.panel {
+  background: #fff;
+  border: 1px solid #d5e3de;
+  border-radius: 14px;
+  margin: 16px 0;
+  padding: clamp(14px, 2vw, 24px);
+}
+.panel h3,
+.panel details {
+  margin: 14px 0;
+}
+.panel > p {
+  margin: 6px 0 14px;
+}
+.control,
+.line {
+  border-block-start: 1px solid #e1ebe8;
+  padding: 14px 0;
+}
+.control > div,
+.line > div {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.control a,
+.panel a {
+  color: #12665c;
+  font-size: 0.88rem;
+  text-underline-offset: 4px;
+}
+.panel summary {
+  color: #145e55;
+  cursor: pointer;
+  font-weight: 650;
+}
+.strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 1px;
+  border-radius: 12px;
+  border: 1px solid #d6e3df;
+  background: #d6e3df;
+  overflow: hidden;
+  margin: 14px 0;
+}
+.strip > div {
+  background: #fff;
+  padding: 12px 18px;
+}
+.strip dt {
+  font-size: 0.83rem;
+  color: #526b66;
+}
+.strip dd {
+  margin: 0;
+  color: #145950;
+  font-size: 1.06rem;
+  font-weight: 650;
+}
+.strip dd[data-warn="true"],
+.warning {
+  color: #925000;
+}
+@media (max-width: 600px) {
+  .hero {
+    padding: 14px;
+  }
+  .strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strip > div {
+    padding: 9px;
+  }
+  .strip dd {
+    font-size: 0.94rem;
+  }
+  .control {
+    gap: 6px;
+  }
+  .control > div {
+    flex-basis: 100%;
+  }
+}

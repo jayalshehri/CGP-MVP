@@ -6,6 +6,7 @@ const scriptPolicy = process.env.NODE_ENV === "development"
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
+    "/business-continuity/pdf": ["./app/incident-response/pdf/fonts/*.woff"],
     "/incident-response/pdf": ["./app/incident-response/pdf/fonts/*.woff"],
   },
   async redirects() {

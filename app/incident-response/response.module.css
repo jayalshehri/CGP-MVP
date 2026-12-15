@@ -1,14 +1,10 @@
 .page {
-  max-width: 1050px;
+  max-width: 1140px;
   margin: auto;
   color: #173d3b;
-  padding: clamp(12px, 3vw, 30px);
+  padding: clamp(10px, 2vw, 26px);
+  overflow-wrap: anywhere;
   line-height: 1.7;
-}
-.page header {
-  border-inline-start: 4px solid #1b7669;
-  padding-inline-start: 18px;
-  margin-bottom: 18px;
 }
 .page h1 {
   font-size: clamp(1.55rem, 3vw, 2.1rem);
@@ -114,4 +110,101 @@
 .bar button {
   box-sizing: border-box;
   min-height: 44px;
+}
+.page header {
+  margin: 0;
+  border-inline-start: 5px solid #1d766d;
+  padding-inline-start: 22px;
+}
+.page h1,
+.page h2,
+.page h3,
+.page p {
+  margin: 0;
+}
+.page p {
+  margin-block: 6px;
+}
+.page a {
+  font-size: 0.9rem;
+  text-underline-offset: 4px;
+}
+.page .primary {
+  background: #116457;
+  color: white;
+  border-color: #116457;
+}
+.page button {
+  min-height: 42px;
+  font-weight: 600;
+  margin: 0;
+}
+.page input,
+.page select,
+.page label,
+.page textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.page :focus-visible {
+  outline: 3px solid #167e72;
+  outline-offset: 3px;
+}
+.page summary {
+  padding: 5px 0;
+  color: #175f56;
+}
+.bar {
+  margin: 12px 0;
+}
+.tabs {
+  border-bottom: 1px solid #ceded7;
+  gap: 6px;
+  padding-bottom: 6px;
+  margin: 15px 0;
+}
+.tabs button {
+  border: 0;
+  background: transparent;
+}
+.tabs button[aria-pressed="true"] {
+  background: #e2f3ee;
+  color: #0d6256;
+  box-shadow: inset 0 -3px #198271;
+}
+.section {
+  margin-top: 8px;
+  padding: 9px 0;
+}
+.section p {
+  max-width: 82ch;
+  color: #36524f;
+  line-height: 1.95;
+}
+.section textarea {
+  margin-top: 8px;
+}
+.page small {
+  font-size: 0.86rem;
+}
+.page button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px #147463;
+}
+@media (max-width: 680px) {
+  .tabs button,
+  .bar button {
+    font-size: 0.86rem;
+    padding: 6px 9px;
+  }
+  .bar {
+    gap: 6px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+  }
+  .page header {
+    padding: 14px;
+  }
 }
