@@ -4,7 +4,7 @@ import Link from "next/link";
 import {request,describe} from "./service";
 import "./requirements.css";
 
-export function ProjectActions({project:p,edit,reload}:{project:{id:number;name_ar:string;project_code:string;archived_at?:string|null};edit:()=>void;reload:(message:string)=>Promise<void>}){
+export function ProjectActions({project:p,edit,reload}:{project:{id:number;name_ar:string;project_code:string;archived_at?:string|null;locked?:boolean};edit:()=>void;reload:(message:string)=>Promise<void>}){
  const modal=useRef<HTMLDialogElement>(null);
  const [action,set]=useState(""),[error,show]=useState(""),[value,update]=useState(""),[busy,lock]=useState(false);
  const archived=!!p.archived_at;
@@ -25,7 +25,7 @@ export function ProjectActions({project:p,edit,reload}:{project:{id:number;name_
    {error&&<p className="mp-red" role="alert">{error}</p>}
    {!action?<><button className="mp-outline" onClick={()=>{modal.current?.close();edit()}}>تعديل المشروع</button>
     <button className="mp-outline" onClick={()=>choose(archived?"restore":"archive")}>{archived?"استعادة المشروع":"أرشفة المشروع"}</button>
-    <button className="mp-red mp-outline" onClick={()=>choose("delete")}>حذف المشروع</button></>:
+    {p.locked?<small>الحذف غير متاح لوجود سجلات مرتبطة. يمكنك أرشفة المشروع.</small>:<button className="mp-red mp-outline" onClick={()=>choose("delete")}>حذف المشروع</button>}</>:
    <form onSubmit={e=>{e.preventDefault();void confirm()}}>
     {action==="delete"?<label>الحذف نهائي. اكتب رمز المشروع <bdi>{p.project_code}</bdi> للتأكيد.
      <input dir="ltr" autoComplete="off" required value={value} onChange={e=>update(e.target.value)}/></label>:

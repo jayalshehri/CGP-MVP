@@ -196,7 +196,7 @@ function ProjectRegisterContent() {
   if (!loading && !error && (role==="cybersecurity_team"||role==="control_owner")){
     const project = params.get("requirements");
     if(project && /^[1-9][0-9]{0,14}$/.test(project))
-      return <main className="roadmap-page" dir="rtl"><Link href="/roadmap">العودة إلى المشاريع</Link><Live key={project} id={Number(project)} staff/></main>;
+      return <main className="roadmap-page" dir="rtl"><Link href={params.get("from")==="projects"?"/roadmap/projects":"/roadmap"}>العودة إلى المشاريع</Link><Live key={project} id={Number(project)} staff/></main>;
     return <StaffList/>;
   }
   if (loading) {
