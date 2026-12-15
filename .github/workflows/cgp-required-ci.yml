@@ -29,7 +29,9 @@ jobs:
           node scripts/test-data-office-release-scope.mjs
           node --test scripts/test-data-office-mutations.mjs scripts/test-nudee-mutations.mjs scripts/test-third-party-assessment.mjs scripts/test-tpra.mjs scripts/test-project-security.mjs
       - name: Risk scoring and workbook checks
-        run: node --experimental-transform-types --test scripts/test-risk-register.mjs
+        run: |
+          node --experimental-transform-types --test scripts/test-risk-register.mjs
+          node scripts/test-risk-dashboard.mjs
       - name: Audit evidence package archive checks
         run: node --experimental-transform-types --test scripts/test-audit-evidence-package.mjs
       - name: Build with synthetic values
@@ -37,3 +39,4 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_aieo_build_only
         run: npm run build
+

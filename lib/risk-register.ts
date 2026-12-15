@@ -21,7 +21,7 @@ export const hasFreshResidual=(r:RiskScoreFields)=>Boolean(r.residual_verified_a
 export function registerRiskLevel(r:RiskScoreFields){
   const residual=riskStage(r,"residual");
   // Older workbook records can carry a residual without a verification timestamp.
-  if(residual.score!==null && (!r.current_assessed_at || hasFreshResidual(r)))return residual;
+  if(residual.score!==null && (r.risk_method===NFCRM_RISK ? hasFreshResidual(r) : !r.current_assessed_at || hasFreshResidual(r)))return residual;
   return riskStage(r,"inherent");
 }
 export function riskStageLabel(r:RiskScoreFields, stage:RiskStage){
@@ -35,6 +35,7 @@ export type RiskExportRow=RiskScoreFields&{
   inherent_override_reason?:string|null;treatment_type:string|null;treatment_description:string|null;treatment_owner:string|null;
   action_due_date:string|null;residual_risk_description:string|null;next_steps:string|null;last_assessment_date:string|null;notes:string|null;
   treatment_result:string|null;decision_reference:string|null;decision_reason:string|null;
+  is_test?:boolean;responsible_department?:string|null;assessment_trigger?:string|null;trigger_reference?:string|null;
 };
 export function riskExportValues(r:RiskExportRow){
   const inherent=riskStage(r,"inherent"),residual=riskStage(r,"residual");
@@ -42,6 +43,9 @@ export function riskExportValues(r:RiskExportRow){
   const method=riskMethodLabel(r.risk_method);
   const notes=[
     `منهجية التقييم: ${method}`,
+    r.is_test?"سجل اختباري — مستبعد من المؤشرات التنفيذية":null,
+    r.responsible_department?`الإدارة المسؤولة: ${r.responsible_department}`:null,
+    r.trigger_reference?`مرجع التقييم: ${r.trigger_reference}`:null,
     level.score!==null?`المستوى المعتمد في السجل (${riskStageLabel(r,level.stage)}): ${level.level} · ${level.score}/25`:null,
     r.inherent_override_reason?`مبرر مراجعة التصنيف: ${r.inherent_override_reason}`:null,
     r.notes,r.treatment_result,r.decision_reference,r.decision_reason,
@@ -55,3 +59,4 @@ export function riskExportValues(r:RiskExportRow){
     residual.likelihood,residual.impact,residual.score===null?null:residual.level,r.next_steps,r.last_assessment_date,notes,
   ];
 }
+

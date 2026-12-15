@@ -10,6 +10,7 @@ import { NFCRM_RISK, likelihoodValues, nfcrmLevel } from "@/lib/register-methods
 import { riskImpactValues, riskScopes } from "@/lib/risk-register";
 import styles from "./registration.module.css";
 import RiskSteps from "../RiskSteps";
+import { assessmentTriggers, mandatoryTrigger } from "../Dashboard";
 
 export default function RiskRegistration({ assetId, assessmentId }: { assetId: number | null; assessmentId?: string }) {
   const router = useRouter();
@@ -42,6 +43,9 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
     const data = new FormData(form);
     const cause = str(data, "cause"), threat = str(data, "threat"), analysis = str(data, "analysis");
     const assessed = Boolean(score && cause && threat && analysis);
+    const trigger = str(data,"assessment_trigger"), reference = nullable(data,"trigger_reference");
+    if(!str(data,"responsible_department")||!trigger){setError("حدد الإدارة المسؤولة ومصدر تقييم الخطر.");return;}
+    if(mandatoryTrigger(trigger)&&!reference){setError("أدخل مرجع المشروع أو التغيير أو الخدمة المرتبطة بالتقييم.");return;}
     if (!str(data, "title") || !str(data, "description") || !str(data, "owner")) {
       setError("أدخل عنوان الخطر والسيناريو واسم مالكه.");
       return;
@@ -57,6 +61,7 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
       const record = await register.save({
         risk_title: str(data, "title"), risk_description: str(data, "description"),
         risk_owner: str(data, "owner"), risk_scope: str(data, "scope"),
+        responsible_department:str(data,"responsible_department"),assessment_trigger:trigger,trigger_reference:reference,
         identification_date: str(data, "identified"), notes: nullable(data, "notes"),
         asset_id: register.assetError ? assetId : number(data, "asset"), risk_method: NFCRM_RISK,
         ...(assessed && { inherent_likelihood: Number(likelihood), inherent_impact: Number(impact),
@@ -90,6 +95,9 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
                 <div className={ui.wide}><Input label="عنوان الخطر" name="title" value={origin ? ("فجوة تشفير · "+origin.name).slice(0,200) : ""} maxLength={200} required/></div>
                 <Area label="سيناريو الخطر — ماذا قد يحدث؟" name="description" value={origin?.remarks} required/>
                 <Input label="مالك الخطر" name="owner" maxLength={200} required/>
+                <Input label="الإدارة المسؤولة" name="responsible_department" maxLength={200} required/>
+                <Select label="مصدر أو سبب التقييم" name="assessment_trigger" options={opts(assessmentTriggers)} empty="اختر المصدر" required/>
+                <Input label="مرجع المشروع أو التغيير أو الخدمة (عند انطباقه)" name="trigger_reference" maxLength={300}/>
                 <Select label="نطاق الخطر" name="scope" options={opts(riskScopes)} empty="اختر النطاق" required/>
               </div>
             </section>
@@ -98,7 +106,7 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
               <div className={ui.fields}>
                 <Input label="سبب الخطر" name="cause"/>
                 <Input label="التهديد" name="threat"/>
-                <Area label="الأثر المتوقع على الأعمال ومتى قد يحدث" name="analysis"/>
+                <Area label="الأثر المتوقع على الأعمال (السرية والسلامة والتوافر) ومتى قد يحدث" name="analysis"/>
                 <label>الاحتمالية<select name="likelihood" value={likelihood} onChange={e=>setLikelihood(e.target.value)}>
                   <option value="">اختر الدرجة</option>{likelihoodValues.map(([v,l])=><option key={v} value={v}>{l}</option>)}
                 </select></label>
@@ -130,3 +138,4 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
       </>}
   </main>;
 }
+

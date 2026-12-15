@@ -1,0 +1,37 @@
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import ts from "typescript";
+import React from "react";
+import {renderToStaticMarkup} from "react-dom/server";
+const require=createRequire(import.meta.url);
+function load(name){
+  if(name.endsWith(".css"))return new Proxy({}, {get:(_,key)=>String(key)});
+  if(!name.startsWith("app/")&&!name.startsWith("lib/"))return require(name);
+  const file=fs.existsSync(name+".ts")?name+".ts":name+".tsx";
+  const out={};
+  const code=ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
+  Function("require","exports",code)(id=>load(id.startsWith(".")?path.join(path.dirname(file),id):id.replace(/^@\//,"")),out);
+  return out;
+}
+const {currentStage,readyToAccept,matchesDashboard:m,decisionReasons,outsideAppetite,default:Dashboard}=load("app/risks/Dashboard");
+const day="2026-12-15",n="nfcrm_1_2025",l="legacy_nca_workbook";
+const appetite={id:1,max_score:7,approval_reference:"QA only",approved_on:day};
+const base={id:1,risk_title:"Risk A",risk_description:"desc",risk_code:"X",risk_status:"open",risk_method:n,inherent_score:20,inherent_likelihood:4,inherent_impact:5,residual_score:16,residual_likelihood:4,residual_impact:4,action_due_date:"2026-12-10",current_assessed_at:"2026-11-01",residual_verified_at:"2026-11-02",treatment_type:"accept",treatment_description:"plan",treatment_owner:"Owner",responsible_department:"IT"};
+const stale={...base,id:2,residual_verified_at:"2026-10-05"},legacy={...base,id:3,risk_method:l,current_assessed_at:null,residual_verified_at:null},closed={...base,id:4,risk_status:"closed"},accepted={...base,id:5,risk_status:"accepted",decision_review_date:day},test={...base,id:6,is_test:true};
+assert(m(base,"high",day)&&m(base,"late",day)&&readyToAccept(base));
+assert(outsideAppetite(base,appetite)&&!outsideAppetite(base,null)&&!outsideAppetite(legacy,appetite));
+assert(m(base,"outside",day,appetite)&&m(base,"department:IT",day));
+assert(!m(stale,"high",day)&&m(stale,"awaiting",day)&&m(stale,"latest-high",day)&&!readyToAccept(stale));
+assert.equal(currentStage({...base,current_assessed_at:null,residual_verified_at:null},"residual"),null);
+assert(decisionReasons({...stale,action_due_date:null,treatment_owner:null},day,appetite).some(x=>x.includes("كامنة مرتفعة")));
+assert(!m(closed,"late",day)&&!m(closed,"high",day)&&!readyToAccept(closed));
+assert(m(accepted,"review",day)&&!m(accepted,"acceptance",day));
+assert(m(stale,"pending:"+n+":residual",day));assert(!m(legacy,"cell:"+n+":residual:4:4",day));assert(m(legacy,"cell:"+l+":residual:4:4",day));
+assert.equal(currentStage(legacy,"residual").score,16);
+assert(m(test,"tests",day)&&!m(test,"active",day)&&!m(test,"high",day)&&!m(test,"late",day)&&!readyToAccept(test)&&!decisionReasons(test,day,appetite).length);
+function html(rows,accept=false){return renderToStaticMarkup(React.createElement(Dashboard,{rows,selected:"",day,manage:accept,accept,select(){},open(){},recordAcceptance(){},appetite,trend:[{month:"2026-11",active:null,latest_high:null,pending:null,residual_high:null},{month:"2026-12",active:1,latest_high:1,pending:0,residual_high:1}]}))}
+for(const rows of [[],[legacy],[base,stale,legacy,closed,accepted,test]]){const s=html(rows);assert.equal(s.match(/aria-label="احتمالية/g).length,25);assert(s.includes("مخاطر تحتاج متابعة القرار"));assert(s.includes("اكتمال التقييم المتبقي"))}
+assert(html([base],true).includes("مخاطر تحتاج قراري"));assert(html([]).includes("لا توجد حالات مستحقة"));assert(html([test]).includes("سجلات اختبارية مستبعدة"));
+console.log("PASS risk command centre: score validity, coverage, tests, appetite, decisions, departments, trend and 25-cell rendering");
