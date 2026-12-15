@@ -13,7 +13,7 @@ import RiskSteps from "../RiskSteps";
 import { mandatoryTrigger } from "../Dashboard";
 import { CIAFields, readCIA, ReviewFields, SourceFields, useRiskSources } from "../GovernanceFields";
 
-export default function RiskRegistration({ assetId, assessmentId }: { assetId: number | null; assessmentId?: string }) {
+export default function RiskRegistration({ assetId, assessmentId, serviceId }: { assetId: number | null; assessmentId?: string; serviceId?:number|null }) {
   const router = useRouter();
   const register = useRegister("cyber_risks", false);
   const [origin, setOrigin] = useState<{ name:string; remarks:string; revision:number } | null>();
@@ -35,7 +35,8 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
   const saving = useRef(false);
   const today = riyadhIsoDate();
   const score = likelihood && impact ? Number(likelihood) * Number(impact) : null;
-  const listUrl = assetId ? `/risks?asset=${assetId}` : "/risks";
+  const sourceService=serviceId?sources.services.find(s=>s.id===serviceId):undefined;
+  const listUrl = serviceId?`/risks?view=third-parties&service=${serviceId}`:assetId ? `/risks?view=register&asset=${assetId}` : "/risks?view=register";
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,7 +76,8 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
         ...(assessed && { inherent_likelihood: Number(likelihood), inherent_impact: Number(impact), inherent_cia:cia,likelihood_basis:basis,
           risk_cause: cause, threat, risk_analysis: analysis, assessment_date: today, last_assessment_date: today }),
       });
-      const query = new URLSearchParams({ saved: String(record.id) });
+      const query = new URLSearchParams({ view:"register",saved: String(record.id) });
+      if(serviceId)query.set("service",String(serviceId));
       const linkedAsset = register.assetError ? assetId : number(data, "asset");
       if (assetId && linkedAsset) query.set("asset", String(linkedAsset));
       if (continuePlan) query.set("next", "treatment");
@@ -92,6 +94,7 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
     {assessmentId && assetId && origin === null ? <p role="alert">تعذّر تحميل تقييم التشفير المرتبط. <Link href="/cryptography">عودة للسجل</Link></p> :
       register.loading || (assessmentId && assetId && origin === undefined) ? <p role="status">جارٍ تحميل النموذج…</p> :
       register.error ? <p role="alert">تعذر تحميل النموذج. <button className={ui.secondary} onClick={register.reload}>إعادة المحاولة</button></p> :
+      serviceId&&(sources.loading)?<p role="status">جارٍ تحميل الخدمة…</p>:serviceId&&(sources.error||!sourceService||sourceService.is_test&&register.role!=="admin")?<p role="alert">تعذّر تحميل الخدمة المرتبطة أو لا تملك صلاحية تصنيفها. <Link href={listUrl}>العودة للتقييم</Link></p>:
       !register.manage ? <p>تتطلب إضافة خطر صلاحية إدارة السجل. <Link href={listUrl}>العودة للسجل</Link></p> :
       <>
         <RiskSteps active={1}/>
@@ -104,11 +107,11 @@ export default function RiskRegistration({ assetId, assessmentId }: { assetId: n
                 <Area label="سيناريو الخطر — ماذا قد يحدث؟" name="description" value={origin?.remarks} required/>
                 <Input label="مالك الخطر" name="owner" maxLength={200} required/>
                 <Input label="الإدارة المسؤولة" name="responsible_department" maxLength={200} required/>
-                {register.role==="admin"&&<label>نوع السجل<select name="is_test" value={test?"test":"live"} onChange={e=>setTest(e.target.value==="test")}><option value="live">فعلي</option><option value="test">اختباري · يستبعد من التقارير</option></select></label>}
-                <SourceFields key={String(test)} sources={sources} test={test}/>
+                {!sourceService&&register.role==="admin"&&<label>نوع السجل<select name="is_test" value={test?"test":"live"} onChange={e=>setTest(e.target.value==="test")}><option value="live">فعلي</option><option value="test">اختباري · يستبعد من التقارير</option></select></label>}
+                {sourceService?<><p className={ui.note}>مصدر التقييم: خدمة طرف خارجي · {sourceService.name} · {sourceService.service} · {sourceService.is_test?"اختباري مستبعد من المؤشرات":"فعلي"}</p><input type="hidden" name="is_test" value={sourceService.is_test?"test":"live"}/><input type="hidden" name="assessment_trigger" value="third_party"/><input type="hidden" name="source_service_id" value={sourceService.id}/><input type="hidden" name="trigger_reference" value={sourceService.service_code??sourceService.name}/></>:<SourceFields key={String(test)} sources={sources} test={test}/>}
                 <Select label="نطاق الخطر" name="scope" options={opts(riskScopes)} empty="اختر النطاق" required/>
                 {register.assetError?<p>تعذر تحميل قائمة الأصول.</p>:<Select label="الأصل المرتبط" name="asset" options={assetOptions(register.assets)} value={assetId} empty="بدون ربط"/>}
-                <Input label="نطاق التأثر عند عدم تسجيل الأصل" name="asset_scope_note"/>
+                <Input label="نطاق التأثر عند عدم تسجيل الأصل" name="asset_scope_note" value={sourceService?.service??undefined}/>
                 <ReviewFields today={today}/>
               </div>
             </section>

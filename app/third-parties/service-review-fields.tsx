@@ -11,7 +11,7 @@ export function ratingLabel(value:number|null){
 export function RegisterLink({id}:{id:string}){
   return /^[1-9]\d*$/.test(id)?<Link href={"/risks?risk="+id}>عرض الخطر رقم {id} في السجل</Link>:null;
 }
-export type RiskChoice={id:number;risk_code:string;risk_title:string;is_test:boolean;deleted_at:string|null};
+export type RiskChoice={id:number;risk_code:string;risk_title:string;is_test:boolean;deleted_at:string|null;source_service_id?:number|null};
 export function ServiceReviewFields({value,change,risks,riskError}:{value:ServiceReview;change:(next:ServiceReview)=>void;risks:RiskChoice[];riskError:boolean}){
   const riskSelector=(id:string,label:string,onChange:(id:string)=>void)=><label>{label}<select value={id} onChange={e=>onChange(e.target.value)}><option value="">بدون ربط</option>{id&&!risks.some(r=>String(r.id)===id)&&<option value={id}>مرجع سابق · {id} (تحقق منه)</option>}{risks.map(r=><option key={r.id} value={r.id}>{r.risk_code} · {r.risk_title}</option>)}</select></label>;
   function patchRisk(index:number, patch:Partial<RiskEntry>){

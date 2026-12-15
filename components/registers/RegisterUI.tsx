@@ -91,7 +91,7 @@ export type RegisterColumn<T> = { label: string; view: (row: T) => ReactNode; mo
 type Props<T> = {
   title: string; rows: T[]; loading: boolean; error: boolean; reload: () => void;
   add?: { label: string; run: () => void }; secondary?: ReactNode; tools?: ReactNode | ((filtered: T[]) => ReactNode); context?: ReactNode;
-  section?: string; registryTitle?:string; emptyActual?:string; followUp?: QuickFilter<T>[];
+  section?: string; contentOnly?:boolean; registryTitle?:string; emptyActual?:string; followUp?: QuickFilter<T>[];
   chart?: { match:(row:T,bucket:string)=>boolean; render:(rows:T[],bucket:string,select:(value:string)=>void)=>ReactNode };
   dashboard?: {
     render:(rows:T[],key:string,select:(value:string)=>void)=>ReactNode;
@@ -131,7 +131,7 @@ export function RegisterScreen<T extends RecordRow>(p: Props<T>) {
     </header>
     {p.notice && <p role="status" className={s.success}>{p.notice}</p>}
     {p.context}
-    {p.loading ? <p className={s.blank} role="status">جارٍ تحميل السجل…</p> : p.error
+    {p.contentOnly ? null : p.loading ? <p className={s.blank} role="status">جارٍ تحميل السجل…</p> : p.error
       ? <div className={s.blank} role="alert">تعذر تحميل السجل. <button className={s.secondary} onClick={p.reload}>إعادة المحاولة</button></div>
       : <>
         {p.dashboard?.render(p.rows,dashboardKey,key=>{

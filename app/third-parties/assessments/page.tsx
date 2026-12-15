@@ -1,2 +1,2 @@
 import { redirect } from "next/navigation";
-export default function LegacyExternalAssessmentPage(){redirect("/third-parties");}
+export default function LegacyExternalAssessmentPage(){redirect("/risks?view=third-parties");}

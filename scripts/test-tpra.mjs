@@ -66,3 +66,22 @@ test("CSCC 2:2026 identifies sovereign, entity DC and NIC hosting",()=>{
   assert.match(item.reference,/CSCC-2:2026/);
   assert.match(item.title,/سحابة سيادية/);
 });
+
+const portfolioSource=await readFile(new URL("../lib/tprm-portfolio.ts",import.meta.url),"utf8");
+const tpraUrl="data:text/javascript,"+encodeURIComponent(stripTypeScriptTypes(source.replace('"./third-party-assessment"',JSON.stringify(helper))));
+const portfolio=await import("data:text/javascript,"+encodeURIComponent(stripTypeScriptTypes(portfolioSource
+  .replace('"./third-party-assessment"',JSON.stringify(helper))
+  .replace('"./tpra"',JSON.stringify(tpraUrl))
+  .replace('"./tprm-dashboard"',JSON.stringify(new URL("../lib/tprm-dashboard.ts",import.meta.url).href)))));
+test("unified portfolio deduplicates historical register links without counting service scenarios as risks",()=>{
+  const p={id:7,name:"Provider",service:"Service",service_stage:"pre_contract",is_test:false};
+  const review={primaryRegisterId:"11",risks:[{scenario:"A",registerId:"11"},{scenario:"B",registerId:"12"},{scenario:"C",registerId:""}]};
+  const current={id:5,service_id:7,state:"submitted",rule_version:"cgp_tprm_v2",scenario:"Primary",scope:{...normal,service_review:review},service_snapshot:null};
+  const older={...current,id:2,scope:{...normal,service_review:{...review,primaryRegisterId:"13"}}};
+  const [row]=portfolio.serviceRows([p],[older,current],"2026-12-16");
+  assert.equal(row.assessment.id,5);
+  assert.deepEqual(portfolio.assessmentRiskIds(row).sort((a,b)=>a-b),[11,12,13]);
+  assert.equal(portfolio.unmappedScenarios(row,new Set([11,12,13])),1);
+  assert.equal(portfolio.unmappedScenarios(row,new Set([11,13])),2);
+  assert.equal(portfolio.unmappedScenarios({...row,assessment:{...current,state:"draft"}},new Set()),0);
+});
