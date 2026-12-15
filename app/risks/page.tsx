@@ -227,7 +227,7 @@ function RiskRegister(){
         manage={register.manage} accept={allowAccept} recordAcceptance={id=>start("accept",id)}
         appetite={appetite} appetiteLoading={appetiteState==="loading"} appetiteError={appetiteState==="error"} configure={allowAccept?()=>start("appetite",null):undefined} trend={trend} trendError={trendError} sources={sources} actions={actions} actionError={actionError}/>}}
     section="مركز إدارة المخاطر السيبرانية"
-    initialQuick={focus==="critical"||focus==="overdue"?focus:"all"}
+    initialQuick={focus==="critical"||focus==="overdue"||focus==="review"?focus:"all"}
     add={register.manage?{label:"تسجيل خطر",run:()=>router.push(assetId?`/risks/new?asset=${assetId}`:"/risks/new")}:undefined}
     secondary={!register.loading&&!register.error&&<><button className={ui.secondary} onClick={()=>start("matrix",null)}>تحليل تفصيلي</button>{allowAccept&&<button className={ui.secondary} onClick={()=>{start("trash",null);void loadTrash(0)}}>السجلات المحذوفة</button>}</>}
     tools={filtered=><details className={style.export}><summary className={ui.secondary}>تصدير Excel</summary><div>
@@ -238,7 +238,7 @@ function RiskRegister(){
     followUp={[
       {key:"treatment-missing",label:"بانتظار خطة المعالجة",match:r=>!r.is_test&&riskNeedsAction(r)&&r.inherent_score!==null&&!hasTreatment(r)},
       {key:"overdue",label:"معالجات متأخرة",match:r=>!r.is_test&&overdue(r)},
-      {key:"review-due",label:"قرارات قبول مستحقة للمراجعة",match:r=>!r.is_test&&r.risk_status==="accepted"&&!!r.decision_review_date&&r.decision_review_date<=now}
+      {key:"review",label:"مراجعات مستحقة",match:r=>!r.is_test&&r.risk_status!=="closed"&&(!!r.next_review_date&&r.next_review_date<=now||r.risk_status==="accepted"&&!!r.decision_review_date&&r.decision_review_date<=now)}
     ]}
     quick={[{key:focus==="critical"?"critical":"priority",label:focus==="critical"?"حرجة ومفتوحة" :"مرتفع فأعلى · أحدث تقييم",match:r=>!r.is_test&&r.risk_method===NFCRM_RISK&&riskNeedsAction(r)&&(focus==="critical"?["كارثي","حرج"]:["مرتفع","كارثي","حرج"]).includes(riskLevelKey(r))},
       {key:"missing",label:"بانتظار التقييم الكامن",match:r=>!r.is_test&&needs(r)},{key:"reassessment",label:"تحتاج إعادة تقييم",match:r=>!r.is_test&&r.risk_method!==NFCRM_RISK&&riskNeedsAction(r)}]}
