@@ -14,11 +14,6 @@ export type Act = (
   action: string,
   data?: Record<string, unknown>,
 ) => Promise<boolean>;
-export type Control = {
-  id: number;
-  control_code: string;
-  frameworks: { code: string; version: string };
-};
 function formData(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
   return Object.fromEntries(
@@ -86,6 +81,17 @@ export function Editor({
         <h2>{groups[step].name}</h2>
         <small>الخطوة {step + 1} من 3</small>
       </div>
+      {step === 1 && (
+        <p>
+          <a
+            href="/incident-response?section=escalation"
+            target="_blank"
+            rel="noreferrer"
+          >
+            مراجعة التصعيد في خطة الاستجابة
+          </a>
+        </p>
+      )}
       <div className={s.options}>
         {flags.map(([k, title]) => (
           <label key={k}>
@@ -168,13 +174,11 @@ export function Review({
   director,
   act,
   fix,
-  controls,
 }: {
   plan: Plan;
   director: boolean;
   act: Act;
   fix: (i: number) => void;
-  controls: Control[];
 }) {
   const b = plan.body;
   const missing = groups.map((_, i) =>
@@ -187,21 +191,6 @@ export function Review({
     validField("maximum", b) &&
     Number(b.rto) > Number(b.maximum);
   const complete = missing.every((x) => !x.length) && !badTime;
-  const map: [string, string, string][] = [
-    ["ECC", "3-1-1", "توثيق المتطلبات واعتمادها"],
-    ["ECC", "3-1-2", "إثبات التطبيق"],
-    ["ECC", "3-1-3-1", "استمرار الأنظمة والإجراءات الأمنية"],
-    ["ECC", "3-1-3-2", "خطة الحوادث المؤثرة على الاستمرارية"],
-    ["ECC", "3-1-3-3", "خطط التعافي من الكوارث"],
-    ["ECC", "3-1-4", "المراجعة الدورية"],
-  ];
-  if (b.critical)
-    map.push(
-      ["CSCC", "3-1-1-1", "مركز التعافي"],
-      ["CSCC", "3-1-1-2", "إدراج النظام في الخطة"],
-      ["CSCC", "3-1-1-3", "اختبار فعالية التعافي سنويًا على الأقل"],
-      ["CSCC", "3-1-1-4", "توصية بإجراء اختبار تعافٍ حي"],
-    );
   return (
     <>
       <section className={s.card}>
@@ -294,35 +283,6 @@ export function Review({
           </p>
         )}
       </section>
-      <section className={s.card}>
-        <h2>الضوابط والأدلة المرتبطة</h2>
-        {map.map(([f, code, title]) => {
-          const c = controls.find(
-            (c) =>
-              c.frameworks.code === f &&
-              c.frameworks.version === (f === "ECC" ? "2-2024" : "2-2026") &&
-              c.control_code === code,
-          );
-          return (
-            <div key={f + code} className={s.line}>
-              <span>
-                <bdi className={s.code}>
-                  {f} {code}
-                </bdi>{" "}
-                {title}
-              </span>
-              {c ? (
-                <a href={"/controls/" + c.id + "#control-evidence"}>
-                  فتح الأدلة
-                </a>
-              ) : (
-                <small>الضابط غير متاح في السجل</small>
-              )}
-            </div>
-          );
-        })}
-        <a href="/incident-response">فتح خطة الاستجابة للحوادث المرتبطة</a>
-      </section>
     </>
   );
 }
@@ -341,7 +301,9 @@ export function Tests({
     [result, setResult] = useState("");
   const rto = Number(plan.body.rto);
   const gap = result === "no" || (elapsed !== "" && Number(elapsed) > rto);
-  const dr = tests.find((t) => t.kind !== "استمرارية التشغيل");
+  const dr = tests.find(
+    (t) => t.kind !== "استمرارية التشغيل" && t.revision === plan.revision,
+  );
   let next = "";
   if (dr) {
     const d = new Date(dr.day + "T12:00:00Z");
@@ -378,7 +340,13 @@ export function Tests({
             ? "استحقاق الاختبار السنوي التالي لهذا الإصدار · " +
               formatRiyadhDate(next) +
               (next < riyadhIsoDate() ? " · متأخر" : "")
-            : "لم يُسجّل اختبار تعافٍ للنظام الحساس في هذا الإصدار."}
+            : "لا يوجد اختبار تعافٍ مسجّل على المراجعة الحالية. راجع سجل الاختبارات السابقة."}
+        </p>
+      )}
+      {plan.body.critical && (
+        <p>
+          وثّق فحص استعادة النسخ الاحتياطية كل ثلاثة أشهر على الأقل في أدلة
+          الضابط <bdi>CSCC 2-8-2</bdi>.
         </p>
       )}
       {open && (
@@ -422,6 +390,12 @@ export function Tests({
               onChange={(e) => setElapsed(e.target.value)}
             />
           </label>
+          <p>
+            الهدف {rto} دقيقة
+            {elapsed !== ""
+              ? ` · الفرق عن الهدف ${Math.abs(Number(elapsed) - rto)} دقيقة · ${Number(elapsed) > rto ? "تجاوز الهدف" : "ضمن الوقت"}`
+              : ""}
+          </p>
           <label>
             نتيجة التحقق من معايير القبول
             <select
@@ -429,7 +403,9 @@ export function Tests({
               value={result}
               onChange={(e) => setResult(e.target.value)}
             >
-              <option value="" disabled>اختر النتيجة</option>
+              <option value="" disabled>
+                اختر النتيجة
+              </option>
               <option value="yes">تحققت المعايير</option>
               <option value="no">توجد فجوة</option>
             </select>
@@ -473,10 +449,16 @@ export function Tests({
             {t.minutes} دقيقة · مراجعة {t.revision}
           </p>
           <p>{t.evidence}</p>
+          {t.revision !== plan.revision && (
+            <small>الاختبار يخص مراجعة سابقة من هذا الإصدار.</small>
+          )}
           {t.gap && (
             <>
               <p>
                 {t.gap} · {t.owner} · {formatRiyadhDate(t.due)}
+                {!t.verified && t.due && t.due < riyadhIsoDate()
+                  ? " · متأخرة"
+                  : ""}
               </p>
               {t.verified ? (
                 <p>أُغلقت المعالجة · {t.verified}</p>

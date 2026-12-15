@@ -2,17 +2,29 @@
 import { useEffect, useRef, useState } from "react";
 import { requireProfile, type UserRole } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { formatRiyadhDate } from "@/lib/dates";
+import { formatRiyadhDate, riyadhIsoDate } from "@/lib/dates";
 import {
   download,
-  mdr,
+  scenarios,
   status,
   type Body,
   type Plan,
   type Test,
 } from "./model";
-import { Editor, Review, Tests, type Control } from "./forms";
+import { Editor, Review, Tests } from "./forms";
 import s from "./styles.module.css";
+import PlanSummary from "@/components/operations/PlanSummary";
+import {
+  PlanControls,
+  readControls,
+} from "@/components/operations/PlanControls";
+import {
+  continuity,
+  recovery,
+  sensitive,
+} from "@/components/operations/controls";
+import ui from "@/components/operations/plans.module.css";
+import { downloadPdf } from "@/components/operations/downloadPdf";
 
 async function read() {
   const [plans, tests, controls] = await Promise.all([
@@ -26,22 +38,17 @@ async function read() {
         "id,plan_id,version,revision,day,kind,minutes,passed,evidence,gap,owner,due,verified",
       )
       .order("day", { ascending: false }),
-    supabase
-      .from("controls")
-      .select("id,control_code,frameworks!inner(code,version,is_active)")
-      .in("frameworks.code", ["ECC", "CSCC"])
-      .eq("frameworks.is_active", true)
-      .like("control_code", "3-1%"),
+    readControls([...continuity, ...recovery, ...sensitive]),
   ]);
-  if (plans.error || tests.error || controls.error)
+  if (plans.error || tests.error)
     throw new Error("تعذر تحميل السجل. أعد المحاولة.");
   return {
     plans: (plans.data ?? []) as Plan[],
     tests: (tests.data ?? []) as Test[],
-    controls: (controls.data ?? []) as unknown as Control[],
+    controls,
   };
 }
-const tabs = ["إعداد الخطة", "المراجعة والضوابط", "الاختبارات"];
+const tabs = ["الخطة", "المراجعة والاعتماد", "الاختبارات", "الضوابط والأدلة"];
 const messages: Record<string, string> = {
   stale: "تغيّر السجل. أعد تحميل البيانات قبل المحاولة.",
   incomplete: "أكمل حقول الخطة قبل إرسالها.",
@@ -65,6 +72,8 @@ export default function Continuity() {
     [q, setQ] = useState(""),
     [busy, setBusy] = useState(false),
     [info, setInfo] = useState("");
+  const [showControls, setShowControls] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const lock = useRef(false),
     retry = useRef<{ key: string; nonce: string } | null>(null);
   useEffect(() => {
@@ -114,22 +123,22 @@ export default function Continuity() {
   function focus() {
     requestAnimationFrame(() => document.getElementById("bcp-title")?.focus());
   }
-  function select(p: Plan) {
+  function select(p: Plan, section = 0) {
     if (!canLeave()) return;
     setId(p.id);
     setVersion(p.version);
     setBody(p.body);
     setDirty(false);
     setStep(0);
-    setTab(0);
+    setTab(section);
     setInfo("");
     focus();
   }
-  function start(example: boolean) {
+  function start(example?: Body) {
     setId(crypto.randomUUID());
     setVersion(1);
-    setBody(example ? { ...mdr } : {});
-    setDirty(example);
+    setBody({ ...example });
+    setDirty(!!example);
     setStep(0);
     setTab(0);
     setInfo("");
@@ -202,12 +211,47 @@ export default function Continuity() {
     setTab(i);
     setInfo("");
   }
-  const approvedCount = new Set(
-    data?.plans.filter((p) => p.state === "approved").map((p) => p.id),
-  ).size;
+  const approved = (key: string) =>
+    data?.plans.find((p) => p.id === key && p.state === "approved");
+  const current = latest
+    .map((p) => approved(p.id))
+    .filter((p): p is Plan => !!p);
+  const today = riyadhIsoDate();
+  const late = (p: Plan) => !!p.review_on && p.review_on < today;
+  async function pdf(item: Plan, type: "BCP" | "DRP") {
+    setDownloading(true);
+    setInfo("");
+    try {
+      await downloadPdf(
+        "/business-continuity/pdf",
+        {
+          id: item.id,
+          version: String(item.version),
+          revision: String(item.revision),
+          type,
+        },
+        `Madar-${type}-${item.id.slice(0, 8)}-v${item.version}-${item.state}.pdf`,
+      );
+    } catch (e) {
+      setInfo(e instanceof Error ? e.message : "تعذّر التنزيل.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+  const templates = (
+    <div className={s.templates}>
+      {scenarios.map(({ title, summary, body }) => (
+        <button key={title} onClick={() => start(body)}>
+          <strong>{title}</strong>
+          <span>{summary}</span>
+          <small>استخدام النموذج ←</small>
+        </button>
+      ))}
+    </div>
+  );
   return (
     <main dir="rtl" className={s.page}>
-      <header className={s.hero}>
+      <header className={ui.hero}>
         <div>
           {id && (
             <button className={s.back} disabled={busy} onClick={home}>
@@ -215,17 +259,18 @@ export default function Continuity() {
             </button>
           )}
           <h1 id="bcp-title" tabIndex={-1}>
-            {id ? body.name || "خطة جديدة" : "استمرارية العمليات السيبرانية"}
+            <bdi>BCP</bdi>{" "}
+            {id ? body.name || "خطة جديدة" : "خطة استمرارية الأعمال"}
           </h1>
           <p>
             {id
               ? `الإصدار ${version} · ${plan ? status[plan.state] : "مسودة جديدة"}`
-              : "خطط استمرار الوظائف الأمنية والتعافي من الانقطاع"}
+              : "نطاق الخطة · العمليات السيبرانية"}
           </p>
         </div>
         {!id && data && (
-          <button className={s.primary} onClick={() => start(false)}>
-            إنشاء خطة
+          <button className={s.primary} onClick={() => start()}>
+            إنشاء خطة استمرارية
           </button>
         )}
       </header>
@@ -242,24 +287,26 @@ export default function Continuity() {
       {!data && !info && <p role="status">جارٍ تحميل خطط الاستمرارية…</p>}
       {data && !id && (
         <>
-          <div className={s.metrics}>
-            {[
-              ["العمليات المسجّلة", latest.length],
-              ["عمليات لها خطة معتمدة", approvedCount],
-              [
-                "معالجات مفتوحة",
-                data.tests.filter((t) => t.gap && !t.verified).length,
-              ],
-            ].map(([l, n]) => (
-              <div key={l}>
-                <strong>{n}</strong>
-                <span>{l}</span>
-              </div>
-            ))}
-          </div>
+          {latest.length > 0 && (
+            <PlanSummary
+              items={[
+                ["العمليات", latest.length],
+                ["لها خطة معتمدة", current.length],
+                [
+                  "مراجعات متأخرة",
+                  current.filter(late).length,
+                  current.some(late),
+                ],
+                [
+                  "معالجات مفتوحة",
+                  data.tests.filter((t) => t.gap && !t.verified).length,
+                ],
+              ]}
+            />
+          )}
           <section className={s.card}>
             <div className={s.sectionTitle}>
-              <h2>سجل الخطط</h2>
+              <h2>{latest.length ? "سجل الخطط" : "إعداد أول خطة"}</h2>
               {latest.length > 0 && (
                 <input
                   aria-label="بحث في الخطط"
@@ -270,54 +317,115 @@ export default function Continuity() {
               )}
             </div>
             {!latest.length ? (
-              <div className={s.empty}>
-                <strong>ابدأ بأول عملية أمنية</strong>
+              <>
                 <p>
-                  اختر نموذج انقطاع الربط مع مزوّد المراقبة لتخصيصه، أو أنشئ خطة
-                  فارغة.
+                  ما زال السجل فارغًا. اختر نموذجًا لتخصيصه أو أنشئ خطة جديدة.
                 </p>
-                <button onClick={() => start(true)}>
-                  استخدام نموذج انقطاع MDR
-                </button>
-              </div>
+                {templates}
+              </>
             ) : (
               latest
                 .filter((p) =>
-                  (p.body.name + " " + p.body.owner).includes(q.trim()),
+                  [p, approved(p.id)].some(
+                    (item) =>
+                      item &&
+                      [item.body.name, item.body.owner]
+                        .join(" ")
+                        .includes(q.trim()),
+                  ),
                 )
                 .map((p) => {
-                  const lastTest = data.tests.find((test) => test.plan_id === p.id && test.version === p.version);
+                  const active = approved(p.id);
+                  const viewed = active ?? p;
+                  const lastTest = data.tests.find(
+                    (test) =>
+                      test.plan_id === viewed.id &&
+                      test.version === viewed.version &&
+                      test.revision === viewed.revision,
+                  );
                   return (
-                  <div className={s.line} key={p.id}>
-                    <div>
-                      <button
-                        className={s.textButton}
-                        onClick={() => select(p)}
-                      >
-                        {p.body.name}
-                      </button>
-                      <p>
-                        {p.body.owner || "لم يُحدّد المسؤول"} · الإصدار{" "}
-                        {p.version}
-                      </p>
+                    <div className={s.line} key={p.id}>
+                      <div>
+                        <button
+                          className={s.textButton}
+                          onClick={() => select(viewed)}
+                        >
+                          {viewed.body.name}
+                        </button>
+                        <p>
+                          {viewed.body.owner || "لم يُحدّد المسؤول"} · الإصدار{" "}
+                          {viewed.version}
+                        </p>
+                      </div>
+                      <div>
+                        <span className={s.pill}>{status[viewed.state]}</span>
+                        {active && (
+                          <p className={late(active) ? ui.warning : undefined}>
+                            {late(active)
+                              ? "المراجعة متأخرة"
+                              : "المراجعة القادمة"}{" "}
+                            · {formatRiyadhDate(active.review_on)}
+                          </p>
+                        )}
+                        {viewed !== p && (
+                          <button
+                            onClick={() =>
+                              select(p, p.state === "review" ? 1 : 0)
+                            }
+                          >
+                            متابعة الإصدار {p.version} · {status[p.state]}
+                          </button>
+                        )}
+                        <p>
+                          {lastTest
+                            ? `آخر اختبار · ${lastTest.kind} · ${lastTest.passed ? "حقق الهدف" : "لم يحقق الهدف"} · ${lastTest.day}`
+                            : "لا يوجد اختبار على المراجعة الحالية"}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <span className={s.pill}>{status[p.state]}</span>
-                      <p>{lastTest ? `آخر اختبار · ${lastTest.kind} · ${lastTest.passed ? "حقق الهدف" : "لم يحقق الهدف"} · ${lastTest.day}` : "لم يُسجّل اختبار لهذا الإصدار"}</p>
-                    </div>
-                  </div>
-                );})
+                  );
+                })
             )}
             {!!latest.length &&
               !latest.some((p) =>
-                (p.body.name + " " + p.body.owner).includes(q.trim()),
+                [p, approved(p.id)].some(
+                  (item) =>
+                    item &&
+                    [item.body.name, item.body.owner]
+                      .join(" ")
+                      .includes(q.trim()),
+                ),
               ) && <p>لا توجد خطط تطابق البحث.</p>}
             {!!latest.length && (
-              <button onClick={() => start(true)}>
-                استخدام نموذج انقطاع MDR
-              </button>
+              <details>
+                <summary>نماذج الاستمرارية</summary>
+                {templates}
+              </details>
             )}
           </section>
+          <div className={ui.heading}>
+            <button
+              aria-expanded={showControls}
+              onClick={() => setShowControls(!showControls)}
+            >
+              الضوابط والأدلة
+            </button>
+            <a href="/incident-response">خطة الاستجابة للحوادث</a>
+          </div>
+          {showControls && (
+            <PlanControls
+              rows={data.controls}
+              main={continuity}
+              related={recovery}
+              critical={
+                latest.some(
+                  (p) => p.body.critical || approved(p.id)?.body.critical,
+                )
+                  ? sensitive
+                  : []
+              }
+            />
+          )}
         </>
       )}
       {data && id && (
@@ -342,12 +450,28 @@ export default function Continuity() {
                   ))}
                 </select>
               </label>
-              <button disabled={dirty} onClick={() => download(plan, "BCP")}>
-                تنزيل خطة الاستمرارية
+              <button
+                className={s.primary}
+                disabled={dirty || downloading}
+                onClick={() => void pdf(plan, "BCP")}
+              >
+                تنزيل الخطة (PDF)
               </button>
-              <button disabled={dirty} onClick={() => download(plan, "DRP")}>
-                تنزيل خطة التعافي
+              <button
+                disabled={dirty || downloading}
+                onClick={() => void pdf(plan, "DRP")}
+              >
+                تنزيل التعافي (PDF)
               </button>
+              <details>
+                <summary>نسخة نصية</summary>
+                <button disabled={dirty} onClick={() => download(plan, "BCP")}>
+                  الاستمرارية
+                </button>
+                <button disabled={dirty} onClick={() => download(plan, "DRP")}>
+                  التعافي
+                </button>
+              </details>
               {plan.state === "approved" &&
                 versions[0]?.version === version && (
                   <button onClick={() => void act("revise")}>
@@ -355,6 +479,29 @@ export default function Continuity() {
                   </button>
                 )}
             </div>
+          )}
+          {plan && (
+            <PlanSummary
+              items={[
+                ["مسؤول العملية", plan.body.owner || "غير محدد"],
+                [
+                  "زمن الاستعادة المستهدف",
+                  plan.body.rto ? `${plan.body.rto} دقيقة` : "غير محدد",
+                ],
+                [
+                  "أقصى فقد للبيانات",
+                  plan.body.noData
+                    ? "لا ينطبق"
+                    : plan.body.rpo
+                      ? `${plan.body.rpo} دقيقة`
+                      : "غير محدد",
+                ],
+                [
+                  "معالجات مفتوحة",
+                  tests.filter((t) => t.gap && !t.verified).length,
+                ],
+              ]}
+            />
           )}
           <nav
             className={s.tabs}
@@ -374,7 +521,7 @@ export default function Continuity() {
           </nav>
           {!plan && (
             <p id="bcp-first-save" className={s.notice}>
-              احفظ المسودة لفتح المراجعة والاختبارات.
+              احفظ المسودة لفتح المراجعة والاختبارات والأدلة.
             </p>
           )}
           {tab === 0 && (
@@ -400,7 +547,14 @@ export default function Continuity() {
                 setTab(0);
                 setStep(i);
               }}
-              controls={data.controls}
+            />
+          )}
+          {tab === 3 && plan && (
+            <PlanControls
+              rows={data.controls}
+              main={continuity}
+              related={recovery}
+              critical={plan.body.critical ? sensitive : []}
             />
           )}
           {tab === 2 && plan && (

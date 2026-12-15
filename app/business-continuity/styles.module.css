@@ -6,18 +6,6 @@
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
-.hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  background: linear-gradient(115deg, #e2f3ef, #f8fbf7 70%);
-  border: 1px solid #c9e2db;
-  border-inline-start: 5px solid #198271;
-  border-radius: 18px;
-  padding: clamp(18px, 3vw, 36px);
-}
 .page h1,
 .page h2,
 .page h3,
@@ -34,9 +22,7 @@
 .page h3 {
   font-size: 1rem;
 }
-.hero p,
 .line p,
-.empty p,
 .page small {
   color: #4d6861;
 }
@@ -49,8 +35,7 @@
   min-width: 0;
   margin: 0;
 }
-.card,
-.metrics > div {
+.card {
   background: #fff;
   border: 1px solid #d5e3de;
   border-radius: 14px;
@@ -58,23 +43,6 @@
 .card {
   padding: clamp(16px, 2.6vw, 28px);
   margin-block: 15px;
-}
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-block: 18px;
-}
-.metrics > div {
-  padding: 14px 18px;
-}
-.metrics strong,
-.metrics span {
-  display: block;
-}
-.metrics strong {
-  font-size: 1.5rem;
-  color: #126655;
 }
 .page button,
 .page input,
@@ -237,17 +205,12 @@
   padding-block: 12px;
 }
 .notice,
-.empty,
 .result {
   background: #f2f8f5;
   border-radius: 10px;
   padding: 14px;
   margin-block: 12px;
 }
-.empty {
-  padding: 24px;
-}
-.empty p,
 .card > p {
   margin-block: 8px;
 }
@@ -274,15 +237,6 @@
   .grid {
     grid-template-columns: 1fr;
   }
-  .metrics {
-    gap: 6px;
-  }
-  .metrics > div {
-    padding: 9px;
-  }
-  .metrics span {
-    font-size: 0.8rem;
-  }
   .steps {
     gap: 4px;
   }
@@ -303,9 +257,6 @@
   .page {
     padding: 10px;
   }
-  .hero {
-    padding: 16px;
-  }
   .page input,
   .page textarea,
   .page select {
@@ -313,5 +264,46 @@
   }
   .sectionTitle input {
     width: 100%;
+  }
+}
+
+.templates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.templates button {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: start;
+  align-items: flex-start;
+  padding: 18px;
+  border-color: #cfe0dc;
+  background: #f7fbfa;
+}
+.templates span {
+  font-weight: 400;
+  font-size: 0.92rem;
+  color: #425d59;
+}
+.templates small {
+  color: #07675a;
+  margin-top: auto;
+  padding-top: 8px;
+}
+@media (max-width: 680px) {
+  .templates {
+    grid-template-columns: 1fr;
+  }
+  .templates button {
+    width: 100%;
+    gap: 3px;
+    padding: 12px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 }
