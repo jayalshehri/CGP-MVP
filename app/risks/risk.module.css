@@ -45,3 +45,10 @@
 .cia{display:grid;gap:9px;border:1px solid #d4e3df;border-radius:12px;padding:12px;background:#f6faf8;min-width:0}.cia small,.actionItem small{color:#50696c;font-size:.8rem}.ciaGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ciaGrid label{min-width:0}.ciaGrid select{width:100%;min-width:0}.ciaResult{padding:9px;border-radius:8px;background:#e3f0eb;color:#245b4f;font-weight:650}.actionSection{display:grid;gap:10px;margin:10px 0;padding:14px;border:1px solid #cfdfdb;border-radius:12px;background:#f7faf9}.actionSection header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}.actionSection progress{width:100%;accent-color:#34786d}.actionItem{background:white;border:1px solid #dce5e3;border-radius:8px;padding:10px;display:grid;gap:7px}.actionSection details summary{cursor:pointer;color:#215d52;font-weight:650}.actionSection form{margin-top:8px}.actionItem small{overflow-wrap:anywhere}.riskActionsInline{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.riskActionsInline button{margin:0}.riskSummaryNote{font-size:.82rem;color:#45605f;display:block}.compactPlan{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.emptyActual{border:1px solid #d8e5df;border-radius:10px;padding:12px;background:#f5f9f7;color:#28564f}
 @media(max-width:680px){.ciaGrid{grid-template-columns:1fr}}
 .veryLow{background:#25745d;color:#fff}.low{background:#b9dfc4;color:#174d34}.medium{background:#f5db81;color:#684a08}.high{background:#d76558;color:#351c1c}.critical{background:#a32032;color:#fff}.deleteLink{display:inline-flex;margin-inline-start:6px;padding:2px 7px}
+
+.cycle {padding:16px;margin-block:14px;border:1px solid #d4e4df;border-radius:14px;background:#f7fbf9;color:#214846}
+.cycle summary {font-weight:650;cursor:pointer;padding-block:10px}
+.cycle article {padding:10px 14px;border-inline-start:3px solid #559585;margin:8px 0;background:white;border-radius:6px;overflow-wrap:anywhere}
+.cycle small {color:#50696e}
+.cycle label {display:grid;gap:6px}
+.cycle :is(select,input,textarea){padding:9px;border:1px solid #bfd5d1;border-radius:8px;background:white;min-width:0;font:inherit}

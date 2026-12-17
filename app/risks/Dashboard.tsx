@@ -1,3 +1,4 @@
+import {annual,dueReview,type Cycle} from "@/lib/risk-cycle";
 import Link from "next/link";
 import { assessmentRiskIds, summarizeService, unmappedScenarios } from "@/lib/tprm-portfolio";
 import type { ExternalPortfolio } from "./useExternalPortfolio";
@@ -9,7 +10,7 @@ import { isRiskTreatmentOverdue, riskNeedsAction } from "@/lib/operations-follow
 import s from "./dashboard.module.css";
 import type { RiskGovernance, RiskSources, RiskAction } from "./GovernanceFields";
 
-export type DashboardRisk = RiskExportRow & RiskGovernance & {
+export type DashboardRisk = Cycle & RiskExportRow & RiskGovernance & {
   id:number; risk_title:string|null; risk_status:string; decision_review_date:string|null;
   is_test?:boolean; responsible_department?:string|null; assessment_trigger?:string|null; trigger_reference?:string|null;
 };
@@ -26,7 +27,7 @@ const ar=(n:number)=>n.toLocaleString("ar-EG");
 const pct=(n:number,d:number)=>d?ar(Math.round(n*100/d))+"٪":"—";
 const stages={inherent:"الكامن",residual:"المتبقي"};
 const cards={
-  active:"المخاطر النشطة", "periodic-review":"مراجعة دورية مستحقة", "review-missing":"موعد المراجعة غير محدد", "department-missing":"الإدارة غير محددة", "source-missing":"مصدر غير مرتبط", "decision-pending":"طلبات قبول مرفوعة", high:"المتبقي المرتفع والكارثي", awaiting:"بانتظار تقييم المتبقي",
+  sensitive:"سجل الأنظمة الحساسة",active:"المخاطر النشطة", "periodic-review":"مراجعة دورية مستحقة", "review-missing":"موعد المراجعة غير محدد", "department-missing":"الإدارة غير محددة", "source-missing":"مصدر غير مرتبط", "decision-pending":"طلبات قبول مرفوعة", high:"المتبقي المرتفع والكارثي", awaiting:"بانتظار تقييم المتبقي",
   late:"معالجات متأخرة", outside:"خارج مستوى القبول", acceptance:"جاهزة لتوثيق القبول", review:"مراجعات قبول مستحقة",
   "latest-high":"مرتفعة فأعلى · آخر تقييم", "plan-missing":"بانتظار خطة مكتملة", "plan-verified":"متبقي متاح", "plan-progress":"خطة بانتظار التحقق", "tests":"سجلات اختبارية", "legacy":"تحتاج إعادة تقييم وفق NFCRM"
 };
@@ -54,8 +55,9 @@ export function matchesDashboard(r:DashboardRisk,key:string,day:string,appetite?
   if(key==="tests")return !!r.is_test;
   if(r.is_test||r.risk_status==="closed")return false;
   switch(key){
+    case "sensitive":return !!r.sensitive_system;
     case "active":return true;
-    case "periodic-review":return !!r.next_review_date&&r.next_review_date<=day;
+    case "periodic-review":return (dueReview(r,day)??"9999")<=day;
     case "review-missing":return !r.next_review_date;
     case "department-missing":return !r.responsible_department?.trim();
     case "source-missing":return mandatoryTrigger(r.assessment_trigger)&&!r.source_project_id&&!r.source_service_id;
@@ -92,7 +94,10 @@ export function decisionReasons(r:DashboardRisk,day:string,appetite?:Appetite|nu
   if(outsideAppetite(r,appetite))reasons.push(r.risk_status==="accepted"?"متبقي خارج مستوى القبول · قبول مسجّل":"خارج مستوى القبول · يتطلب قرارًا أو معالجة إضافية");
   if(highLevel(latestStage(r)?.level))reasons.push(residual?"مخاطر مرتفعة وفق التقييم المتبقي":"مخاطر كامنة مرتفعة · المتبقي غير متاح");
   if(readyToAccept(r))reasons.push(r.decision_requested_at?"طلب قبول بانتظار توثيق قرار صاحب الصلاحية":"رفع طلب قبول الخطر");
-  if(r.next_review_date&&r.next_review_date<=day)reasons.push("استحقت المراجعة الدورية");
+  if(highLevel(latestStage(r)?.level)&&r.risk_method===NFCRM_RISK)reasons.push("تحقق فورًا من الرفع عبر حصين أو القناة المعتمدة وتحديث خطة التعامل · NFCRM ٥٫٥");
+  if(annual(r,day))reasons.push("نظام حساس · التقييم السنوي مستحق");
+  if((dueReview(r,day)??"9999")<=day&&!reviewDue(r,day))reasons.push("استحقت المراجعة الدورية");
+  if(r.review_outcome==="reassess")reasons.push("طلب إعادة تقييم");
   if(reviewDue(r,day))reasons.push("استحقت مراجعة القبول");
   if(isRiskTreatmentOverdue(r,day))reasons.push("تأخرت المعالجة منذ "+formatRiyadhDate(r.action_due_date));
   if(riskNeedsAction(r)&&!completePlan(r)&&highLevel(latestStage(r)?.level))reasons.push("خطة المعالجة أو المسؤول أو الموعد غير مكتمل");
@@ -125,11 +130,11 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
   const legacy=active.length-pool.length;
   const appetiteEligible=available;
   const queue=active.map(r=>({r,reasons:decisionReasons(r,day,appetite),score:latestStage(r)})).filter(x=>x.reasons.length)
-    .sort((a,b)=>Number(outsideAppetite(b.r,appetite))-Number(outsideAppetite(a.r,appetite))||
+    .sort((a,b)=>Number(reviewDue(b.r,day))-Number(reviewDue(a.r,day))||Number(!!b.r.decision_requested_at&&b.r.risk_status!=="accepted")-Number(!!a.r.decision_requested_at&&a.r.risk_status!=="accepted")||Number(outsideAppetite(b.r,appetite))-Number(outsideAppetite(a.r,appetite))||
     (levels.indexOf((b.score?.level==="حرج"?"كارثي":b.score?.level)??"")-levels.indexOf((a.score?.level==="حرج"?"كارثي":a.score?.level)??""))||
     (b.score?.score??-1)-(a.score?.score??-1)||a.r.id-b.r.id);
-  const decisionQueue=queue.filter(({r})=>readyToAccept(r)||outsideAppetite(r,appetite)||highLevel(latestStage(r)?.level)||reviewDue(r,day));
-  const followupQueue=queue.filter(({r})=>r.risk_method!==NFCRM_RISK||isRiskTreatmentOverdue(r,day)||!!r.next_review_date&&r.next_review_date<=day||!completePlan(r));
+  const decisionQueue=queue.filter(({r})=>readyToAccept(r)||outsideAppetite(r,appetite)||highLevel(latestStage(r)?.level)||reviewDue(r,day)||annual(r,day));
+  const followupQueue=queue.filter(({r})=>r.risk_method!==NFCRM_RISK||isRiskTreatmentOverdue(r,day)||(dueReview(r,day)??"9999")<=day||r.review_outcome==="reassess"||!completePlan(r));
   const visibleQueue=queueMode==="decision"?decisionQueue:followupQueue;
   const externalReady=external?.state==="ready";
   const externalServices=(external?.services??[]).filter(r=>!r.is_test&&r.service_stage!=="ended");
@@ -189,7 +194,7 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
     <footer><span>على الخريطة {ar(rated)} من {ar(active.length)} مخاطر فعلية</span><button type="button" onClick={()=>select(`pending:${method}:${stage}`)}>غير مقيّمة · {ar(pool.length-rated)}</button>{legacy>0&&<button type="button" onClick={()=>select("legacy")}>تقييم سابق · {ar(legacy)}</button>}</footer></section>
     <section className={s.panel}><header><h2>{accept?"مخاطر تحتاج قراري":"مخاطر تحتاج متابعة القرار"}</h2><b className={s.count}>{ar(decisionQueue.length)}</b></header><div className={s.switcher}><button type="button" aria-pressed={queueMode==="decision"} onClick={()=>{setQueueMode("decision");setAll(false)}}>قرارات وتصعيد ({ar(decisionQueue.length)} مخاطر{externalReady? ` · ${ar(serviceDecisions.length)} خدمات`:""})</button><button type="button" aria-pressed={queueMode==="followup"} onClick={()=>{setQueueMode("followup");setAll(false)}}>متابعة تشغيلية ({ar(followupQueue.length)} مخاطر{externalReady? ` · ${ar(serviceFollowup.length)} خدمات`:""})</button></div>
     {!visibleQueue.length&&!serviceQueue.length&&<p className={s.empty}>لا توجد حالات مستحقة ضمن السجلات المتاحة.</p>}
-    {(all?visibleQueue:visibleQueue.slice(0,4)).map(({r,reasons,score})=><article className={s.item} key={r.id}><button type="button" aria-expanded={expanded===r.id} onClick={()=>setExpanded(expanded===r.id?null:r.id)}><span className={s.itemTitle}><b>{riskTitle(r)}</b><em className={color(score?.level??"")}>{score?`${score.level} · ${ar(score.score!)}`:"غير مقيّم"}</em></span><small>{r.risk_method!==NFCRM_RISK?"تقييم سابق":approvedStage(r,"residual")?"المتبقي":"الكامن"} · {department(r)} · <bdi>{r.risk_code}</bdi></small><span>{reasons.join(" · ")}</span><small>المالك: {r.risk_owner||"غير مسجل"} · الموعد: {formatRiyadhDate(r.next_review_date??r.action_due_date)}</small></button>
+    {(all?visibleQueue:visibleQueue.slice(0,4)).map(({r,reasons,score})=><article className={s.item} key={r.id}><button type="button" aria-expanded={expanded===r.id} onClick={()=>setExpanded(expanded===r.id?null:r.id)}><span className={s.itemTitle}><b>{riskTitle(r)}</b><em className={color(score?.level??"")}>{score?`${score.level} · ${ar(score.score!)}`:"غير مقيّم"}</em></span><small>{r.risk_method!==NFCRM_RISK?"تقييم سابق":approvedStage(r,"residual")?"المتبقي":"الكامن"} · {department(r)} · <bdi>{r.risk_code}</bdi></small><span>{reasons.join(" · ")}</span><small>المالك: {r.risk_owner||"غير مسجل"} · الموعد: {formatRiyadhDate(dueReview(r,day)??r.action_due_date)}</small></button>
       {expanded===r.id&&<div><RiskSummary row={r}/><button type="button" onClick={()=>open(r.id)}>فتح السجل الكامل</button>{manage&&accept&&readyToAccept(r)&&r.decision_requested_at&&<button type="button" onClick={()=>recordAcceptance(r.id)}>توثيق قرار القبول</button>}</div>}</article>)}
     {serviceQueue.length>0&&<div className={s.serviceQueue}><strong>إجراءات تقييم الخدمات الخارجية</strong>{(all?serviceQueue:serviceQueue.slice(0,4)).map(r=><Link key={r.id} href={`/risks?view=third-parties&service=${r.id}`}><span><b>{r.service}</b><small>{r.name} · {r.state} · {r.owner}</small></span><span>{[r.decision?"بانتظار القرار":null,r.timingGap?"فجوة توقيت":null,r.high?"متبقي مرتفع":null,r.overdue?"مستحقة":null,r.pendingEvidence?"أدلة ناقصة":null,r.unmapped?"ربط بالسجل مطلوب":null,r.actionCount?"معالجات مفتوحة":null].filter(Boolean).join(" · ")||"يحتاج تقييمًا"}</span></Link>)}</div>}
     {(visibleQueue.length>4||serviceQueue.length>4)&&<button className={s.more} type="button" onClick={()=>setAll(!all)}>{all?"عرض أقل":`عرض جميع الحالات`}</button>}
@@ -216,7 +221,7 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
     </div>
     <div className={s.analytics}>
       <section className={s.panel}><header><h2>جودة بيانات السجل</h2></header>
-        {["department-missing","review-missing","source-missing"].map(key=><button key={key} type="button" className={s.dept} onClick={()=>select(key)}><span>{cards[key as keyof typeof cards]}</span><span className={s.track}><i style={{width:active.length?keyCount(key)/active.length*100+"%":"0%"}}/></span><b>{ar(keyCount(key))}</b></button>)}
+        {["sensitive","department-missing","review-missing","source-missing"].map(key=><button key={key} type="button" className={s.dept} onClick={()=>select(key)}><span>{cards[key as keyof typeof cards]}</span><span className={s.track}><i style={{width:active.length?keyCount(key)/active.length*100+"%":"0%"}}/></span><b>{ar(keyCount(key))}</b></button>)}
       </section>
       <section className={s.panel}><header><h2>تغطية مصادر التقييم · ECC 1-5-3</h2></header>
       {!sources||sources.loading?<p>جارٍ تحميل المصادر…</p>:sources.error?<p>التغطية غير متاحة: لم يكتمل تحميل المصادر.</p>:<>
@@ -232,4 +237,5 @@ export default function Dashboard({rows,day,selected,select,open,manage,accept,r
     </div></details>
   </section>
 }
+
 

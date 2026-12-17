@@ -56,7 +56,7 @@ export function SourceFields({sources,trigger,projectId,serviceId,reference,test
 export function ReviewFields({risk,today}:{risk?:RiskGovernance;today:string}){
  return <><Input name="next_review_date" label="تاريخ المراجعة الدورية القادمة" value={risk?.next_review_date} type="date" min={today}/><Input name="review_basis" label="أساس الموعد أو سبب إعادة التقييم" value={risk?.review_basis}/></>;
 }
-export type RiskAction=RecordRow&{risk_id:number;description:string;owner:string;due_on:string;state:"planned"|"in_progress"|"submitted"|"verified";evidence_reference:string|null;review_note:string|null;verified_at:string|null};
+export type RiskAction=RecordRow&{submitted_actor?:string|null;verified_by?:string|null;risk_id:number;description:string;owner:string;due_on:string;state:"planned"|"in_progress"|"submitted"|"verified";evidence_reference:string|null;review_note:string|null;verified_at:string|null};
 export const actionStatus:Record<RiskAction["state"],string>={planned:"مخطط",in_progress:"قيد التنفيذ",submitted:"بانتظار التحقق",verified:"تم التحقق"};
 export function actionStats(actions:RiskAction[],today:string){return {total:actions.length,verified:actions.filter(a=>a.state==="verified").length,late:actions.filter(a=>a.state!=="verified"&&a.due_on<today).length}}
 export function RiskActions({riskId,actions,manage,locked,reload,today}:{riskId:number;actions:RiskAction[];manage:boolean;locked:boolean;reload:()=>void;today:string}){
@@ -70,7 +70,7 @@ export function RiskActions({riskId,actions,manage,locked,reload,today}:{riskId:
    const result=a?await supabase.from("cyber_risk_actions").update(values).eq("id",a.id).eq("updated_at",a.updated_at).select("id").maybeSingle():await supabase.from("cyber_risk_actions").insert(values).select("id").single();
    if(result.error||!result.data)throw new Error(result.error?.message||"conflict");
    setEditing(null);reload();
-  }catch{setError("تعذّر حفظ الإجراء. راجع الصلاحية، الدليل والحالة أو حدّث الصفحة.");}finally{setBusy(false);}
+  }catch{setError("تعذّر الحفظ. يحتاج التحقق لمستخدم مستقل عن مُرسل الدليل. أعد إرسال الأدلة القديمة عند الحاجة.");}finally{setBusy(false);}
  }
  return <section className={s.actionSection}>
   <header><strong>إجراءات المعالجة</strong><span>{stats.verified} / {stats.total} تم التحقق · {stats.late} متأخرة</span></header>
@@ -90,4 +90,5 @@ export function RiskActions({riskId,actions,manage,locked,reload,today}:{riskId:
  </section>;
 }
 export function ciaForStage(r:RiskGovernance,stage:RiskStage){return stage==="inherent"?r.inherent_cia:r.residual_cia}
+
 
