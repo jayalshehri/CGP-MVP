@@ -29,7 +29,7 @@ do $$begin
  begin update cyber_risk_actions set state='verified';raise exception 'self';exception when others then if sqlerrm<>'risk_independent_verification' then raise;end if;end;
 end$$;
 set fixture.uid='00000000-0000-0000-0000-000000000002';
-update cyber_risk_actions set state='verified',verified_by=auth.uid(),verified_at=now(),review_note='check';
+update cyber_risk_actions set state='verified',verified_by=auth.uid(),verified_at=clock_timestamp(),review_note='check';
 update cyber_risks set residual_likelihood=2,residual_impact=3 where id=1;
 update cyber_risks set decision_requested_at=now(),decision_request_note='test' where id=1;
 do $$begin

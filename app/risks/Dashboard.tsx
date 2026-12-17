@@ -94,6 +94,7 @@ export function decisionReasons(r:DashboardRisk,day:string,appetite?:Appetite|nu
   if(outsideAppetite(r,appetite))reasons.push(r.risk_status==="accepted"?"متبقي خارج مستوى القبول · قبول مسجّل":"خارج مستوى القبول · يتطلب قرارًا أو معالجة إضافية");
   if(highLevel(latestStage(r)?.level))reasons.push(residual?"مخاطر مرتفعة وفق التقييم المتبقي":"مخاطر كامنة مرتفعة · المتبقي غير متاح");
   if(readyToAccept(r))reasons.push(r.decision_requested_at?"طلب قبول بانتظار توثيق قرار صاحب الصلاحية":"رفع طلب قبول الخطر");
+  if(highLevel(latestStage(r)?.level)&&r.risk_method===NFCRM_RISK)reasons.push("تحقق فورًا من الرفع عبر حصين أو القناة المعتمدة وتحديث خطة التعامل · NFCRM ٥٫٥");
   if(annual(r,day))reasons.push("نظام حساس · التقييم السنوي مستحق");
   if((dueReview(r,day)??"9999")<=day&&!reviewDue(r,day))reasons.push("استحقت المراجعة الدورية");
   if(r.review_outcome==="reassess")reasons.push("طلب إعادة تقييم");
