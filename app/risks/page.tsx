@@ -1,5 +1,6 @@
 "use client";
 
+import ReviewTrail from "./ReviewTrail";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useEffect, useState } from "react";
@@ -194,7 +195,7 @@ function RiskRegister({view}:{view:WorkspaceView}){
       const trigger=nullable(data,"assessment_trigger"),reference=nullable(data,"trigger_reference");
       const project=number(data,"source_project_id"),service=number(data,"source_service_id");
       if(mandatoryTrigger(trigger)&&!reference&&!project&&!service){setError("أدخل مرجع المشروع أو التغيير أو الخدمة المرتبطة بالتقييم.");return;}
-      Object.assign(payload,{responsible_department:nullable(data,"responsible_department"),assessment_trigger:trigger,trigger_reference:reference,source_project_id:project,source_service_id:service,next_review_date:nullable(data,"next_review_date"),review_basis:nullable(data,"review_basis")});
+      Object.assign(payload,{sensitive_system:data.has("sensitive"),responsible_department:nullable(data,"responsible_department"),assessment_trigger:trigger,trigger_reference:reference,source_project_id:project,source_service_id:service,next_review_date:nullable(data,"next_review_date"),review_basis:nullable(data,"review_basis")});
       if(allowAccept)payload.is_test=data.get("is_test")==="test";
     }
     if(mode==="override"){
@@ -205,6 +206,7 @@ function RiskRegister({view}:{view:WorkspaceView}){
       const likelihood=number(data,"likelihood"),impact=number(data,"impact"),cia=readCIA(data),basis=str(data,"likelihood_basis");
       if(!cia||!basis||!likelihood||!impact){setError("أكمل تحليل CIA ومبرر الاحتمالية.");return;}
       if(stage==="residual"){
+        if(likelihood*impact>0&&likelihood*impact<Math.max(chosen.inherent_score||0,chosen.residual_score||0)&&allowAccept&&!chosenActions.some(a=>a.state==="verified"&&a.submitted_actor&&a.verified_by&&a.verified_by!==a.submitted_actor)){setError("قبل تخفيض الدرجة، أضف إجراء معالجة بدليل وتحقق مستقل من الفعالية.");return;}
         if(actionError||chosenActions.some(a=>a.state!=="verified")){setError("أكمل التحقق من جميع إجراءات المعالجة أولًا.");return;}
         if(chosen.risk_method!==NFCRM_RISK||!chosen.inherent_score||!hasTreatment(chosen)){setError("سجّل الخطر الكامن وخطة المعالجة ومسؤولها أولًا.");return;}
         Object.assign(payload,{residual_likelihood:likelihood,residual_impact:impact,residual_cia:cia,residual_likelihood_basis:basis,residual_risk_description:str(data,"analysis"),treatment_result:str(data,"outcome"),last_assessment_date:now,residual_verified_at:new Date().toISOString()});
@@ -212,7 +214,7 @@ function RiskRegister({view}:{view:WorkspaceView}){
         const cause=str(data,"cause"), threat=str(data,"threat"), analysis=str(data,"analysis");
         const baselineChanged=chosen.risk_method!==NFCRM_RISK || chosen.inherent_likelihood!==likelihood ||
           chosen.inherent_impact!==impact || chosen.risk_analysis!==analysis || chosen.risk_cause!==cause || chosen.threat!==threat || JSON.stringify(chosen.inherent_cia)!==JSON.stringify(cia)||chosen.likelihood_basis!==basis||chosen.vulnerability_reference!==nullable(data,"vulnerability_reference")||chosen.existing_controls!==nullable(data,"existing_controls");
-        if(!baselineChanged){start("details",chosen.id);return;}
+        if(!baselineChanged&&!(chosen.sensitive_system&&chosen.assessment_date!==now)){start("details",chosen.id);return;}
         Object.assign(payload,{risk_method:NFCRM_RISK,inherent_cia:cia,likelihood_basis:basis,vulnerability_reference:nullable(data,"vulnerability_reference"),existing_controls:nullable(data,"existing_controls"),risk_cause:cause,threat,risk_analysis:analysis,inherent_likelihood:likelihood,inherent_impact:impact,assessment_date:now,
             residual_likelihood:null,residual_impact:null,residual_risk_description:null,treatment_result:null,inherent_override:null,inherent_override_reason:null});
         payload.last_assessment_date=now;
@@ -225,6 +227,7 @@ function RiskRegister({view}:{view:WorkspaceView}){
       }
       Object.assign(payload,{treatment_type:treatment,treatment_description:str(data,"plan"),treatment_owner:str(data,"assignee"),action_due_date:str(data,"due"),next_steps:nullable(data,"next"),risk_status:treatment==="accept"?"open":"treatment_in_progress"});
     }
+    if((mode==="request"||mode==="accept")&&!chosen.is_test&&(!appetite?.approval_authority||outsideAppetite(chosen,appetite))){setError("يتطلب القرار حد تقبّل معتمدًا ودرجة ضمن الحد. صعّد التجاوز للمراجعة.");return;}
     if(mode==="request")Object.assign(payload,{decision_requested_at:new Date().toISOString(),decision_request_note:str(data,"request_note")});
     if(mode==="accept"){if(!chosen.decision_requested_at||(!chosen.is_test&&!appetite?.approval_authority)){setError("ارفع طلب القبول ووثّق مستوى القبول المعتمد أولًا.");return;}Object.assign(payload,{risk_status:"accepted",decision_reference:str(data,"reference"),decision_reason:str(data,"reason"),decision_review_date:str(data,"review"),decision_authority:str(data,"authority"),decision_approved_on:str(data,"approved_on")});}
     if(mode==="close"){
@@ -235,7 +238,7 @@ function RiskRegister({view}:{view:WorkspaceView}){
     setBusy(true);setError("");
     try{const next=await register.save(payload,chosen);start("details",next.id);setNotice("تم حفظ الخطر.");}
     catch(e){const msg=e&&typeof e==="object"&&"message" in e?String(e.message):"";
-      setError(msg.includes("risk_actions_pending")?"أكمل التحقق من إجراءات المعالجة أولًا.":msg.includes("risk_approval_authority")?"أكمل طلب القبول واسم صاحب الصلاحية وتاريخ الاعتماد.":msg.includes("risk_appetite_missing")?"لم يُسجّل مستوى قبول معتمد بعد.":msg.includes("risk_appetite_exceeded")?"الخطر المتبقي خارج المستوى المعتمد. يلزم معالجة إضافية أو توثيق القبول.":errorMessage(e));}finally{setBusy(false);}
+      setError(msg.includes("risk_limit_review")?"راجع حد التقبل المعتمد وصعّد التجاوز لصاحب الصلاحية.":msg.includes("risk_independent_review")?"يلزم موثّق مستقل عن مقدم الطلب وقرار ساري بعد تقديم الطلب.":msg.includes("risk_effectiveness_required")?"يلزم تحقق مستقل من فعالية الإجراء قبل تخفيض التقييم.":msg.includes("risk_actions_pending")?"أكمل التحقق من إجراءات المعالجة أولًا.":msg.includes("risk_approval_authority")?"أكمل طلب القبول واسم صاحب الصلاحية وتاريخ الاعتماد.":msg.includes("risk_appetite_missing")?"لم يُسجّل مستوى قبول معتمد بعد.":msg.includes("risk_appetite_exceeded")?"الخطر المتبقي خارج المستوى المعتمد. يلزم معالجة إضافية أو توثيق القبول.":errorMessage(e));}finally{setBusy(false);}
   }
   const exportRows=(r:Risk[],scope:string)=>downloadRiskRegister(`CGP-Risk-${now}.xlsx`,r,scope,now,actionError?[]:actions);
   return <RegisterScreen key={`${view}|${riskId??""}|${assetId??""}|${serviceId??""}|${focus??""}|${savedRow?.is_test||!!((riskId||serviceId)&&rows[0]?.is_test)||!!relatedService?.is_test}`} title={view==="overview"?"إدارة المخاطر السيبرانية":view==="methodology"?"منهجية إدارة المخاطر":"سجل المخاطر الموحد"} contentOnly={view==="methodology"&&!register.error&&!register.loading}
@@ -333,6 +336,7 @@ function RiskRegister({view}:{view:WorkspaceView}){
         ["نوع المعالجة",chosen.treatment_type?riskTreatments[chosen.treatment_type]:null],["مسؤول المعالجة",chosen.treatment_owner],
         ["الخطة",chosen.treatment_description],["تاريخ الاستحقاق",formatRiyadhDate(chosen.action_due_date)],["الخطوات التالية",chosen.next_steps],
       ]}/></Group>
+      <ReviewTrail key={chosen.id} risk={chosen} day={now} manage={register.manage} admin={allowAccept} save={p=>register.save(p,chosen)}/>
       <RiskActions riskId={chosen.id} actions={chosenActions} manage={allowAccept&&!actionError} locked={!!locked} reload={register.reload} today={now}/>
       {actionError&&<p role="alert">تعذر تحميل جميع إجراءات المعالجة.</p>}
       <Group label="٣. الخطر المتبقي" open><Facts entries={[
@@ -359,6 +363,7 @@ function RiskRegister({view}:{view:WorkspaceView}){
         {mode==="metadata"&&<div className={ui.fields}>
           <Input label="الإدارة المسؤولة عن الخطر" name="responsible_department" value={chosen.responsible_department} maxLength={200}/>
           <SourceFields sources={sources} trigger={chosen.assessment_trigger} projectId={chosen.source_project_id} serviceId={chosen.source_service_id} test={chosen.is_test} reference={chosen.trigger_reference}/><ReviewFields risk={chosen} today={now}/>
+          <label><input type="checkbox" name="sensitive" defaultChecked={chosen.sensitive_system}/> نظام حساس ضمن نطاق CSCC</label>
           {allowAccept&&<Select label="نوع السجل" name="is_test" value={chosen.is_test?"test":"live"} options={[["live","فعلي"],["test","اختباري · مستبعد من اللوحة"]]}/>}
           <p className={ui.note}>يلزم توثيق المرجع عند تقييم مشروع تقني أو تغيير جوهري أو خدمة طرف خارجي أو منتج أو خدمة جديدة (ECC 1-5-3).</p>
         </div>}
@@ -429,6 +434,7 @@ function Matrix({rows,open}:{rows:Risk[];open:(id:number)=>void}){
     </section>}
   </>;
 }
+
 
 
 
