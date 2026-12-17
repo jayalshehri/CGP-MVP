@@ -18,6 +18,7 @@ create policy fixture on cyber_risks for select to authenticated using(id=1);
 \ir ../migrations/20261217110000_risk_review_preview.sql
 set fixture.uid='00000000-0000-0000-0000-000000000001';
 insert into cyber_risks(id,risk_status,inherent_likelihood,inherent_impact,is_test) values(1,'open',4,5,false),(2,'open',3,4,false);
+grant usage on schema private to authenticated;
 set role authenticated;
 do $$begin if (select count(*) from cyber_risks)<>1 or has_function_privilege('authenticated','private.risk_review_gate()','EXECUTE') then raise exception 'RLS';end if;end$$;
 reset role;

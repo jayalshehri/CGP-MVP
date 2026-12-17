@@ -54,3 +54,21 @@ assert(merged.includes("سيناريوهات تقييم غير مرتبطة با
 assert(merged.includes("الخريطة تعرض المخاطر المقيّدة في السجل الموحد فقط"));
 assert(!merged.includes("Test provider excluded")&&!merged.includes("Ended provider excluded"));
 console.log("PASS unified risk workspace: exactly one matrix, external indicators, excluded test and ended services");
+
+
+const {shift,annual,dueReview}=load("lib/risk-cycle");
+assert.equal(shift("2028-01-31",1),"2028-02-29");
+assert.equal(shift("2028-02-29",12),"2029-02-28");
+const sensitive={...base,sensitive_system:true,reviewed_on:"2026-11-15",assessment_date:"2025-12-15",next_review_date:"2027-09-10"};
+assert.equal(dueReview(sensitive,day),day);
+assert.equal(annual(sensitive,day),true);
+assert.equal(m(sensitive,"sensitive",day),true);
+assert.equal(m({...sensitive,is_test:true},"sensitive",day),false);
+assert.equal(m({...sensitive,risk_status:"closed"},"sensitive",day),false);
+assert.equal(m({...sensitive,reviewed_on:day},"periodic-review",day),true);
+for(let i=1;i<=5;i++)for(let j=1;j<=5;j++){
+ const r={...base,residual_likelihood:i,residual_impact:j,residual_score:i*j};
+ assert.equal(currentStage(r,"residual").score,i*j);
+ for(const max_score of [2,7,14,19,25])assert.equal(outsideAppetite(r,{...appetite,max_score}),i*j>max_score);
+}
+console.log("PASS monthly, annual, scope, 25 scores and 125 appetite comparisons");

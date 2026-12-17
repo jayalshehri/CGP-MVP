@@ -1,5 +1,6 @@
 "use client";
 
+import {dueReview} from "@/lib/risk-cycle";
 import ReviewTrail from "./ReviewTrail";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -261,7 +262,7 @@ function RiskRegister({view}:{view:WorkspaceView}){
     followUp={[
       {key:"treatment-missing",label:"بانتظار خطة المعالجة",match:r=>!r.is_test&&riskNeedsAction(r)&&r.inherent_score!==null&&!hasTreatment(r)},
       {key:"overdue",label:"معالجات متأخرة",match:r=>!r.is_test&&overdue(r)},
-      {key:"review",label:"مراجعات مستحقة",match:r=>!r.is_test&&r.risk_status!=="closed"&&(!!r.next_review_date&&r.next_review_date<=now||r.risk_status==="accepted"&&!!r.decision_review_date&&r.decision_review_date<=now)}
+      {key:"review",label:"مراجعات مستحقة",match:r=>!r.is_test&&r.risk_status!=="closed"&&((dueReview(r,now)??"9999")<=now)}
     ]}
     quick={[{key:"external",label:"مخاطر الأطراف الخارجية النشطة",match:r=>!r.is_test&&r.risk_status!=="closed"&&(r.assessment_trigger==="third_party"||!!r.source_service_id||external.services.some(s=>!s.is_test&&s.service_stage!=="ended"&&assessmentRiskIds(s).includes(r.id)))},{key:focus==="critical"?"critical":"priority",label:focus==="critical"?"حرجة ومفتوحة" :"مرتفع فأعلى · أحدث تقييم",match:r=>!r.is_test&&r.risk_method===NFCRM_RISK&&riskNeedsAction(r)&&(focus==="critical"?["كارثي","حرج"]:["مرتفع","كارثي","حرج"]).includes(riskLevelKey(r))},
       {key:"missing",label:"بانتظار التقييم الكامن",match:r=>!r.is_test&&needs(r)},{key:"reassessment",label:"تحتاج إعادة تقييم",match:r=>!r.is_test&&r.risk_method!==NFCRM_RISK&&riskNeedsAction(r)}]}

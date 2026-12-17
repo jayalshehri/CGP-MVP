@@ -7,6 +7,7 @@ alter table public.cyber_risks
  add column reviewed_on date,
  add column review_actor uuid,
  add column review_seq integer not null default 0,
+ add column treatment_epoch timestamptz,
  add column sensitive_system boolean not null default false;
 alter table public.cyber_risk_actions add column submitted_actor uuid;
 create function private.risk_action_separation() returns trigger language plpgsql set search_path='' as $$
@@ -31,8 +32,12 @@ declare actor uuid:=auth.uid(); today date:=(now() at time zone 'Asia/Riyadh')::
 begin
  if tg_op='INSERT' then
   if new.decision_requested_at is not null or new.risk_status='accepted' or new.residual_likelihood*new.residual_impact<new.inherent_likelihood*new.inherent_impact then raise exception 'risk_separate_review';end if;
-  new.request_actor:=null;new.request_limit_id:=null;new.review_seq:=0;new.review_actor:=null;new.reviewed_on:=null;new.review_comment:=null;new.review_outcome:=null;
+  new.treatment_epoch:=clock_timestamp();new.request_actor:=null;new.request_limit_id:=null;new.review_seq:=0;new.review_actor:=null;new.reviewed_on:=null;new.review_comment:=null;new.review_outcome:=null;
   return new;
+ end if;
+ new.treatment_epoch:=old.treatment_epoch;
+ if row(new.treatment_description,new.treatment_type,new.asset_id,new.inherent_likelihood,new.inherent_impact,new.inherent_cia) is distinct from row(old.treatment_description,old.treatment_type,old.asset_id,old.inherent_likelihood,old.inherent_impact,old.inherent_cia) then
+  new.treatment_epoch:=clock_timestamp();
  end if;
  new.review_actor:=old.review_actor;new.reviewed_on:=old.reviewed_on;
  new.request_actor:=old.request_actor;new.request_limit_id:=old.request_limit_id;
@@ -53,7 +58,7 @@ begin
  if proposed is not null and (changed or new.risk_status is distinct from old.risk_status and new.risk_status in ('closed','accepted')) then
   if exists(select 1 from public.cyber_risk_actions a where a.risk_id=new.id and a.state<>'verified') then raise exception 'risk_actions_pending';end if;
   if proposed<greatest(original,old.residual_likelihood*old.residual_impact)
-   and not exists(select 1 from public.cyber_risk_actions a where a.risk_id=new.id and a.state='verified' and a.submitted_actor<>a.verified_by and a.verified_at is not null and nullif(trim(a.review_note),'') is not null and nullif(trim(a.evidence_reference),'') is not null)
+   and not exists(select 1 from public.cyber_risk_actions a where a.risk_id=new.id and a.state='verified' and a.submitted_actor<>a.verified_by and a.verified_at>=coalesce(new.treatment_epoch,'-infinity'::timestamptz) and nullif(trim(a.review_note),'') is not null and nullif(trim(a.evidence_reference),'') is not null)
    then raise exception 'risk_effectiveness_required';end if;
  end if;
  if new.risk_status='accepted' and old.risk_status<>'accepted' then
@@ -65,7 +70,7 @@ begin
   then raise exception 'risk_independent_review';end if;
   if not new.is_test and (lim.id is null or old.request_limit_id is distinct from lim.id or proposed is null or proposed>lim.max_score) then raise exception 'risk_limit_review';end if;
  elsif new.decision_requested_at is distinct from old.decision_requested_at and new.decision_requested_at is not null then
-  if actor is null or changed then raise exception 'risk_separate_review';end if;
+  if actor is null or changed or new.review_seq<>old.review_seq then raise exception 'risk_separate_review';end if;
   select * into lim from public.cyber_risk_appetite order by id desc limit 1;
   if not new.is_test and (lim.id is null or proposed is null or proposed>lim.max_score) then raise exception 'risk_limit_review';end if;
   new.request_actor:=actor;new.request_limit_id:=lim.id;
