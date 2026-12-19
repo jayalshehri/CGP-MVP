@@ -1,3 +1,4 @@
+import BankingGate from "./BankingGate";
 import Link from "next/link";
 import { GatewayMark, GatewayOrbits, WorkspaceSeal } from "@/components/GatewayIdentity";
 import styles from "./portal.module.css";
@@ -30,6 +31,7 @@ export default function Portal() {
               <span className={styles.enter} aria-hidden="true">←</span>
             </Link>
           ))}
+          <BankingGate />
         </nav>
       </section>
     </main>
